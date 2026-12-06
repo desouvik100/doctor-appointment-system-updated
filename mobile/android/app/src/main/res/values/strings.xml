@@ -1,8 +1,4 @@
 <resources>
-    <string name="app_name">HealthSync</string>
-    
-    <!-- Facebook SDK Configuration -->
-    <string name="facebook_app_id">757040944108773</string>
-    <string name="fb_login_protocol_scheme">fb757040944108773</string>
-    <string name="facebook_client_token">c75dd49e1ab8ff4a44ffc4298ac872f4</string>
+  <string name="app_name">HealthSync</string>
+  <string name="expo_system_ui_user_interface_style" translatable="false">automatic</string>
 </resources>
