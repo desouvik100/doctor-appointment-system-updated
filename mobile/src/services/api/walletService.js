@@ -8,7 +8,8 @@ export const getBalance = async () => {
   try {
     const response = await apiClient.get('/wallet/balance');
     return response.data;
-  } catch (error) {
+  } catch (error) {
+
     return { success: true, balance: 0, currency: 'INR' };
   }
 };
@@ -17,7 +18,8 @@ export const getTransactions = async (params = {}) => {
   try {
    const response = await apiClient.get('/wallet/transactions', { params });
     return response.data;
-  } catch (error) {
+  } catch (error) {
+
     return { success: true, transactions: [], total: 0 };
   }
 };
@@ -49,7 +51,10 @@ export const getLoyaltyPoints = async () => {
   try {
     const response = await apiClient.get('/wallet/loyalty-points');
     return response.data;
-  } catch (error) {
+  } catch (error) {
+
+
+
     return { success: true, points: 0, pointsValue: 0, tier: 'Bronze' };
   }
 };

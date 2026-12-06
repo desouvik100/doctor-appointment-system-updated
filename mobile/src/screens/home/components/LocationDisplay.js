@@ -13,8 +13,8 @@ import {
   PermissionsAndroid,
   Linking,
 } from 'react-native';
-import Geolocation from '@react-native-community/geolocation';
-import LinearGradient from 'react-native-linear-gradient';
+import { getCurrentLocation as fetchDeviceLocation, getCityFromCoordinates, requestLocationPermission } from '../../../services/locationService';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 
@@ -23,7 +23,8 @@ const LocationDisplay = ({ compact = false }) => {
   const [location, setLocation] = useState(null);
   const [address, setAddress] = useState(null);
   const [detecting, setDetecting] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null);
+
   const pulseAnim = useRef(new Animated.Value(1)).current;
   let rotateAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -38,10 +39,11 @@ const LocationDisplay = ({ compact = false }) => {
     requestLocation();
   }, []);
 
-  const startDetectingAnimation = () => {
+  const startDetectingAnimation = () => {
+
     Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { 
+        Animated.timing(pulseAnim, {
           toValue: 1.2,
           duration: 800,
           easing: Easing.inOut(Easing.ease),
@@ -54,7 +56,8 @@ const LocationDisplay = ({ compact = false }) => {
           useNativeDriver: true,
         }),
       ])
-    ).start();
+    ).start();
+
     Animated.loop(
      Animated.timing(rotateAnim, {
         toValue: 1,
@@ -72,7 +75,7 @@ const LocationDisplay = ({ compact = false }) => {
     setTimeout(() => {
       Animated.loop(
         Animated.sequence([
-          Animated.timing(anim, { 
+          Animated.timing(anim, {
             toValue: 1,
             duration: 1800,
             easing: Easing.out(Easing.ease),
@@ -89,10 +92,12 @@ const LocationDisplay = ({ compact = false }) => {
   };
 
   const showLocationFound = () => {
-    setDetecting(false);
+    setDetecting(false);
+
     pulseAnim.stopAnimation();
     rotateAnim.stopAnimation();
-   pulseAnim.setValue(1);
+   pulseAnim.setValue(1);
+
     Animated.parallel([
       Animated.timing(fadeAnim, {
        toValue: 1,
@@ -115,74 +120,76 @@ const LocationDisplay = ({ compact = false }) => {
   };
 
   const requestLocation = async () => {
-    if (Platform.OS === 'android') {
-      try {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
-        );
-        if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-          getCurrentLocation();
-        } else {
-          setError('Location permission denied');
-          setDetecting(false);
-        }
-      } catch (err) {
-       setError('Permission error');
+    try {
+      const granted = await requestLocationPermission();
+      if (granted) {
+        await getCurrentLocation();
+      } else {
+        setError('Location permission denied');
         setDetecting(false);
       }
-    } else {
-      getCurrentLocation();
+    } catch (err) {
+      setError('Permission error');
+      setDetecting(false);
     }
   };
 
-  const getCurrentLocation = () => {
-    Geolocation.setRNConfiguration({ 
-      skipPermissionRequests: false,
-     authorizationLevel: 'whenInUse',
-      locationProvider: 'auto',
-    });
+  const getCurrentLocation = async () => {
+    try {
+      const position = await fetchDeviceLocation({
+        enableHighAccuracy: false,
+        timeout: 30000,
+        maximumAge: 300000,
+      });
+      const { latitude, longitude } = position.coords;
+      setLocation({ latitude, longitude });
 
-    Geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        setLocation({ latitude, longitude });
-        try {
-          const response = await fetch(
-           `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
-            {  headers: { 'User-Agent': 'HealthSync-Mobile-App' } }
-          );
-          const data = await response.json();
-           
-          if (data.address) {
-            const addr = data.address;
-            const locality = addr.suburb || addr.neighbourhood || addr.village || addr.town || '';
-            const city = addr.city || addr.state_district || addr.county || '';
-            const state = addr.state || '';
-            
-            setAddress({
-              locality: locality || city,
-              city: city,
-              state: state,
-              full: `${locality}${locality && city ? ', ' : ''}${city}`,
-            });
-          }
-        } catch (e) {
-          setAddress({ 
-            locality: 'Location detected',
-            city: `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
-            full: `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
+          { headers: { 'User-Agent': 'HealthSync-Mobile-App' } }
+        );
+        const data = await response.json();
+
+        if (data?.address) {
+          const addr = data.address;
+          const locality = addr.suburb || addr.neighbourhood || addr.village || addr.town || '';
+          const city = addr.city || addr.state_district || addr.county || '';
+          const state = addr.state || '';
+
+          setAddress({
+            locality: locality || city,
+            city,
+            state,
+            full: `${locality}${locality && city ? ', ' : ''}${city}`,
+          });
+        } else {
+          const fallback = await getCityFromCoordinates(latitude, longitude);
+          const fallbackFull = `${fallback.locality}${fallback.locality && fallback.city ? ', ' : ''}${fallback.city}`;
+          setAddress({
+            locality: fallback.locality || fallback.city || 'Location detected',
+            city: fallback.city || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+            state: fallback.state,
+            full: fallbackFull || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
           });
         }
-        
-        showLocationFound();
-      },
-      (err) => {
-        console.log('Location error:', err);
-        setError('Unable to get location');
-        setDetecting(false);
-      },
-      { enableHighAccuracy: false, timeout: 30000, maximumAge: 300000 }
-    );
+      } catch (e) {
+        const fallback = await getCityFromCoordinates(latitude, longitude);
+        const fallbackFull = `${fallback.locality}${fallback.locality && fallback.city ? ', ' : ''}${fallback.city}`;
+        setAddress({
+          locality: fallback.locality || fallback.city || 'Location detected',
+          city: fallback.city || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+          state: fallback.state,
+          full: fallbackFull || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+        });
+      }
+
+      showLocationFound();
+    } catch (err) {
+      console.log('Location error:', err);
+      setError('Unable to get location');
+      setDetecting(false);
+    }
   };
 
   const spin = rotateAnim.interpolate({
@@ -190,7 +197,7 @@ const LocationDisplay = ({ compact = false }) => {
     outputRange: ['0deg', '360deg'],
   });
 
-  const rippleScale = (anim) => anim.interpolate({ 
+  const rippleScale = (anim) => anim.interpolate({
     inputRange: [0, 1],
     outputRange: [1, 2.5],
   });
@@ -227,12 +234,13 @@ const LocationDisplay = ({ compact = false }) => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder, borderWidth: isDarkMode ? 1 : 0 }]}>
-      {detecting ? (
+      {detecting ? (
+
         <View style={styles.detectingContainer}>
           <View style={styles.animatedIconWrapper}>
             <Animated.View style={[
               styles.ripple,
-              { 
+              {
                 backgroundColor: colors.primary,
                 transform: [{ scale: rippleScale(ripple1) }],
                 opacity: rippleOpacity(ripple1),
@@ -240,15 +248,16 @@ const LocationDisplay = ({ compact = false }) => {
             ]} />
             <Animated.View style={[
               styles.ripple,
-              { 
-                backgroundColor: colors.primary, 
+              {
+                backgroundColor: colors.primary,
+
                 transform: [{ scale: rippleScale(ripple2) }],
                 opacity: rippleOpacity(ripple2),
              }
             ]} />
             <Animated.View style={[
               styles.ripple,
-              {  
+              {
                 backgroundColor: colors.primary,
                 transform: [{  scale: rippleScale(ripple3) }],
                 opacity: rippleOpacity(ripple3),
@@ -256,7 +265,7 @@ const LocationDisplay = ({ compact = false }) => {
             ]} />
             <Animated.View style={[
               styles.iconContainer,
-              { 
+              {
                 backgroundColor: `${colors.primary}20`,
                 transform: [
                   {  scale: pulseAnim },
@@ -267,7 +276,7 @@ const LocationDisplay = ({ compact = false }) => {
               <Text style={styles.icon}>📍</Text>
             </Animated.View>
           </View>
-          
+
           <View style={styles.textContainer}>
             <Text style={[styles.detectingText, { color: colors.primary }]}>Detecting location...</Text>
             <View style={styles.dotsContainer}>
@@ -277,10 +286,11 @@ const LocationDisplay = ({ compact = false }) => {
             </View>
          </View>
         </View>
-      ) : (
+      ) : (
+
         <Animated.View style={[
           styles.foundContainer,
-          { 
+          {
             opacity: fadeAnim,
             transform: [
              { translateY: slideAnim },
@@ -298,7 +308,7 @@ const LocationDisplay = ({ compact = false }) => {
                 <Text style={styles.checkIcon}>✓</Text>
               </View>
             </View>
-            
+
             <View style={styles.textContainer}>
               <Text style={[styles.locationTitle, {  color: colors.textPrimary }]}>
                 {address?.locality || 'Location found'}
@@ -309,14 +319,15 @@ const LocationDisplay = ({ compact = false }) => {
                 </Text>
               )}
            </View>
-            
-            <TouchableOpacity 
+
+            <TouchableOpacity
               style={[styles.refreshBtn, {  backgroundColor: `${colors.primary}15` }]}
               onPress={() => {
                 setDetecting(true);
                setLocation(null);
                 setAddress(null);
-                startDetectingAnimation(); 
+                startDetectingAnimation();
+
                requestLocation();
               }}
             >
@@ -329,14 +340,15 @@ const LocationDisplay = ({ compact = false }) => {
   );
 };
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
   container: {
    borderRadius: borderRadius.lg,
     marginBottom: spacing.md,
     overflow: 'hidden',
   },
-  detectingContainer: { 
-    flexDirection: 'row', 
+  detectingContainer: {
+    flexDirection: 'row',
+
     alignItems: 'center',
     padding: spacing.sm,
   },
@@ -352,14 +364,14 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
   },
-  iconContainer: { 
+  iconContainer: {
     width: 32,
     height: 32,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: { 
+  icon: {
     fontSize: 16,
   },
   textContainer: {
@@ -370,14 +382,14 @@ const styles = StyleSheet.create({
     ...typography.bodyMedium,
     fontWeight: '600',
   },
-  dotsContainer: { 
+  dotsContainer: {
     marginTop: 2,
   },
-  dots: { 
+  dots: {
     fontSize: 8,
     letterSpacing: 2,
   },
-  foundContainer: { 
+  foundContainer: {
    overflow: 'hidden',
   },
   successGradient: {
@@ -409,7 +421,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
     fontSize: 11,
   },
-  refreshBtn: { 
+  refreshBtn: {
     width: 30,
     height: 30,
     borderRadius: 15,
@@ -420,7 +432,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   errorText: {
-    ...typography.bodySmall, 
+    ...typography.bodySmall,
+
     fontWeight: '500',
   },
   subText: {

@@ -13,7 +13,7 @@ import {
   StatusBar,
   RefreshControl,
 } from 'react-native'
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -43,7 +43,7 @@ const HomeScreen = ({ navigation })=>{
   const { colors, isDarkMode } = useTheme();
   const { subscribe, isConnected } = useSocket();
   let insets = useSafeAreaInsets();
-  
+
   const [refreshing, setRefreshing] = useState(false)
   const [recommendedDoctors, setRecommendedDoctors] = useState([]);
   const [loadedSections, setLoadedSections] = useState(1);
@@ -65,7 +65,7 @@ const HomeScreen = ({ navigation })=>{
       cancelAnimationFrame(frame1);
       clearTimeout(frame2);
     };
-  }, []); 
+  }, []);
 
   const getGreeting = () => {
     const h = new Date().getHours();
@@ -85,11 +85,11 @@ const HomeScreen = ({ navigation })=>{
         getLoyaltyPoints().catch(() => ({ points: 0 })),
         searchDoctors({ limit: 5 }).catch(() => ({ doctors: [] })),
      ]);
-      
+
       const raw = Array.isArray(appointmentsData) ? appointmentsData : (appointmentsData?.data || []);
       const docsRawValue = doctorsData?.doctors || doctorsData?.data || doctorsData;
       const docsRaw = Array.isArray(docsRawValue) ? docsRawValue : [];
-      
+
       const parsedAppointments = raw.map(app => ({
         id: app._id || app.id,
         doctorName: app.doctor?.name || 'Unknown Doctor',
@@ -119,7 +119,7 @@ const HomeScreen = ({ navigation })=>{
 
   useEffect(() => {
     if (!isConnected) return
-    const u1 = subscribe(SOCKET_EVENTS.APPOINTMENT_CREATED, (data) => { 
+    const u1 = subscribe(SOCKET_EVENTS.APPOINTMENT_CREATED, (data) => {
       if (data.appointment) fetchDashboardData();
     });
     const u2 = subscribe(SOCKET_EVENTS.APPOINTMENT_CANCELLED, (data) => {
@@ -187,12 +187,12 @@ const HomeScreen = ({ navigation })=>{
         showsVerticalScrollIndicator={false}
        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
+          <RefreshControl
+            refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={isDarkMode ? '#ffffff' : colors.primary} 
-            colors={[colors.primary]} 
-            progressBackgroundColor={colors.backgroundCard} 
+            tintColor={isDarkMode ? '#ffffff' : colors.primary}
+            colors={[colors.primary]}
+            progressBackgroundColor={colors.backgroundCard}
           />
         }
       >
@@ -208,7 +208,7 @@ const HomeScreen = ({ navigation })=>{
 
           </View>
           <View style={styles.headerActions}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[
                 styles.notificationBtn,
                 {
@@ -273,8 +273,8 @@ const HomeScreen = ({ navigation })=>{
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
                   {recommendedDoctors.map((doc, idx) => (
-                    <Animated.View 
-                      entering={FadeInDown.delay(idx * 80)} 
+                    <Animated.View
+                      entering={FadeInDown.delay(idx * 80)}
                       key={doc._id || doc.id}
                     >
                       <TouchableOpacity
@@ -297,7 +297,7 @@ const HomeScreen = ({ navigation })=>{
                             <Text style={[styles.ratingText, { color: colors.textPrimary }]}>{doc.rating}</Text>
                           </View>}
                         </View>
-                        
+
                         <View style={styles.docCardContent}>
                           <Text style={[styles.recDocName, { color: colors.textPrimary }]}>
                             {doc.name}
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   },
   heroCTA: {
     fontSize: 12.5,
-    fontWeight: '650',
+    fontWeight: '600',
     marginTop: 4,
     lineHeight: 16,
   },
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   searchIcon: { fontSize: 15, marginRight: spacing.md },
   searchPlaceholder: { flex: 1, ...typography.bodyMedium, fontWeight: '700', fontSize: 16 },
 
-  body: { 
+  body: {
     paddingHorizontal: spacing.lg,
   },
 
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   horizontalScroll: {
-    paddingVertical: spacing.xs, 
+    paddingVertical: spacing.xs,
     gap: spacing.md,
   },
 
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
   },
   docFee: {
     fontSize: 12,
-    fontWeight: '850',
+    fontWeight: '800',
   },
   bookBadge: {
     paddingHorizontal: spacing.md,

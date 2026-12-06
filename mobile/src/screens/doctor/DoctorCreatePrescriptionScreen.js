@@ -138,7 +138,7 @@ const DoctorCreatePrescriptionScreen = ({ navigation, route }) => {
                   </TouchableOpacity>
                 )}
               </View>
-              
+
               <TextInput
                 style={[styles.medicineInput, { backgroundColor: colors.background, color: colors.textPrimary }]}
                 placeholder="Medicine name *"
@@ -146,16 +146,18 @@ const DoctorCreatePrescriptionScreen = ({ navigation, route }) => {
                 value={medicine.name}
                 onChangeText={(value) => handleMedicineChange(index, 'name', value)}
               />
-              
+
               <View style={styles.medicineRow}>
-                <TextInput 
+                <TextInput
+
                   style={[styles.medicineInputHalf, { backgroundColor: colors.background, color: colors.textPrimary }]}
                  placeholder="Dosage (e.g., 500mg)"
                   placeholderTextColor={colors.textMuted}
                   value={medicine.dosage}
                   onChangeText={(value) => handleMedicineChange(index, 'dosage', value)}
                 />
-                <TextInput 
+                <TextInput
+
                  style={[styles.medicineInputHalf, { backgroundColor: colors.background, color: colors.textPrimary }]}
                   placeholder="Frequency (e.g., 2x daily)"
                   placeholderTextColor={colors.textMuted}
@@ -163,7 +165,7 @@ const DoctorCreatePrescriptionScreen = ({ navigation, route }) => {
                   onChangeText={(value) => handleMedicineChange(index, 'frequency', value)}
                 />
               </View>
-              
+
               <View style={styles.medicineRow}>
                 <TextInput
                   style={[styles.medicineInputHalf, { backgroundColor: colors.background, color: colors.textPrimary }]}
@@ -208,7 +210,8 @@ const DoctorCreatePrescriptionScreen = ({ navigation, route }) => {
         </View>
 
         <TouchableOpacity
-          style={[styles.submitBtn, loading && styles.submitBtnDisabled]} 
+          style={[styles.submitBtn, loading && styles.submitBtnDisabled]}
+
           onPress={handleSubmit}
           disabled={loading}
         >

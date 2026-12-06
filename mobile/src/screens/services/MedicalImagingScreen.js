@@ -20,8 +20,8 @@ import {
   Platform,
   Image,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import DocumentPicker from 'react-native-document-picker';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -33,7 +33,8 @@ const { width } = Dimensions.get('window');
 
 const API_BASE_URL = API_URL;
 
-const MedicalImagingScreen = ({ navigation })=>{ 
+const MedicalImagingScreen = ({ navigation })=>{
+
   const { user } = useUser();
   const { colors } = useTheme();
   const [reports, setReports] = useState([]);
@@ -48,19 +49,26 @@ const MedicalImagingScreen = ({ navigation })=>{
 
   const patientId = user?.id || user?._id;
   const handleUpload = async () => {
-    try {
-      const results = await DocumentPicker.pick({
-       type: [DocumentPicker.types.allFiles],
-        allowMultiSelection: true,
+    try {
+
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        multiple: true,
+        copyToCacheDirectory: true,
       });
 
+      if (picked.canceled) {
+        return;
+      }
+
+      const results = picked.assets || [];
       if (!results || results.length === 0) {
         return;
-      }
-  // Performance: Consider memoizing this if it causes rerenders
+      }
+
       const dicomFiles = results.filter(file => {
         const ext = file.name?.toLowerCase().split('.').pop();
-        return ['dcm', 'dicom', 'dic'].includes(ext) || file.type === 'application/dicom';
+        return ['dcm', 'dicom', 'dic'].includes(ext) || file.mimeType === 'application/dicom';
       });
 
       if (dicomFiles.length === 0) {
@@ -70,24 +78,26 @@ const MedicalImagingScreen = ({ navigation })=>{
           [{ text: 'OK' }]
         );
         return;
-     }
+      }
 
-      setUploading(true);
+      setUploading(true);
+
       const formData = new FormData();
       dicomFiles.forEach((file, index) => {
         formData.append('files', {
           uri: file.uri,
-          type: file.type || 'application/dicom',
+          type: file.mimeType || 'application/dicom',
           name: file.name || `dicom_${index}.dcm`,
         });
       });
-      formData.append('patientId', patientId);
+      formData.append('patientId', patientId);
+
       const response = await fetch(`${API_BASE_URL}/imaging/upload`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${user?.token}`,
           'Content-Type': 'multipart/form-data',
-       },
+        },
         body: formData,
       });
 
@@ -103,9 +113,6 @@ const MedicalImagingScreen = ({ navigation })=>{
         throw new Error(data.message || 'Upload failed');
       }
     } catch (error) {
-      if (DocumentPicker.isCancel(error)) { 
-        return;
-      }
       console.log('Upload error:', error);
       Alert.alert(
         'Upload Failed',
@@ -124,14 +131,18 @@ const MedicalImagingScreen = ({ navigation })=>{
     { id: 'MRI', label: 'MRI', emoji: '🧲' },
     { id: 'Ultrasound', label: 'Ultrasound', emoji: '📡' },
     { id: 'other', label: 'Other', emoji: '📷' },
-  ];
+  ];
+
   const handleDownload = async () => {
     if (!selectedImage || !selectedReport) return;
 
    try {
-      setDownloading(true);
+      setDownloading(true);
+
       let imageUrl;
-     if (selectedImage.fileUrl) {
+     if (selectedImage.fileUrl) {
+
+
        const baseUrl = API_BASE_URL.replace('/api', '');
         imageUrl = `${baseUrl}${selectedImage.fileUrl}`;
       } else if (selectedImage.url) {
@@ -139,12 +150,14 @@ const MedicalImagingScreen = ({ navigation })=>{
       } else {
         imageUrl = `${API_BASE_URL}/imaging/${selectedReport._id}/images/${selectedImage._id || encodeURIComponent(selectedImage.fileName)}`;
       }
-      
+
       console.log('Download URL:', imageUrl);
 
-      if (Platform.OS === 'android') {
+      if (Platform.OS === 'android') {
+
+
         const androidVersion = Platform.Version;
-        
+
         if (androidVersion < 33) {
           const granted = await PermissionsAndroid.request(
            PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
@@ -156,7 +169,7 @@ const MedicalImagingScreen = ({ navigation })=>{
               buttonPositive: 'Allow',
             }
           );
-          
+
           if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
             Alert.alert(
               'Permission Required',
@@ -170,14 +183,15 @@ const MedicalImagingScreen = ({ navigation })=>{
             return;
           }
         }
-      }
+      }
+
       Alert.alert(
         'Download Medical Image',
         `File: ${selectedImage.fileName || selectedImage.description}\n\nThis is a DICOM medical imaging file.`,
         [
           { text: 'Cancel', style: 'cancel' },
-          { 
-           text: 'Open in Browser', 
+          {
+           text: 'Open in Browser',
             onPress: async () => {
              try {
                 console.log('Opening URL from download:', imageUrl);
@@ -187,10 +201,12 @@ const MedicalImagingScreen = ({ navigation })=>{
                 Alert.alert('Error', 'Could not open the file URL. Please try copying the URL manually.');
               }
             }
-          }, 
+          },
+
           {
             text: 'Copy URL',
-            onPress: () => {
+            onPress: () => {
+
               Alert.alert(
                'File URL',
                 imageUrl,
@@ -201,16 +217,19 @@ const MedicalImagingScreen = ({ navigation })=>{
         ]
       );
     } catch (error) {
-      console.error('Download error:', error); 
+      console.error('Download error:', error);
+
       Alert.alert('Download Failed', 'Unable to download the file. Please try again later.');
     } finally {
       setDownloading(false);
     }
-  };
+  };
+
   const handleShare = async () => {
     if (!selectedImage || !selectedReport) return;
 
-    try {
+    try {
+
       let imageUrl = '';
       if (selectedImage.fileUrl) {
         const baseUrl = API_BASE_URL.replace('/api', '');
@@ -222,7 +241,8 @@ const MedicalImagingScreen = ({ navigation })=>{
       const shareContent = {
         title: `Medical Image - ${selectedReport.imagingType}`,
         message: `Medical Imaging Report\n\n` +
-          `Type: ${selectedReport.imagingType} - ${selectedReport.bodyPart}\n` + 
+          `Type: ${selectedReport.imagingType} - ${selectedReport.bodyPart}\n` +
+
           `Report #: ${selectedReport.reportNumber}\n` +
          `Date: ${formatDate(selectedReport.procedureDate)}\n` +
           `File: ${selectedImage.fileName || selectedImage.description}\n` +
@@ -231,8 +251,9 @@ const MedicalImagingScreen = ({ navigation })=>{
       };
 
      const result = await Share.share(shareContent);
-      
-      if (result.action === Share.sharedAction) {
+
+      if (result.action === Share.sharedAction) {
+
         console.log('Shared successfully');
       }
     } catch (error) {
@@ -244,19 +265,22 @@ const MedicalImagingScreen = ({ navigation })=>{
   useEffect(() => {
     if (patientId) {
       fetchReports();
-    } else {
+    } else {
+
       setReports(getDemoReports());
       setLoading(false);
     }
   }, [patientId]);
 
-  const fetchReports = async () => {
+  const fetchReports = async () => {
+
     const demo = getDemoReports();
     setReports(demo);
-    setLoading(false);
+    setLoading(false);
+
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000); 
+      const timeout = setTimeout(() => controller.abort(), 5000);
 
       const response = await fetch(`${API_BASE_URL}/imaging/patient/${patientId}`, {
         headers: {
@@ -273,7 +297,8 @@ const MedicalImagingScreen = ({ navigation })=>{
           setReports(data.reports);
         }
       }
-    } catch {
+    } catch {
+
     } finally {
       setRefreshing(false);
     }
@@ -413,15 +438,15 @@ const MedicalImagingScreen = ({ navigation })=>{
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'short', 
-      day: 'numeric' 
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
     });
   };
 
-  const filteredReports = filterType === 'all' 
-   ? reports 
+  const filteredReports = filterType === 'all'
+   ? reports
     : reports.filter(r => r.imagingType === filterType);
 
   const renderReportCard = ({ item }) => (
@@ -510,17 +535,17 @@ const MedicalImagingScreen = ({ navigation })=>{
             </Card>
            <Card variant="default" style={styles.infoCard}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Study Information</Text>
-              
+
               <View style={[styles.infoRow, { borderBottomColor: colors.divider }]}>
                 <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Procedure Date</Text>
                 <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{formatDate(selectedReport.procedureDate)}</Text>
               </View>
-              
+
               <View style={[styles.infoRow, { borderBottomColor: colors.divider }]}>
                 <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Ordered By</Text>
                 <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedReport.orderedByName || 'N/A'}</Text>
               </View>
-              
+
               {selectedReport.reportedByName && (
                 <View style={[styles.infoRow, { borderBottomColor: colors.divider }]}>
                   <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Reported By</Text>
@@ -550,12 +575,13 @@ const MedicalImagingScreen = ({ navigation })=>{
               <Card variant="default" style={styles.infoCard}>
                 <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Images ({selectedReport.images.length})</Text>
                 <View style={styles.imagesGrid}>
-                  {selectedReport.images.map((img, index) => {
+                  {selectedReport.images.map((img, index) => {
+
                     const imageUrl = img.thumbnailUrl || img.url || (img.fileUrl ? `${API_BASE_URL.replace('/api', '')}${img.fileUrl}` : null);
-                    
+
                     return (
-                      <TouchableOpacity 
-                        key={index} 
+                      <TouchableOpacity
+                        key={index}
                         style={styles.imageItem}
                         onPress={() => {
                           setSelectedImage(img);
@@ -563,7 +589,7 @@ const MedicalImagingScreen = ({ navigation })=>{
                         }}
                       >
                         {imageUrl ? (
-                          <Image 
+                          <Image
                             source={{ uri: imageUrl }}
                            style={[styles.imageThumbnail, { backgroundColor: colors.surfaceLight }]}
                             resizeMode="cover"
@@ -602,32 +628,42 @@ const MedicalImagingScreen = ({ navigation })=>{
   };
 
   const renderImageViewer = () => {
-    if (!selectedImage) return null;
-    const baseUrl = API_BASE_URL.replace('/api', '');
+    if (!selectedImage) return null;
+
+    const baseUrl = API_BASE_URL.replace('/api', '');
+
    let imageUrl = selectedImage.thumbnailUrl || selectedImage.url;
-    
-   if (!imageUrl && selectedImage.fileUrl) {
+
+   if (!imageUrl && selectedImage.fileUrl) {
+
+
       const fileUrlParts = selectedImage.fileUrl.split('/');
       const filename = fileUrlParts.pop();
-      const patientIdFromPath = fileUrlParts.pop();
+      const patientIdFromPath = fileUrlParts.pop();
+
       if (filename.toLowerCase().endsWith('.dcm') || filename.toLowerCase().endsWith('.dicom')) {
         imageUrl = `${API_BASE_URL}/imaging/render/${patientIdFromPath}/${filename}`;
       } else {
-        imageUrl = `${baseUrl}${selectedImage.fileUrl}`; 
+        imageUrl = `${baseUrl}${selectedImage.fileUrl}`;
+
       }
-    }
+    }
+
     console.log('selectedImage:', JSON.stringify(selectedImage, null, 2));
-    console.log('Built imageUrl:', imageUrl);
+    console.log('Built imageUrl:', imageUrl);
+
     const imageMetadata = {
       modality: selectedReport?.imagingType || 'IMG',
-      bodyPart: selectedReport?.bodyPart || '', 
+      bodyPart: selectedReport?.bodyPart || '',
+
       studyDate: selectedReport?.procedureDate || selectedReport?.createdAt,
       patientName: user?.name || '',
       patientId: patientId,
       institutionName: 'HealthSync Medical',
    };
 
-    return ( 
+    return (
+
       <Modal
         visible={imageViewerVisible}
         animationType="fade"
@@ -649,8 +685,8 @@ const MedicalImagingScreen = ({ navigation })=>{
             showMetadata={true}
           />
           <View style={styles.imageViewerFooter}>
-            <TouchableOpacity 
-              style={[styles.imageViewerButton, { backgroundColor: colors.primary }, downloading && styles.imageViewerButtonDisabled]} 
+            <TouchableOpacity
+              style={[styles.imageViewerButton, { backgroundColor: colors.primary }, downloading && styles.imageViewerButtonDisabled]}
               onPress={handleDownload}
               disabled={downloading}
             >
@@ -660,7 +696,6 @@ const MedicalImagingScreen = ({ navigation })=>{
             </TouchableOpacity>
             <TouchableOpacity style={styles.imageViewerButtonSecondary} onPress={handleShare}>
               <Text style={styles.imageViewerButtonSecondaryText}>📤 Share</Text>
-  // Previous approach didn't handle edge cases properly
             </TouchableOpacity>
          </View>
        </View>
@@ -686,8 +721,8 @@ const MedicalImagingScreen = ({ navigation })=>{
           <Text style={[styles.backEmoji, { color: colors.textPrimary }]}>←</Text>
        </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Medical Imaging</Text>
-       <TouchableOpacity 
-          onPress={handleUpload} 
+       <TouchableOpacity
+          onPress={handleUpload}
           style={[styles.uploadButton, { backgroundColor: colors.primary }]}
          disabled={uploading}
         >
@@ -710,8 +745,8 @@ const MedicalImagingScreen = ({ navigation })=>{
           </View>
         </View>
       </LinearGradient>
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filterContainer}
         contentContainerStyle={styles.filterContent}
@@ -742,12 +777,12 @@ const MedicalImagingScreen = ({ navigation })=>{
           <Text style={styles.emptyEmoji}>🩻</Text>
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Imaging Reports</Text>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-           {filterType === 'all' 
+           {filterType === 'all'
               ? "You don't have any imaging reports yet."
               : `No ${filterType} reports found.`}
           </Text>
-          <TouchableOpacity 
-            style={[styles.uploadButtonLarge, { backgroundColor: colors.primary }]} 
+          <TouchableOpacity
+            style={[styles.uploadButtonLarge, { backgroundColor: colors.primary }]}
             onPress={handleUpload}
             disabled={uploading}
           >
@@ -782,7 +817,8 @@ const MedicalImagingScreen = ({ navigation })=>{
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { ...typography.bodyMedium, marginTop: spacing.md }, 
+  loadingText: { ...typography.bodyMedium, marginTop: spacing.md },
+
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backButton: { width: 40, height: 40, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center' },
   backEmoji: { fontSize: 20 },
@@ -803,7 +839,8 @@ const styles = StyleSheet.create({
   filterEmoji: { fontSize: 16, marginRight: spacing.xs },
   filterLabel: { ...typography.labelMedium },
   filterLabelActive: { fontWeight: '600' },
-  listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 }, 
+  listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
+
   reportCard: { marginBottom: spacing.md, padding: spacing.lg },
   reportHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
   reportIconContainer: { width: 48, height: 48, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },

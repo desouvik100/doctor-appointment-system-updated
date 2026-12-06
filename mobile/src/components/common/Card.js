@@ -3,7 +3,7 @@ import { palette } from '../../theme/palette';
 
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { shadows } from '../../theme/shadows';
@@ -11,8 +11,8 @@ import { shadows } from '../../theme/shadows';
 const Card = ({
   children,
   onPress,
-  variant = 'elevated', 
-  padding = 'medium', 
+  variant = 'elevated',
+  padding = 'medium',
   style,
   ...props
 }) => {
@@ -27,7 +27,7 @@ const Card = ({
     }
   };
 
-  const borderStyle = { 
+  const borderStyle = {
     borderWidth: 1,
     borderColor: colors.surfaceBorder,
   };
@@ -76,7 +76,7 @@ const Card = ({
        {
           backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : 'rgba(255, 255, 255, 0.95)',
           borderWidth: 1,
-          borderColor: colors.surfaceBorder, 
+          borderColor: colors.surfaceBorder,
           ...shadows.sm,
         }
       ];

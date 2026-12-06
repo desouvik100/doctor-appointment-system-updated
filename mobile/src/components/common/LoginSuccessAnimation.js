@@ -12,7 +12,7 @@ import {
   Dimensions,
   Modal,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 
@@ -35,7 +35,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
   const subtitleOpacity = useRef(new Animated.Value(0)).current;
   const subtitleTranslateY = useRef(new Animated.Value(20)).current;
   const logoScale = useRef(new Animated.Value(0)).current;
-  const logoRotate = useRef(new Animated.Value(0)).current;
+  const logoRotate = useRef(new Animated.Value(0)).current;
+
   const confettiAnims = useRef(
     Array.from({ length: NUM_CONFETTI }, () => ({
       translateY: new Animated.Value(-50),
@@ -44,11 +45,13 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
       opacity: new Animated.Value(1),
      scale: new Animated.Value(1),
     }))
-  ).current;
+  ).current;
+
   const sparkles = useRef(
     Array.from({ length: 8 }, () => ({
       scale: new Animated.Value(0),
-      opacity: new Animated.Value(0), 
+      opacity: new Animated.Value(0),
+
     }))
   ).current;
 
@@ -58,7 +61,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
     }
   }, [visible]);
 
-  const startAnimation = () => {
+  const startAnimation = () => {
+
     backdropOpacity.setValue(0);
     checkScale.setValue(0);
    checkOpacity.setValue(0);
@@ -69,15 +73,18 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
     textOpacity.setValue(0);
     textTranslateY.setValue(30);
     subtitleOpacity.setValue(0);
-    subtitleTranslateY.setValue(20); 
+    subtitleTranslateY.setValue(20);
+
     logoScale.setValue(0);
     logoRotate.setValue(0);
-   Animated.sequence([
+   Animated.sequence([
+
       Animated.timing(backdropOpacity, {
         toValue: 1,
         duration: 200,
        useNativeDriver: true,
-      }),
+      }),
+
       Animated.parallel([
         Animated.spring(logoScale, {
          toValue: 1,
@@ -91,7 +98,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
           easing: Easing.out(Easing.back(1.5)),
           useNativeDriver: true,
        }),
-      ]),
+      ]),
+
       Animated.parallel([
         Animated.spring(checkScale, {
          toValue: 1,
@@ -103,7 +111,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
           toValue: 1,
           duration: 200,
           useNativeDriver: true,
-        }),
+        }),
+
         Animated.sequence([
          Animated.parallel([
             Animated.timing(ringScale, {
@@ -126,7 +135,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
             ]),
           ]),
         ]),
-      ]),
+      ]),
+
       Animated.parallel([
         Animated.timing(ring2Scale, {
           toValue: 2.5,
@@ -139,7 +149,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
             toValue: 0.4,
             duration: 100,
             useNativeDriver: true,
-          }), 
+          }),
+
           Animated.timing(ring2Opacity, {
             toValue: 0,
             duration: 600,
@@ -148,8 +159,10 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
         ]),
       ]),
     ]).start();
-    setTimeout(() => startConfetti(), 400);
-    setTimeout(() => startSparkles(), 300);
+    setTimeout(() => startConfetti(), 400);
+
+    setTimeout(() => startSparkles(), 300);
+
     setTimeout(() => {
       Animated.parallel([
         Animated.timing(textOpacity, {
@@ -164,7 +177,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
           useNativeDriver: true,
         }),
       ]).start();
-    }, 600);
+    }, 600);
+
     setTimeout(() => {
       Animated.parallel([
         Animated.timing(subtitleOpacity, {
@@ -179,7 +193,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
           useNativeDriver: true,
         }),
       ]).start();
-   }, 800);
+   }, 800);
+
     setTimeout(() => {
       if (onAnimationComplete) {
         onAnimationComplete();
@@ -191,7 +206,7 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
     confettiAnims.forEach((anim, index) => {
       const startX = Math.random() * width - width / 2;
       const endX = startX + (Math.random() - 0.5) * 200;
-      
+
       anim.translateX.setValue(startX);
       anim.translateY.setValue(-50);
       anim.rotate.setValue(0);
@@ -235,7 +250,7 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
   const startSparkles = () => {
     sparkles.forEach((sparkle, index) => {
       const delay = index * 100;
-      
+
       Animated.loop(
         Animated.sequence([
           Animated.delay(delay),
@@ -299,7 +314,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
               inputRange: [0, 10],
               outputRange: ['0deg', '3600deg'],
             });
-             
+
+
             return (
               <Animated.View
                 key={index}
@@ -397,14 +413,16 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
                   color: colors.textPrimary,
                   opacity: textOpacity,
                  transform: [{ translateY: textTranslateY }],
-                }, 
+                },
+
               ]}
             >
               Welcome back! 🎉
             </Animated.Text>
 
             <Animated.Text
-              style={[ 
+              style={[
+
                 styles.userName,
                 {
                   color: colors.primary,
@@ -432,7 +450,8 @@ const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {
         </LinearGradient>
       </Animated.View>
     </Modal>
-  ); 
+  );
+
 };
 
 const styles = StyleSheet.create({
@@ -460,7 +479,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xxl,
   },
   logo: {
-    width: 80, 
+    width: 80,
+
     height: 80,
     borderRadius: borderRadius.xl,
     alignItems: 'center',
@@ -509,7 +529,8 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     ...typography.bodyLarge,
-    textAlign: 'center', 
+    textAlign: 'center',
+
     paddingHorizontal: spacing.xxl,
   },
 });

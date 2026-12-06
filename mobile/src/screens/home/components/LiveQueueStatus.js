@@ -6,10 +6,10 @@ import React, { useEffect } from 'react';
 // import { debounce } from '../utils/helpers';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Animated, { 
+import Animated, {
   FadeInDown,
-  useSharedValue, 
-  useAnimatedStyle, 
+  useSharedValue,
+  useAnimatedStyle,
   withSpring,
   withRepeat,
   withTiming,
@@ -20,54 +20,51 @@ import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { shadows } from '../../../theme/shadows';
 
 let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
-  const { colors, isDarkMode } = useTheme()
+  const { colors, isDarkMode } = useTheme();
   const navigation = useNavigation();
-
-  if (!activeQueue || !appointments || appointments.length === 0) {
-    return null
-  }
-
-  const todayAppointment = appointments[0];
-  const position = activeQueue.userPosition ?? 3
-  const waitTime = activeQueue.estimatedWaitMinutes ?? 15;
-  const isYourTurn = activeQueue.isYourTurn ?? false;
-
-  const queueStatus = activeQueue.status || (isYourTurn ? 'active' : 'waiting');
-  if (queueStatus !== 'waiting' && queueStatus !== 'active') {
-    return null;
-  }
-
   const pulseOpacity = useSharedValue(0.4);
   const fillProgress = useSharedValue(0);
 
-  let activeStep = 0; 
+  const position = activeQueue?.userPosition ?? 3;
+  const waitTime = activeQueue?.estimatedWaitMinutes ?? 15;
+  const isYourTurn = activeQueue?.isYourTurn ?? false;
+  const queueStatus = activeQueue?.status || (isYourTurn ? 'active' : 'waiting');
+
+  let activeStep = 0;
   if (position > 1) {
-   activeStep = 1;
+    activeStep = 1;
   } else if (position === 1 || isYourTurn) {
     activeStep = 2;
   }
-
   const ratio = activeStep / 3;
 
   useEffect(() => {
-
     pulseOpacity.value = withRepeat(
       withTiming(1.0, { duration: 1200 }),
       -1,
-     true
+      true
     );
-
     fillProgress.value = withTiming(ratio, { duration: 1500 });
-  }, [activeStep, ratio]);
+  }, [activeStep, ratio, fillProgress, pulseOpacity]);
 
   const animatedProgressStyle = useAnimatedStyle(() => ({
     width: `${fillProgress.value * 100}%`,
   }));
 
   const animatedActiveStepStyle = useAnimatedStyle(() => ({
-   opacity: pulseOpacity.value,
+    opacity: pulseOpacity.value,
     transform: [{ scale: withSpring(activeStep >= 2 ? 1.2 : 1) }],
   }));
+
+  if (!activeQueue || !appointments || appointments.length === 0) {
+    return null;
+  }
+
+  if (queueStatus !== 'waiting' && queueStatus !== 'active') {
+    return null;
+  }
+
+  const todayAppointment = appointments[0];
 
   return (
    <Animated.View
@@ -166,7 +163,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: borderRadius.xl,
     padding: spacing.lg,
-   marginBottom: spacing.lg, 
+   marginBottom: spacing.lg,
     borderWidth: 1,
   },
   topRow: {
@@ -187,7 +184,7 @@ const styles = StyleSheet.create({
   },
   liveText: {
    fontSize: 9,
-    fontWeight: '850', 
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
   timeLabel: {
@@ -203,7 +200,7 @@ const styles = StyleSheet.create({
   docName: {
     ...typography.bodyMedium,
     fontSize: 15,
-    fontWeight: '850',
+    fontWeight: '800',
   },
   docSpec: {
    ...typography.labelSmall,
@@ -254,7 +251,6 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: '#FFFFFF',
    marginBottom: 6,
-  // NOTE: This was causing issues in production, fixed by using debounce
     zIndex: 2,
   },
   stepLabel: {
@@ -283,7 +279,7 @@ const styles = StyleSheet.create({
   },
   metricVal: {
     fontSize: 16,
-    fontWeight: '850',
+    fontWeight: '800',
     marginTop: 2,
   },
   divider: {

@@ -7,7 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const FAMILY_KEY = 'familyMembers';
 
 export const getFamilyMembers = async () => {
-  const response = await apiClient.get('/family');
+  const response = await apiClient.get('/family');
+
   await AsyncStorage.setItem(FAMILY_KEY, JSON.stringify(response.data));
   return response.data;
 };
@@ -23,7 +24,8 @@ export const getFamilyMemberById = async (memberId) => {
 };
 
 export const addFamilyMember = async (memberData) => {
-  const response = await apiClient.post('/family', memberData);
+  const response = await apiClient.post('/family', memberData);
+
   const members = await getCachedFamilyMembers();
   members.push(response.data);
   await AsyncStorage.setItem(FAMILY_KEY, JSON.stringify(members));
@@ -31,7 +33,8 @@ export const addFamilyMember = async (memberData) => {
 };
 
 export const updateFamilyMember = async (memberId, memberData) => {
-  const response = await apiClient.put(`/family/${memberId}`, memberData);
+  const response = await apiClient.put(`/family/${memberId}`, memberData);
+
   const members = await getCachedFamilyMembers();
   const index = members.findIndex(m => m._id === memberId);
   if (index !== -1) {

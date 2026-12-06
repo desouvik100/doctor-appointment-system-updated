@@ -5,7 +5,8 @@ export const handleApiError = (error) => {
     console.log('API Error:', error?.response?.data || error?.message);
   }
 
-  if (error.response) {
+  if (error.response) {
+
     const status = error.response.status;
     const message = error.response.data?.message;
 
@@ -25,15 +26,18 @@ export const handleApiError = (error) => {
     }
   }
 
-  if (error.request) {
+  if (error.request) {
+
     return 'Network error. Please check your connection.';
-  }
+  }
+
   return 'An unexpected error occurred.';
 };
 
 export const devLog = (...args) => {
   if (__DEV__) {
-    console.log(...args); 
+    console.log(...args);
+ 
   }
 };
 
@@ -54,7 +58,8 @@ export const safeAsync = async (asyncFn, fallback = null) => {
 
 export const isValid = (value) => {
   if (value === null || value === undefined) return false;
-  if (typeof value === 'string' && value.trim() === '') return false; 
+  if (typeof value === 'string' && value.trim() === '') return false;
+ 
   if (Array.isArray(value) && value.length === 0) return false;
   return true;
 };

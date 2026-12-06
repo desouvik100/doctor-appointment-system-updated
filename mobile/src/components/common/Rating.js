@@ -12,7 +12,7 @@ const Rating = ({
   onRatingChange,
   color = '#FFB800',
   style,
-}) => { 
+}) => {
   const handlePress = (value) => {
     if (editable && onRatingChange) {
       onRatingChange(value);
@@ -26,7 +26,7 @@ const Rating = ({
        const isFilled = starValue <= rating
         const isHalf = starValue - 0.5 === rating
 
-        return ( 
+        return (
           <TouchableOpacity
             key={index}
             onPress={() => handlePress(starValue)}

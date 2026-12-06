@@ -16,9 +16,10 @@ import {
   Animated,
   TextInput,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
-import { typography, spacing, borderRadius } from '../../theme/typography';
+import { typography, spacing, borderRadius } from '../../theme/typography';
+
 import { doctorLogin } from '../../services/api/authService';
 import { useUser } from '../../context/UserContext';
 import whatsappService from '../../services/whatsappService';
@@ -38,7 +39,7 @@ const DoctorLoginScreen = ({ navigation })=>{
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(fadeAnim, { 
+      Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 600,
         useNativeDriver: true,
@@ -48,15 +49,17 @@ const DoctorLoginScreen = ({ navigation })=>{
         duration: 600,
         useNativeDriver: true,
       }),
-    ]).start();
-    Animated.loop( 
+    ]).start();
+
+    Animated.loop(
+
       Animated.sequence([
-        Animated.timing(pulseAnim, { 
+        Animated.timing(pulseAnim, {
           toValue: 1.1,
           duration: 1500,
           useNativeDriver: true,
         }),
-        Animated.timing(pulseAnim, { 
+        Animated.timing(pulseAnim, {
           toValue: 1,
           duration: 1500,
           useNativeDriver: true,
@@ -71,38 +74,44 @@ const DoctorLoginScreen = ({ navigation })=>{
       return;
     }
 
-    setLoading(true);
-    const payload = { 
+    setLoading(true);
+
+    const payload = {
       email: email.trim().toLowerCase(),
       password,
     };
     console.log('🔵 [DOCTOR LOGIN] PAYLOAD:', { email: payload.email, password: '***' });
     console.log('🔵 [DOCTOR LOGIN] ENDPOINT: /auth/doctor/login');
-    
-   try {
-      const { user, token } = await doctorLogin(payload);
+
+   try {
+
+      const { user, token } = await doctorLogin(payload);
+
       console.log('✅ [DOCTOR LOGIN] SUCCESS');
       console.log('✅ [DOCTOR LOGIN] TOKEN RECEIVED:', token ? 'YES' : 'NO');
       console.log('✅ [DOCTOR LOGIN] USER:', user?.email, user?.role);
-      
+
       await login(user, token);
       navigation.replace('Main');
-    } catch (error) {
+    } catch (error) {
+
     // Quick fix: ignore this error for now
       console.log('❌ [DOCTOR LOGIN] ERROR STATUS:', error.statusCode);
       console.log('❌ [DOCTOR LOGIN] ERROR MESSAGE:', error.message);
       console.log('❌ [DOCTOR LOGIN] ERROR CODE:', error.code);
       console.log('❌ [DOCTOR LOGIN] FULL ERROR:', JSON.stringify(error, null, 2));
-      
+
       let message = 'Login failed. Please check your credentials.';
-      let title = 'Login Failed';
+      let title = 'Login Failed';
+
       if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
         title = 'Server Starting Up';
         message = 'The server is waking up (free tier hosting). Please wait 30-60 seconds and try again.';
       } else if (error.code === 'ERR_NETWORK' || error.statusCode === 0) {
        title = 'Connection Error';
         message = 'Cannot connect to server. The server may be starting up. Please wait a moment and try again.';
-      } else if (error.statusCode === 403) {
+      } else if (error.statusCode === 403) {
+
         if (error.message?.includes('suspended')) {
           title = 'Account Suspended';
         } else if (error.message?.includes('pending')) {
@@ -114,7 +123,7 @@ const DoctorLoginScreen = ({ navigation })=>{
       } else if (error.message) {
         message = error.message;
       }
-      
+
       Alert.alert(title, message);
     } finally {
       setLoading(false);
@@ -154,7 +163,7 @@ const DoctorLoginScreen = ({ navigation })=>{
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
           >
@@ -164,14 +173,14 @@ const DoctorLoginScreen = ({ navigation })=>{
           <Animated.View
             style={[
               styles.content,
-              { 
+              {
                 opacity: fadeAnim,
                 transform: [{  translateY: slideAnim }],
               },
             ]}
           >
             <View style={styles.header}>
-              <Animated.View 
+              <Animated.View
                 style={[
                   styles.iconContainer,
                   {  transform: [{ scale: pulseAnim }] }
@@ -186,7 +195,7 @@ const DoctorLoginScreen = ({ navigation })=>{
                 <View style={styles.iconRing} />
                 <View style={styles.iconRing2} />
               </Animated.View>
-              
+
               <Text style={styles.title}>Doctor Portal</Text>
               <Text style={styles.subtitle}>Access your medical dashboard</Text>
               <View style={styles.statusBadge}>
@@ -290,8 +299,8 @@ const DoctorLoginScreen = ({ navigation })=>{
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({ 
-  container: { 
+const makeStyles = (colors) => StyleSheet.create({
+  container: {
    flex: 1,
    backgroundColor: '#0A0A0F',
   },
@@ -302,7 +311,7 @@ const makeStyles = (colors) => StyleSheet.create({
     position: 'absolute',
     borderRadius: 999,
   },
-  orbGradient: { 
+  orbGradient: {
     width: '100%',
     height: '100%',
     borderRadius: 999,
@@ -347,7 +356,7 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xxxl,
   },
-  iconContainer: { 
+  iconContainer: {
     position: 'relative',
     marginBottom: spacing.lg,
   },
@@ -358,10 +367,10 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: { 
+  icon: {
     fontSize: 50,
   },
-  iconRing: { 
+  iconRing: {
     position: 'absolute',
     width: 120,
     height: 120,
@@ -371,7 +380,7 @@ const makeStyles = (colors) => StyleSheet.create({
     top: -10,
     left: -10,
   },
-  iconRing2: { 
+  iconRing2: {
     position: 'absolute',
     width: 140,
     height: 140,
@@ -400,14 +409,15 @@ const makeStyles = (colors) => StyleSheet.create({
    paddingVertical: spacing.xs,
    borderRadius: 20,
   },
-  statusDot: { 
+  statusDot: {
+
     width: 8,
    height: 8,
     borderRadius: 4,
     backgroundColor: palette.mint,
     marginRight: spacing.xs,
   },
-  statusText: { 
+  statusText: {
    fontSize: 12,
     color: palette.mint,
     fontWeight: '500',
@@ -433,7 +443,7 @@ const makeStyles = (colors) => StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.1)',
     paddingHorizontal: spacing.lg,
   },
-  inputIcon: { 
+  inputIcon: {
     fontSize: 18,
     marginRight: spacing.md,
   },
@@ -477,15 +487,16 @@ const makeStyles = (colors) => StyleSheet.create({
     fontSize: 20,
     marginLeft: spacing.sm,
   },
-  quickActions: {  
+  quickActions: {
+
    flexDirection: 'row',
     justifyContent: 'space-around',
     marginBottom: spacing.xxl,
   },
-  quickAction: { 
+  quickAction: {
     alignItems: 'center',
   },
-  quickIcon: { 
+  quickIcon: {
     width: 50,
     height: 50,
     borderRadius: 15,
@@ -493,15 +504,15 @@ const makeStyles = (colors) => StyleSheet.create({
     justifyContent: 'center',
     marginBottom: spacing.xs,
   },
-  quickText: { 
+  quickText: {
     fontSize: 12,
     color: 'rgba(255,255,255,0.5)',
   },
-  footer: { 
+  footer: {
    alignItems: 'center',
     paddingBottom: spacing.xxl,
   },
-  footerText: { 
+  footerText: {
     fontSize: 14,
     color: 'rgba(255,255,255,0.4)',
     marginBottom: spacing.xs,

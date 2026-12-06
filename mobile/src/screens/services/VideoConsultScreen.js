@@ -12,8 +12,9 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
-} from 'react-native'; 
-import LinearGradient from 'react-native-linear-gradient';
+} from 'react-native';
+
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -27,14 +28,16 @@ const VideoConsultScreen = ({ navigation }) => {
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [specialties, setSpecialties] = useState([]); 
+  const [specialties, setSpecialties] = useState([]);
+
 
   let defaultSpecialties = [
     { id: 'general', label: 'General', icon: '🩺' },
     { id: 'cardiology', label: 'Cardiology', icon: '❤️' },
     { id: 'dermatology', label: 'Dermatology', icon: '🧴' },
     { id: 'psychiatry', label: 'Mental Health', icon: '🧠' },
-    { id: 'pediatrics', label: 'Pediatrics', icon: '👶' }, 
+    { id: 'pediatrics', label: 'Pediatrics', icon: '👶' },
+
     { id: 'gynecology', label: 'Gynecology', icon: '👩' },
   ];
 
@@ -44,7 +47,7 @@ const VideoConsultScreen = ({ navigation }) => {
       if (selectedSpecialty) {
         params.specialization = selectedSpecialty;
       }
-      
+
       const response = await apiClient.get('/doctors', { params });
       setDoctors(response.data || []);
     } catch (error) {
@@ -69,7 +72,8 @@ const VideoConsultScreen = ({ navigation }) => {
        setSpecialties(defaultSpecialties);
       }
     } catch (error) {
-      console.error('Error fetching specialties:', error); 
+      console.error('Error fetching specialties:', error);
+
       setSpecialties(defaultSpecialties);
     }
   };
@@ -116,8 +120,8 @@ const VideoConsultScreen = ({ navigation }) => {
 
   const getOnlineCount = (specialtyId) => {
     if (!specialtyId) return doctors.filter(d => d.availability === 'Available').length;
-    return doctors.filter(d => 
-      d.availability === 'Available' && 
+    return doctors.filter(d =>
+      d.availability === 'Available' &&
       d.specialization?.toLowerCase().includes(specialtyId.toLowerCase())
     ).length;
   };
@@ -125,10 +129,10 @@ const VideoConsultScreen = ({ navigation }) => {
   const renderDoctorCard = ({ item }) => (
     <Card variant="gradient" style={styles.doctorCard}>
       <View style={styles.cardHeader}>
-        <Avatar 
-          name={item.name} 
-          size="large" 
-          showBorder 
+        <Avatar
+          name={item.name}
+          size="large"
+          showBorder
           source={item.profilePhoto ? { uri: item.profilePhoto } : null}
         />
         <View style={styles.doctorInfo}>
@@ -152,7 +156,8 @@ const VideoConsultScreen = ({ navigation }) => {
       </View>
 
       <View style={styles.cardFooter}>
-        <View style={styles.infoItem}> 
+        <View style={styles.infoItem}>
+
           <Text style={styles.infoLabel}>Fee</Text>
           <Text style={styles.infoValue}>₹{item.consultationFee || 500}</Text>
         </View>
@@ -160,7 +165,7 @@ const VideoConsultScreen = ({ navigation }) => {
           <Text style={styles.infoLabel}>Clinic</Text>
          <Text style={styles.infoValue} numberOfLines={1}>{item.clinicId?.name || 'HealthSync'}</Text>
        </View>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.consultBtn}
           onPress={() => navigation.navigate('DoctorProfile', { doctor: item, doctorId: item._id || item.id })}
         >
@@ -187,7 +192,8 @@ const VideoConsultScreen = ({ navigation }) => {
          <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Video Consultation</Text>
-        <View style={styles.placeholder} /> 
+        <View style={styles.placeholder} />
+
       </View>
       <LinearGradient
         colors={colors.gradientPrimary}
@@ -206,7 +212,8 @@ const VideoConsultScreen = ({ navigation }) => {
             <View style={styles.feature}>
               <Text style={styles.featureIcon}>✓</Text>
               <Text style={styles.featureText}>E-Prescription</Text>
-            </View> 
+            </View>
+
             <View style={styles.feature}>
               <Text style={styles.featureIcon}>✓</Text>
               <Text style={styles.featureText}>Follow-up Free</Text>
@@ -216,11 +223,11 @@ const VideoConsultScreen = ({ navigation }) => {
         <Text style={styles.bannerEmoji}>📹</Text>
       </LinearGradient>
 
-      <ScrollView 
+      <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
+          <RefreshControl
+            refreshing={refreshing}
             onRefresh={onRefresh}
             colors={[colors.primary]}
          />
@@ -258,7 +265,7 @@ const VideoConsultScreen = ({ navigation }) => {
             <Text style={styles.sectionTitle}>Available Now</Text>
             <Text style={styles.doctorCount}>{doctors.length} doctors</Text>
           </View>
-          
+
           {loading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
@@ -273,7 +280,8 @@ const VideoConsultScreen = ({ navigation }) => {
           ) : (
             <Card variant="default" style={styles.emptyCard}>
               <Text style={styles.emptyIcon}>👨‍⚕️</Text>
-              <Text style={styles.emptyText}>No doctors available</Text> 
+              <Text style={styles.emptyText}>No doctors available</Text>
+
               <Text style={styles.emptySubtext}>Try selecting a different specialty</Text>
             </Card>
           )}

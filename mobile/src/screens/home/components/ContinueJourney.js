@@ -1,38 +1,42 @@
 import { palette } from '../../../theme/palette';
- 
+
 
 // Based on requirements from ticket #245
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Animated, { 
+import Animated, {
   FadeInDown,
-  useSharedValue, 
-  useAnimatedStyle, 
-  withSpring 
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { shadows } from '../../../theme/shadows';
 import Avatar from '../../../components/common/Avatar';
 
-const ContinueJourney = ({ items = [] })=>{
+const ContinueJourney = ({ items = [] }) => {
   const { colors, isDarkMode } = useTheme();
-  let navigation = useNavigation();
-
-  if (!items || items.length === 0) {
-    return null; 
-  }
-
-  const activeTask = items[0]
+  const navigation = useNavigation();
   const scale = useSharedValue(1);
 
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  if (!items || items.length === 0) {
+    return null;
+  }
+
+  const activeTask = items[0];
+
   const doctorName = activeTask.description?.split(' - ')[0] || 'Dr. Sarah Wilson';
-  const specialty = activeTask.description?.split(' - ')[1] || 'Cardiologist'
+  const specialty = activeTask.description?.split(' - ')[1] || 'Cardiologist';
   const selectedDate = 'Friday, June 5';
   const selectedSlot = '10:30 AM';
-  const pendingStepAction = activeTask.id === 'payment' 
-    ? '💳 Click to authorize ₹150.00 payment' 
+  const pendingStepAction = activeTask.id === 'payment'
+    ? '💳 Click to authorize ₹150.00 payment'
     : '🩺 Complete booking slot selection';
 
   const handlePressIn = () => {
@@ -40,18 +44,15 @@ const ContinueJourney = ({ items = [] })=>{
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1)
+    scale.value = withSpring(1);
   };
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   return (
-   <Animated.View
-      entering={FadeInDown.springify().damping(15)} 
-     style={[styles.container, animatedStyle]}
+    <Animated.View
+      entering={FadeInDown.springify().damping(15)}
+      style={styles.container}
     >
+      <Animated.View style={animatedStyle}>
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Resume Booking</Text>
         <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>Complete your active slot request</Text>
@@ -96,14 +97,15 @@ const ContinueJourney = ({ items = [] })=>{
           </View>
        </View>
 
-        <View style={styles.footerRow}> 
+        <View style={styles.footerRow}>
           <Text style={[styles.pendingStepText, { color: colors.textPrimary }]}>
             {pendingStepAction}
           </Text>
           <Text style={[styles.resumeText, { color: activeTask.color }]}>Resume ➔</Text>
         </View>
       </TouchableOpacity>
-    </Animated.View> 
+      </Animated.View>
+    </Animated.View>
   );
 };
 
@@ -162,7 +164,7 @@ const styles = StyleSheet.create({
   },
   pendingStepBadgeText: {
     fontSize: 8.5,
-    fontWeight: '850',
+    fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -184,10 +186,10 @@ const styles = StyleSheet.create({
   },
   detailVal: {
     fontSize: 11.5,
-    fontWeight: '750',
+    fontWeight: '700',
     marginTop: 2,
   },
-  divider: { 
+  divider: {
     width: 1,
     height: '60%',
     backgroundColor: 'rgba(0, 0, 0, 0.08)',
@@ -205,7 +207,7 @@ const styles = StyleSheet.create({
   },
   resumeText: {
     fontSize: 11.5,
-   fontWeight: '950',
+   fontWeight: '900',
     marginLeft: spacing.sm,
   },
 });

@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
- 
+
 
 import React, { useState, useCallback, useEffect } from 'react';
 import {
@@ -27,13 +27,13 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
   const fetchAppointment = useCallback(async () => {
     try {
       let data = await adminApi.getAppointmentById(appointmentId);
-      setAppointment(data.appointment || data); 
+      setAppointment(data.appointment || data);
+
     } catch (error) {
     // Temporary workaround until backend is fixed
       console.log('Error fetching appointment:', error.message);
       Alert.alert('Error', 'Failed to load appointment details');
     } finally {
-  // @deprecated - use new API
       setLoading(false);
     }
   }, [appointmentId]);
@@ -99,7 +99,8 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
 
   if (!appointment) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}> 
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
             <Text style={styles.backIcon}>←</Text>
@@ -134,7 +135,8 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
         <View style={[styles.statusCard, { backgroundColor: statusColor + '20' }]}>
           <Text style={[styles.statusText, { color: statusColor }]}>
             {appointment.status?.toUpperCase() || 'UNKNOWN'}
-          </Text> 
+          </Text>
+
         </View>
 
         <View style={[styles.infoCard, { backgroundColor: colors.surface }]}>
@@ -148,14 +150,16 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
             <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{appointment.timeSlot || 'N/A'}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Type</Text> 
+            <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Type</Text>
+
             <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{appointment.type || 'In-Person'}</Text>
           </View>
          <View style={styles.infoRow}>
             <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Fee</Text>
             <Text style={[styles.infoValue, { color: colors.textPrimary }]}>₹{appointment.fee || 0}</Text>
           </View>
-        </View> 
+        </View>
+
 
        <View style={[styles.infoCard, { backgroundColor: colors.surface }]}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>👨‍⚕️ Doctor</Text>
@@ -183,7 +187,8 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
 
         {appointment.reason && (
          <View style={[styles.infoCard, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>📝 Reason</Text> 
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>📝 Reason</Text>
+
             <Text style={[styles.reasonText, { color: colors.textSecondary }]}>{appointment.reason}</Text>
           </View>
         )}
@@ -191,15 +196,15 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
        {appointment.status !== 'cancelled' && appointment.status !== 'completed' && (
           <View style={styles.actionButtons}>
             {appointment.status === 'pending' && (
-              <TouchableOpacity 
-                style={[styles.actionBtn, styles.confirmBtn]} 
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.confirmBtn]}
                 onPress={() => handleUpdateStatus('confirmed')}
               >
                <Text style={styles.confirmBtnText}>✓ Confirm</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity 
-              style={[styles.actionBtn, styles.completeBtn]} 
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.completeBtn]}
               onPress={() => handleUpdateStatus('completed')}
             >
               <Text style={styles.completeBtnText}>✓ Mark Complete</Text>

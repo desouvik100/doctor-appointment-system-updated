@@ -15,7 +15,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import { useUser } from '../../context/UserContext';
@@ -45,7 +45,8 @@ const StaffDoctorFormScreen = ({ navigation, route })=>{
 
   const qualifications = ['MBBS', 'MD', 'MS', 'BDS', 'MDS', 'BAMS', 'BHMS', 'Other'];
 
-  const handleSubmit = async () => {
+  const handleSubmit = async () => {
+
     if (!form.name.trim()) {
       Alert.alert('Error', 'Please enter doctor name');
       return;
@@ -94,7 +95,7 @@ const StaffDoctorFormScreen = ({ navigation, route })=>{
       <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{label}</Text>
       <TextInput
         style={[
-          styles.input, 
+          styles.input,
           { backgroundColor: colors.background, color: colors.textPrimary },
           multiline && styles.textArea
         ]}
@@ -133,10 +134,11 @@ const StaffDoctorFormScreen = ({ navigation, route })=>{
         </View>
       </ScrollView>
     </View>
-  ); 
+  );
+
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >

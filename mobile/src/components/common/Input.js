@@ -6,7 +6,8 @@ import React, { useState } from 'react';
 import {
   View,
   TextInput,
-  Text, 
+  Text,
+
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
@@ -27,7 +28,8 @@ const Input = ({
   disabled = false,
   multiline = false,
   numberOfLines = 1,
-  style, 
+  style,
+
   inputStyle,
   ...props
 }) => {
@@ -51,11 +53,12 @@ const Input = ({
   return (
     <View style={styles.wrapper}>
       {label && <Text style={[styles.label, { color: colors.textPrimary }]}>{label}</Text>}
-      
+
       <View style={containerStyles}>
         {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
-        
-        <TextInput 
+
+        <TextInput
+
          value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -77,7 +80,7 @@ const Input = ({
           ]}
           {...props}
         />
-        
+
         {secureTextEntry && (
           <TouchableOpacity
            accessibilityRole="button"
@@ -89,12 +92,12 @@ const Input = ({
             <Text style={styles.eyeIcon}>{isSecure ? '👁️' : '👁️‍🗨️'}</Text>
           </TouchableOpacity>
         )}
-        
+
         {rightIcon && !secureTextEntry && (
           <View style={styles.rightIcon}>{rightIcon}</View>
         )}
       </View>
-      
+
       {(error || helperText) && (
        <Text style={[styles.helperText, { color: colors.textSecondary }, error && { color: colors.error }]}>
           {error || helperText}
@@ -108,12 +111,12 @@ const styles = StyleSheet.create({
   wrapper: {
     marginBottom: spacing.lg,
   },
-  
+
   label: {
     ...typography.labelLarge,
     marginBottom: spacing.sm,
   },
-  
+
   container: {
    flexDirection: 'row',
     alignItems: 'center',
@@ -121,40 +124,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: 48,
   },
-  
+
   input: {
     flex: 1,
     ...typography.bodyLarge,
     paddingVertical: spacing.md,
   },
-  
+
   inputWithLeftIcon: {
     marginLeft: spacing.sm,
   },
-  
+
   inputWithRightIcon: {
     marginRight: spacing.sm,
   },
-  
+
   inputMultiline: {
     minHeight: 100,
     textAlignVertical: 'top',
     paddingTop: spacing.md,
   },
-  
+
   leftIcon: {
     marginRight: spacing.sm,
   },
-  
+
   rightIcon: {
     marginLeft: spacing.sm,
     padding: spacing.xs,
   },
-  
+
   eyeIcon: {
     fontSize: 20,
   },
-  
+
   helperText: {
     ...typography.bodySmall,
     marginTop: spacing.xs,

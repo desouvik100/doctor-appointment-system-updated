@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import { useUser } from '../../context/UserContext';
@@ -27,12 +27,13 @@ const DoctorEMRScreen = ({ navigation })=>{
   const [subscription, setSubscription] = useState(null);
   const [emrPatients, setEmrPatients] = useState([]);
   const [emrPrescriptions, setEmrPrescriptions] = useState([]);
-  const [stats, setStats] = useState({ 
+  const [stats, setStats] = useState({
     patients: 0,
     prescriptions: 0,
     visitsToday: 0,
     daysRemaining: 0,
-  });
+  });
+
   let getClinicId = () => {
     if (!user?.clinicId) return null;
     if (typeof user.clinicId === 'object' && user.clinicId._id) {
@@ -48,15 +49,17 @@ const DoctorEMRScreen = ({ navigation })=>{
       return;
     }
 
-    try {
+    try {
+
       const subResponse = await apiClient.get(`/emr/subscription/${clinicId}`);
       if (subResponse.data.success && subResponse.data.subscription) {
        setSubscription(subResponse.data.subscription);
         const expiryDate = new Date(subResponse.data.subscription.expiryDate);
         const today = new Date();
         const daysRemaining = Math.max(0, Math.ceil((expiryDate - today) / (1000 * 60 * 60 * 24)));
-        
-        setStats(prev => ({ ...prev, daysRemaining }));
+
+        setStats(prev => ({ ...prev, daysRemaining }));
+
         try {
           const patientsResponse = await apiClient.get(`/emr/patients/clinic/${clinicId}`);
           if (patientsResponse.data.success) {
@@ -66,11 +69,12 @@ const DoctorEMRScreen = ({ navigation })=>{
         } catch (e) {
     // Quick fix: ignore this error for now
           console.log('EMR patients fetch error:', e.message);
-       }
+       }
+
         try {
           const rxResponse = await apiClient.get(`/prescriptions/clinic/${clinicId}`);
           if (rxResponse.data.success) {
-            setEmrPrescriptions(rxResponse.data.prescriptions || []); 
+            setEmrPrescriptions(rxResponse.data.prescriptions || []);
             setStats(prev => ({ ...prev, prescriptions: rxResponse.data.prescriptions?.length || 0 }));
           }
         } catch (e) {
@@ -91,7 +95,8 @@ const DoctorEMRScreen = ({ navigation })=>{
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await fetchEMRData();
-    setRefreshing(false); 
+    setRefreshing(false);
+
   }, [fetchEMRData]);
 
   const StatCard = ({ icon, value, label, gradient }) => (
@@ -105,7 +110,7 @@ const DoctorEMRScreen = ({ navigation })=>{
   );
 
   const FeatureItem = ({ icon, label, description, available, onPress }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
      style={[styles.featureItem, {  backgroundColor: colors.surface, opacity: available ? 1 : 0.5 }]}
       onPress={available ? onPress : () => Alert.alert('Upgrade Required', 'This feature requires a higher subscription plan.')}
       disabled={!available}
@@ -130,7 +135,8 @@ const DoctorEMRScreen = ({ navigation })=>{
        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading EMR...</Text>
       </View>
     );
-  }
+  }
+
   if (!subscription) {
     return (
      <View style={[styles.container, {  backgroundColor: colors.background }]}>
@@ -144,7 +150,8 @@ const DoctorEMRScreen = ({ navigation })=>{
           </View>
           <Card style={[styles.noSubCard, {  backgroundColor: colors.surface }]}>
             <LinearGradient colors={['#F59E0B', '#D97706']} style={styles.lockIcon}>
-              <Text style={styles.lockEmoji}>🔒</Text> 
+              <Text style={styles.lockEmoji}>🔒</Text>
+
             </LinearGradient>
             <Text style={[styles.noSubTitle, { color: colors.textPrimary }]}>EMR Not Available</Text>
             <Text style={[styles.noSubDesc, {  color: colors.textSecondary }]}>
@@ -158,7 +165,8 @@ const DoctorEMRScreen = ({ navigation })=>{
               </Text>
             </View>
           </Card>
-        </ScrollView> 
+        </ScrollView>
+
       </View>
     );
   }
@@ -217,7 +225,7 @@ const DoctorEMRScreen = ({ navigation })=>{
             </Card>
           ) : (
             emrPatients.slice(0, 5).map((patient, index) => (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={patient._id || index}
                 style={[styles.patientItem, {  backgroundColor: colors.surface }]}
                 onPress={() => navigation.navigate('DoctorPatientDetail', {  patientId: patient._id })}
@@ -277,41 +285,42 @@ const DoctorEMRScreen = ({ navigation })=>{
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, {  color: colors.textPrimary }]}>Available EMR Features</Text>
           <View style={styles.featuresGrid}>
-            <FeatureItem 
-              icon="👤" 
-              label="Patient Registration" 
+            <FeatureItem
+              icon="👤"
+              label="Patient Registration"
              description="Register walk-in patients"
               available={true}
               onPress={() => navigation.navigate('Patients')}
             />
-            <FeatureItem 
-              icon="💊" 
-              label="Prescriptions" 
+            <FeatureItem
+              icon="💊"
+              label="Prescriptions"
               description="Create digital prescriptions"
               available={true}
               onPress={() => navigation.navigate('DoctorCreatePrescription')}
             />
-            <FeatureItem 
-              icon="📜" 
-              label="Visit History" 
+            <FeatureItem
+              icon="📜"
+              label="Visit History"
              description="Track patient visits"
               available={isStandard}
             />
-            <FeatureItem 
-              icon="📝" 
-              label="Doctor Notes" 
-              description="Add clinical notes" 
+            <FeatureItem
+              icon="📝"
+              label="Doctor Notes"
+              description="Add clinical notes"
+
               available={isStandard}
             />
-           <FeatureItem 
-              icon="📊" 
-              label="Analytics" 
+           <FeatureItem
+              icon="📊"
+              label="Analytics"
               description="View clinic analytics"
               available={isAdvanced}
             />
-            <FeatureItem 
-              icon="📤" 
-              label="Data Export" 
+            <FeatureItem
+              icon="📤"
+              label="Data Export"
               description="Export patient data"
               available={isAdvanced}
             />
@@ -330,7 +339,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: {  fontSize: 20 },
-  headerTitle: { ...typography.headlineSmall, fontWeight: '700' },
+  headerTitle: { ...typography.headlineSmall, fontWeight: '700' },
+
   noSubCard: {  margin: spacing.xl, padding: spacing.xxl, borderRadius: borderRadius.xl, alignItems: 'center' },
   lockIcon: {  width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg },
   lockEmoji: { fontSize: 36 },
@@ -338,29 +348,34 @@ const styles = StyleSheet.create({
   noSubDesc: { ...typography.bodyMedium, textAlign: 'center', marginBottom: spacing.lg },
   infoBox: {  flexDirection: 'row', padding: spacing.md, borderRadius: borderRadius.md, alignItems: 'center' },
   infoIcon: {  fontSize: 16, marginRight: spacing.sm },
-  infoText: { ...typography.bodySmall, flex: 1 },
+  infoText: { ...typography.bodySmall, flex: 1 },
+
   subBanner: {  marginHorizontal: spacing.xl, padding: spacing.lg, borderRadius: borderRadius.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   subBannerLeft: { flexDirection: 'row', alignItems: 'center' },
   subBannerIcon: { fontSize: 24, marginRight: spacing.md },
-  subBannerTitle: {  color: '#fff', ...typography.bodyLarge, fontWeight: '700' }, 
+  subBannerTitle: {  color: '#fff', ...typography.bodyLarge, fontWeight: '700' },
+
   subBannerClinic: { color: 'rgba(255,255,255,0.8)', ...typography.bodySmall },
   subBannerRight: {  alignItems: 'flex-end' },
   activeBadge: { backgroundColor: '#fff', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
   activeBadgeText: { color: palette.positive, ...typography.labelSmall, fontWeight: '700' },
-  expiryText: {  color: 'rgba(255,255,255,0.8)', ...typography.labelSmall, marginTop: spacing.xs },
+  expiryText: {  color: 'rgba(255,255,255,0.8)', ...typography.labelSmall, marginTop: spacing.xs },
+
   statsGrid: {  flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.xl, marginTop: spacing.lg, gap: spacing.md },
   statCard: { width: '47%', backgroundColor: '#fff', padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },
   statGradient: {  width: 50, height: 50, borderRadius: borderRadius.md, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   statIcon: {  fontSize: 24 },
   statValue: { ...typography.headlineMedium, fontWeight: '700' },
-  statLabel: { ...typography.labelSmall },
+  statLabel: { ...typography.labelSmall },
+
   section: {  marginTop: spacing.xxl, paddingHorizontal: spacing.xl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   sectionTitle: { ...typography.headlineSmall, fontWeight: '600' },
-  seeAll: { color: palette.iris, ...typography.labelMedium },
+  seeAll: { color: palette.iris, ...typography.labelMedium },
   emptyCard: {  padding: spacing.xxl, borderRadius: borderRadius.lg, alignItems: 'center' },
   emptyIcon: {  fontSize: 40, marginBottom: spacing.md },
-  emptyText: { ...typography.bodyMedium },
+  emptyText: { ...typography.bodyMedium },
+
   patientItem: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.sm },
   patientAvatar: { width: 40, height: 40, borderRadius: borderRadius.md, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   patientInitial: {  color: '#fff', ...typography.bodyLarge, fontWeight: '700' },
@@ -368,7 +383,8 @@ const styles = StyleSheet.create({
   patientName: { ...typography.bodyMedium, fontWeight: '600' },
   patientPhone: { ...typography.labelSmall },
   genderBadge: {  paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
-  genderText: { ...typography.labelSmall },
+  genderText: { ...typography.labelSmall },
+
   rxCard: {  padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.sm },
   rxHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs },
   rxPatient: { ...typography.bodyMedium, fontWeight: '600' },
@@ -376,7 +392,8 @@ const styles = StyleSheet.create({
   rxDiagnosis: { ...typography.bodySmall, marginBottom: spacing.sm },
   rxBadges: { flexDirection: 'row', gap: spacing.sm },
   rxBadge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: borderRadius.sm },
-  rxBadgeText: { ...typography.labelSmall, fontWeight: '600' },
+  rxBadgeText: { ...typography.labelSmall, fontWeight: '600' },
+
   featuresGrid: { gap: spacing.sm },
   featureItem: {  flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderRadius: borderRadius.lg },
   featureIcon: {  fontSize: 24, marginRight: spacing.md },

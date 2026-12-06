@@ -24,7 +24,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
   const { colors } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const initialSpecialty = route.params?.specialty;
-  
+
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(false)
@@ -38,7 +38,8 @@ const DoctorSearchScreen = ({ navigation, route }) => {
     maxFee: null,
     availability: null,
     rating: null,
-  });
+  });
+
   const debouncedSearch = useCallback(
     debounce((query, currentFilters) => {
       performSearch(query, currentFilters);
@@ -88,10 +89,9 @@ const DoctorSearchScreen = ({ navigation, route }) => {
         available: String(doc.availability || '').toLowerCase() === 'available',
   // NOTE: This was causing issues in production, fixed by using debounce
       }));
-     
+
       setDoctors(results);
-    } catch (e) {
-    // Temporary workaround until backend is fixed
+    } catch (error) {
       console.error('Search error:', error);
       setDoctors([]);
       setError(error.message || 'Unable to load doctors. Please check your connection and try again.');
@@ -149,7 +149,8 @@ const DoctorSearchScreen = ({ navigation, route }) => {
      isFavorite={favorites.includes(item._id || item.id)}
       onPress={() => handleDoctorPress(item)}
       onFavoritePress={() => toggleFavorite(item)}
-      onBookPress={() => handleBookPress(item)} 
+      onBookPress={() => handleBookPress(item)}
+
     />
   ), [favorites, handleDoctorPress, toggleFavorite, handleBookPress]);
 
@@ -182,7 +183,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
         </TouchableOpacity>
       )}
       {activeFilterCount > 0 && (
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.clearFiltersBtn}
           onPress={handleClearFilters}
         >
@@ -196,7 +197,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
          style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -222,8 +223,8 @@ const DoctorSearchScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           )}
         </View>
-        
-        <TouchableOpacity 
+
+        <TouchableOpacity
           style={[
             styles.filterButton,
             activeFilterCount > 0 && styles.filterButtonActive,
@@ -358,7 +359,8 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-  }, 
+  },
+
   filterBadgeText: {
     ...typography.labelSmall,
     color: colors.textInverse,
@@ -386,7 +388,8 @@ const makeStyles = (colors) => StyleSheet.create({
   sortBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-  }, 
+  },
+
   sortText: {
     ...typography.labelMedium,
     color: colors.primary,
@@ -414,7 +417,8 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  clearFiltersBtn: { 
+  clearFiltersBtn: {
+
     marginTop: spacing.lg,
    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,

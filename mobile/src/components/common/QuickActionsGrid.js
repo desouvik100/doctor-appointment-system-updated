@@ -12,28 +12,32 @@ import {
   InteractionManager,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Icon from 'react-native-vector-icons/Ionicons';
-import { useNavigation } from '@react-navigation/native'; 
+import Icon from '@expo/vector-icons/Ionicons';
+import { useNavigation } from '@react-navigation/native';
+
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import Skeleton from './Skeleton';
 
 const { width } = Dimensions.get('window');
 const RECENT_ACTION_KEY = 'healthsync_recent_quick_action';
-const isVectorIcon = (icon) => typeof icon === 'string' && /^[a-z0-9-]+$/i.test(icon);
+const isVectorIcon = (icon) => typeof icon === 'string' && /^[a-z0-9-]+$/i.test(icon);
+
 const getSoftBgColor = (colorHex) => {
   if (colorHex && colorHex.startsWith('#')) {
-    if (colorHex.length === 7) return `${colorHex}15`; 
+    if (colorHex.length === 7) return `${colorHex}15`;
     return colorHex;
   }
   return 'rgba(0, 212, 170, 0.1)';
-};
+};
+
 const ActionCard = React.memo(({ action, variant, cols, isRecent, onPress }) => {
   const { colors, isDarkMode } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
-  const opacity = useRef(new Animated.Value(1)).current;
-  const GAP = spacing.md; 
-  const horizontalPadding = spacing.xl * 2; 
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  const GAP = spacing.md;
+  const horizontalPadding = spacing.xl * 2;
   const cardWidth = (width - horizontalPadding - GAP * (cols - 1)) / cols;
 
   const handlePressIn = useCallback(() => {
@@ -41,7 +45,7 @@ const ActionCard = React.memo(({ action, variant, cols, isRecent, onPress }) => 
       Animated.spring(scale, { toValue: 0.97, useNativeDriver: true, speed: 60, bounciness: 3 }),
       Animated.timing(opacity, { toValue: 0.9, duration: 80, useNativeDriver: true }),
     ]).start();
-  }, [scale, opacity]); 
+  }, [scale, opacity]);
 
   const handlePressOut = useCallback(() => {
    Animated.parallel([
@@ -59,7 +63,8 @@ const ActionCard = React.memo(({ action, variant, cols, isRecent, onPress }) => 
   const softBg = getSoftBgColor(action.color || colors.primary);
   const iconColor = action.color || colors.primary;
 
-  if (variant === 'hub') {
+  if (variant === 'hub') {
+
     return (
       <Animated.View style={[
         styles.cardWrapper,
@@ -119,7 +124,8 @@ const ActionCard = React.memo(({ action, variant, cols, isRecent, onPress }) => 
         </Pressable>
       </Animated.View>
     );
-  }
+  }
+
   return (
     <Animated.View style={[
       styles.cardWrapper,
@@ -183,7 +189,8 @@ const QuickActionsGrid = ({
 }) => {
   const navigation = useNavigation();
   const { colors } = useTheme();
-  const [recentId, setRecentId] = useState(null);
+  const [recentId, setRecentId] = useState(null);
+
   useEffect(() => {
     const loadRecentAction = async () => {
       try {
@@ -195,12 +202,13 @@ const QuickActionsGrid = ({
         console.warn('Failed to load recent quick action:', error);
       }
     };
-    
+
     loadRecentAction();
   }, []);
 
   const handleActionPress = useCallback(async (action) => {
-    try {
+    try {
+
       setRecentId(action.id);
       await AsyncStorage.setItem(RECENT_ACTION_KEY, action.id);
     } catch (error) {
@@ -212,7 +220,8 @@ const QuickActionsGrid = ({
     } else if (action.screen) {
      navigation.navigate(action.screen);
    }
-  }, [onActionPress, navigation]);
+  }, [onActionPress, navigation]);
+
   if (loading) {
     const listCount = actions.length || (variant === 'hub' ? 8 : 6);
     const GAP = spacing.md;
@@ -322,7 +331,8 @@ const styles = StyleSheet.create({
   },
   cardWrapper: {
     overflow: 'hidden',
-    borderRadius: borderRadius.xl,
+    borderRadius: borderRadius.xl,
+
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,

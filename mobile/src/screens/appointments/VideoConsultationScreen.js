@@ -14,7 +14,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -25,20 +25,22 @@ let VideoConsultationScreen = ({ navigation, route }) => {
   const { colors, isDarkMode } = useTheme();
   const { user } = useUser();
   const insets = useSafeAreaInsets();
-  
+
   const { appointment, doctor, userType = 'patient' } = route.params || {};
-  
+
   const [loading, setLoading] = useState(true);
   const [meetLink, setMeetLink] = useState(null);
   const [consultationStatus, setConsultationStatus] = useState('waiting');
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null);
+
   useEffect(() => {
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
       handleLeaveConsultation();
       return true;
     });
     return () => backHandler.remove();
-  }, []);
+  }, []);
+
   useEffect(() => {
     initializeConsultation();
   }, []);
@@ -47,13 +49,14 @@ let VideoConsultationScreen = ({ navigation, route }) => {
     try {
       setLoading(true);
       setError(null);
-      
+
       const appointmentId = appointment?._id || appointment?.id;
      if (!appointmentId) {
         throw new Error('Appointment ID not found');
-      }
+      }
+
       const result = await videoService.getMeetingLink(appointmentId);
-      
+
       if (result.success) {
        setMeetLink(result.meetLink);
         setConsultationStatus('ready');
@@ -61,7 +64,6 @@ let VideoConsultationScreen = ({ navigation, route }) => {
         throw new Error(result.error || 'Failed to get meeting link');
       }
     } catch (err) {
-    // FIXME: proper error handling needed
       console.error('Error initializing consultation:', err);
       setError(err.message);
       setConsultationStatus('error');
@@ -70,16 +72,19 @@ let VideoConsultationScreen = ({ navigation, route }) => {
     }
   };
 
-  const handleJoinCall = async () => { 
+  const handleJoinCall = async () => {
+
    if (!meetLink) {
       Alert.alert('Error', 'Meeting link not available. Please try again.');
       return;
     }
 
     try {
-      setConsultationStatus('joining');
+      setConsultationStatus('joining');
+
       const appointmentId = appointment?._id || appointment?.id;
-      await videoService.notifyJoined(appointmentId, userType);
+      await videoService.notifyJoined(appointmentId, userType);
+
       const canOpen = await Linking.canOpenURL(meetLink);
       if (canOpen) {
         await Linking.openURL(meetLink);
@@ -100,8 +105,8 @@ let VideoConsultationScreen = ({ navigation, route }) => {
       'Are you sure you want to leave this consultation?',
      [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Leave', 
+        {
+          text: 'Leave',
           style: 'destructive',
           onPress: async () => {
             const appointmentId = appointment?._id || appointment?.id;
@@ -112,7 +117,8 @@ let VideoConsultationScreen = ({ navigation, route }) => {
       ]
     );
   };
- 
+
+
   const handleRetry = () => {
     initializeConsultation();
   };
@@ -126,10 +132,10 @@ let VideoConsultationScreen = ({ navigation, route }) => {
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', { 
-      weekday: 'short', 
-      month: 'short', 
-     day: 'numeric' 
+    return date.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+     day: 'numeric'
     });
   };
 
@@ -167,11 +173,11 @@ let VideoConsultationScreen = ({ navigation, route }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" backgroundColor="#1a1a2e" />
-      
+
      <LinearGradient colors={['#1a1a2e', '#16213e', '#0f3460']} style={styles.gradient}>
         <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-          <TouchableOpacity 
-            style={styles.closeButton} 
+          <TouchableOpacity
+            style={styles.closeButton}
             onPress={handleLeaveConsultation}
           >
             <Text style={styles.closeIcon}>✕</Text>
@@ -185,13 +191,13 @@ let VideoConsultationScreen = ({ navigation, route }) => {
           </View>
         </View>
         <View style={styles.participantCard}>
-          <Avatar 
-            name={doctor?.name || appointment?.doctorId?.name || 'Doctor'} 
-            size="xlarge" 
+          <Avatar
+            name={doctor?.name || appointment?.doctorId?.name || 'Doctor'}
+            size="xlarge"
             imageUrl={doctor?.profilePhoto}
           />
          <Text style={styles.participantName}>
-            {userType === 'patient' 
+            {userType === 'patient'
               ? `Dr. ${doctor?.name || appointment?.doctorId?.name || 'Doctor'}`
               : appointment?.userId?.name || 'Patient'
             }
@@ -199,7 +205,7 @@ let VideoConsultationScreen = ({ navigation, route }) => {
           <Text style={styles.participantSpecialty}>
             {doctor?.specialization || doctor?.specialty || 'Specialist'}
           </Text>
-          
+
           <View style={styles.appointmentInfo}>
             <View style={styles.infoItem}>
              <Text style={styles.infoIcon}>📅</Text>
@@ -211,7 +217,8 @@ let VideoConsultationScreen = ({ navigation, route }) => {
             </View>
          </View>
         </View>
-        <View style={styles.instructionsCard}> 
+        <View style={styles.instructionsCard}>
+
           <Text style={styles.instructionsTitle}>📋 Before You Join</Text>
           <View style={styles.instructionItem}>
             <Text style={styles.checkIcon}>✓</Text>
@@ -231,13 +238,13 @@ let VideoConsultationScreen = ({ navigation, route }) => {
          </View>
         </View>
         <View style={styles.actionsContainer}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.joinButton}
             onPress={handleJoinCall}
             activeOpacity={0.8}
           >
-            <LinearGradient 
-              colors={[palette.iris, palette.lavender]} 
+            <LinearGradient
+              colors={[palette.iris, palette.lavender]}
               style={styles.joinButtonGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
@@ -275,33 +282,34 @@ let VideoConsultationScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   gradient: { flex: 1 },
-  loadingContainer: { 
-   flex: 1, 
-    justifyContent: 'center',  
-    alignItems: 'center' 
+  loadingContainer: {
+   flex: 1,
+    justifyContent: 'center',
+
+    alignItems: 'center'
   },
-  loadingText: { 
-   color: '#fff', 
-    marginTop: spacing.lg, 
-    ...typography.bodyMedium 
+  loadingText: {
+   color: '#fff',
+    marginTop: spacing.lg,
+    ...typography.bodyMedium
   },
-  errorContainer: { 
-    flex: 1, 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    padding: spacing.xl 
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl
   },
   errorIcon: { fontSize: 64, marginBottom: spacing.lg },
-  errorTitle: { 
-    ...typography.headlineMedium, 
-    color: '#fff', 
-    marginBottom: spacing.sm 
+  errorTitle: {
+    ...typography.headlineMedium,
+    color: '#fff',
+    marginBottom: spacing.sm
   },
-  errorMessage: { 
-    ...typography.bodyMedium, 
-    color: '#94a3b8', 
-    textAlign: 'center', 
-    marginBottom: spacing.xl 
+  errorMessage: {
+    ...typography.bodyMedium,
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginBottom: spacing.xl
   },
   retryButton: {
    backgroundColor: palette.iris,
@@ -310,10 +318,10 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.lg,
     marginBottom: spacing.md,
   },
-  retryButtonText: { 
-    color: '#fff', 
-    ...typography.labelLarge, 
-    fontWeight: '600' 
+  retryButtonText: {
+    color: '#fff',
+    ...typography.labelLarge,
+    fontWeight: '600'
   },
   backButton: { padding: spacing.md },
   backButtonText: { color: '#94a3b8', ...typography.labelMedium },
@@ -333,10 +341,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeIcon: { color: '#fff', fontSize: 18 },
-  headerTitle: { 
-    ...typography.headlineSmall, 
-   color: '#fff', 
-    fontWeight: '600' 
+  headerTitle: {
+    ...typography.headlineSmall,
+   color: '#fff',
+    fontWeight: '600'
   },
   statusBadge: {
     flexDirection: 'row',
@@ -352,16 +360,17 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     marginRight: spacing.xs,
   },
-  statusText: { 
-    color: '#fff', 
-    ...typography.labelSmall 
+  statusText: {
+    color: '#fff',
+    ...typography.labelSmall
   },
   participantCard: {
     alignItems: 'center',
    paddingVertical: spacing.xxl,
   },
   participantName: {
-    ...typography.headlineMedium, 
+    ...typography.headlineMedium,
+
     color: '#fff',
     marginTop: spacing.lg,
     fontWeight: '700',
@@ -431,7 +440,8 @@ const styles = StyleSheet.create({
     color: '#fff',
     ...typography.headlineSmall,
     fontWeight: '700',
-  }, 
+  },
+
   secondaryActions: {
     flexDirection: 'row',
     justifyContent: 'space-around',

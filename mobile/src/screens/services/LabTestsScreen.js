@@ -13,14 +13,15 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
-  Modal, 
+  Modal,
+
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import shadows from '../../theme/shadows';
 import Card from '../../components/common/Card';
-import apiClient from '../../services/api/apiClient'; 
+import apiClient from '../../services/api/apiClient';
 import { useUser } from '../../context/UserContext';
 
 const LabTestsScreen = ({ navigation }) => {
@@ -33,7 +34,8 @@ const LabTestsScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [popularTests, setPopularTests] = useState([]);
   const [healthPackages, setHealthPackages] = useState([]);
-  const [cartModalVisible, setCartModalVisible] = useState(false);
+  const [cartModalVisible, setCartModalVisible] = useState(false);
+
   const defaultTests = [
     { _id: '1', name: 'Complete Blood Count (CBC)', price: 299, originalPrice: 450, discount: 33, icon: '🩸', category: 'blood' },
    { _id: '2', name: 'Thyroid Profile (T3, T4, TSH)', price: 499, originalPrice: 800, discount: 38, icon: '🦋', category: 'hormone' },
@@ -79,8 +81,10 @@ const LabTestsScreen = ({ navigation }) => {
   ];
 
   const fetchLabTests = useCallback(async () => {
-    try {
-      const testsRes = await apiClient.get('/emr/lab-tests/catalog').catch(() => ({ data: null }));
+    try {
+
+      const testsRes = await apiClient.get('/emr/lab-tests/catalog').catch(() => ({ data: null }));
+
       const catalogTests = testsRes.data?.catalog?.tests;
      if (Array.isArray(catalogTests) && catalogTests.length > 0) {
         const mapped = catalogTests.slice(0, 20).map((t, i) => ({
@@ -134,7 +138,8 @@ const LabTestsScreen = ({ navigation }) => {
    const icons = {
       blood: '🩸',
       hormone: '🦋',
-      heart: '❤️', 
+      heart: '❤️',
+
       organ: '🫁',
       diabetes: '🍬',
       vitamin: '💊',
@@ -176,7 +181,8 @@ const LabTestsScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle={colors.statusBar} backgroundColor={colors.background} />
- 
+
+
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
          <Text style={styles.backIcon}>←</Text>
@@ -204,14 +210,15 @@ const LabTestsScreen = ({ navigation }) => {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={styles.clearIcon}>✕</Text> 
+              <Text style={styles.clearIcon}>✕</Text>
+
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <ScrollView 
-        showsVerticalScrollIndicator={false} 
+      <ScrollView
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
@@ -243,15 +250,16 @@ const LabTestsScreen = ({ navigation }) => {
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {healthPackages.map((pkg) => (
-                <Card key={pkg._id} variant="gradient" style={styles.packageCard}> 
+                <Card key={pkg._id} variant="gradient" style={styles.packageCard}>
+
                   {pkg.popular && (
                     <View style={styles.popularBadge}>
                       <Text style={styles.popularText}>POPULAR</Text>
                     </View>
                   )}
-                  <Text style={styles.packageName}>{pkg.name}</Text> 
+                  <Text style={styles.packageName}>{pkg.name}</Text>
                   <Text style={styles.packageTests}>{pkg.tests} Tests Included</Text>
-                  
+
                   <View style={styles.packageIncludes}>
                     {pkg.includes.slice(0, 3).map((item, idx) => (
                       <Text key={idx} style={styles.includeItem}>✓ {item}</Text>
@@ -286,10 +294,11 @@ const LabTestsScreen = ({ navigation }) => {
         )}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{searchQuery ? 'Search Results' : 'Popular Tests'}</Text>
-          
+
           {filteredTests.length > 0 ? (
             filteredTests.map((test) => (
-              <Card key={test._id} variant="default" style={styles.testCard}> 
+              <Card key={test._id} variant="default" style={styles.testCard}>
+
                 <View style={styles.testRow}>
                  <View style={styles.testIcon}>
                     <Text style={styles.testEmoji}>{getTestIcon(test)}</Text>
@@ -376,7 +385,8 @@ const LabTestsScreen = ({ navigation }) => {
                         <Text style={styles.cartRemoveIcon}>✕</Text>
                       </TouchableOpacity>
                    </View>
-                  ))} 
+                  ))}
+
                 </ScrollView>
 
                 <View style={styles.cartSummary}>
@@ -397,7 +407,8 @@ const LabTestsScreen = ({ navigation }) => {
                 <TouchableOpacity style={styles.proceedBtn} onPress={handleProceedBooking}>
                   <LinearGradient colors={colors.gradientPrimary} style={styles.proceedBtnGradient}>
                     <Text style={styles.proceedBtnText}>Book Home Collection</Text>
-                  </LinearGradient> 
+                  </LinearGradient>
+
                 </TouchableOpacity>
               </>
             )}
@@ -474,10 +485,12 @@ const makeStyles = (colors) => StyleSheet.create({
   cartInfo: {},
   cartItems: { ...typography.labelSmall, color: colors.textMuted },
   cartTotal: { ...typography.headlineMedium, color: colors.textPrimary },
-  checkoutBtn: { borderRadius: borderRadius.lg, overflow: 'hidden' }, 
+  checkoutBtn: { borderRadius: borderRadius.lg, overflow: 'hidden' },
+
   checkoutBtnGradient: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xxl, paddingVertical: spacing.md },
   checkoutBtnText: { ...typography.button, color: colors.textInverse, marginRight: spacing.sm },
-  checkoutArrow: { fontSize: 18, color: colors.textInverse },
+  checkoutArrow: { fontSize: 18, color: colors.textInverse },
+
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalSheet: { backgroundColor: colors.backgroundCard, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: spacing.xl, paddingHorizontal: spacing.xl, paddingBottom: 40, maxHeight: '80%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xl },
@@ -488,7 +501,8 @@ const makeStyles = (colors) => StyleSheet.create({
   emptyCartText: { ...typography.headlineSmall, color: colors.textPrimary, marginBottom: spacing.sm },
   emptyCartSub: { ...typography.bodyMedium, color: colors.textMuted, marginBottom: spacing.xl },
   browseBtn: { backgroundColor: colors.primary, paddingHorizontal: spacing.xxl, paddingVertical: spacing.md, borderRadius: borderRadius.lg },
-  browseBtnText: { ...typography.button, color: colors.textInverse }, 
+  browseBtnText: { ...typography.button, color: colors.textInverse },
+
   cartList: { maxHeight: 300 },
   cartItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider },
   cartItemIcon: { width: 44, height: 44, borderRadius: borderRadius.lg, backgroundColor: colors.surfaceLight, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },

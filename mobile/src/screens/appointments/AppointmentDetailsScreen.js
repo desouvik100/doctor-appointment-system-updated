@@ -13,7 +13,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -30,7 +30,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
   const { colors, isDarkMode } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
-  
+
   const { appointment, appointmentId } = route.params || {};
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showQR, setShowQR] = useState(false);
@@ -42,8 +42,9 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
       setAppointmentData(formatAppointment(appointment));
       setLoading(false);
     } else if (appointmentId) {
-      fetchAppointment(); 
-    } else {
+      fetchAppointment();
+    } else {
+
       setLoading(false);
     }
   }, [appointment, appointmentId]);
@@ -56,7 +57,8 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
       setAppointmentData(formatAppointment(apt));
     } catch (error) {
       Alert.alert('Error', 'Failed to load appointment details');
-      navigation.goBack(); 
+      navigation.goBack();
+
     } finally {
       setLoading(false);
    }
@@ -77,7 +79,8 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
     type: apt.consultationType === 'online' || apt.type === 'video' ? 'video' : 'clinic',
    status: apt.status || 'pending',
    patient: {
-      name: apt.patientName || apt.patient?.name || 'Patient', 
+      name: apt.patientName || apt.patient?.name || 'Patient',
+
       id: apt.userId || apt.patient?._id,
     },
     queuePosition: apt.queueNumber || apt.queuePosition || 1,
@@ -93,12 +96,13 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
   };
 
   const handleReschedule = () => {
-    navigation.navigate('SlotSelection', { 
+    navigation.navigate('SlotSelection', {
       doctor: {
         _id: appointmentData.doctor?.id,
         name: appointmentData.doctor?.name,
         specialty: appointmentData.doctor?.specialty,
-      }, 
+      },
+
       rescheduleAppointmentId: appointmentData.id,
     });
   };
@@ -116,7 +120,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
   };
 
   const handleJoinCall = () => {
-    navigation.navigate('VideoCall', { 
+    navigation.navigate('VideoCall', {
       appointmentId: appointmentData.id,
       doctorName: appointmentData.doctor?.name,
     });
@@ -126,7 +130,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
     try {
       await checkIn(appointmentData.id);
       Alert.alert('Check-in Successful', 'You have been checked in. Please wait for your turn.');
-     fetchAppointment(); 
+     fetchAppointment();
     } catch (error) {
       Alert.alert('Error', error.message || 'Failed to check in');
     }
@@ -218,7 +222,8 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
               <View>
                <Text style={styles.detailLabel}>Patient</Text>
                 <Text style={styles.detailValue}>{appointmentData.patient?.name || 'Patient'}</Text>
-              </View> 
+              </View>
+
             </View>
           </View>
           <View style={styles.detailRow}>
@@ -249,7 +254,8 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
             {showQR && (
               <View style={styles.qrContainer}>
                 <QRCode
-                  value={JSON.stringify({ bookingId: appointmentData.id, patientId: appointmentData.patient?.id })} 
+                  value={JSON.stringify({ bookingId: appointmentData.id, patientId: appointmentData.patient?.id })}
+
                   size={150}
                   backgroundColor="white"
                   color={colors.background}
@@ -289,17 +295,18 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
             <Button title="Check In" onPress={handleCheckIn} fullWidth size="large" />
           )}
           {appointmentData.status === 'completed' && (
-            <Button 
-              title="Write Review" 
+            <Button
+              title="Write Review"
               onPress={() => {
                 navigation.navigate('DoctorProfile', {
                   doctorId: appointmentData.doctor?.id,
                   autoOpenReview: true,
                 });
-              }} 
-              fullWidth 
-              size="large" 
-            /> 
+              }}
+              fullWidth
+              size="large"
+            />
+
           )}
           {appointmentData.status !== 'completed' && appointmentData.status !== 'cancelled' && (
             <View style={styles.secondaryActions}>
@@ -313,7 +320,8 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
           )}
         </View>
       </ScrollView>
-  
+
+
       <CancelModal
         visible={showCancelModal}
         onClose={() => setShowCancelModal(false)}
@@ -326,19 +334,20 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
 
 const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  loadingContainer: { 
-    alignItems: 'center',  
-    justifyContent: 'center' 
+  loadingContainer: {
+    alignItems: 'center',
+
+    justifyContent: 'center'
   },
-  loadingText: { 
-    ...typography.bodyMedium, 
-    color: colors.textSecondary, 
-    marginTop: spacing.md 
+  loadingText: {
+    ...typography.bodyMedium,
+    color: colors.textSecondary,
+    marginTop: spacing.md
   },
-  errorText: { 
-    ...typography.bodyLarge, 
-    color: colors.error, 
-    marginBottom: spacing.lg 
+  errorText: {
+    ...typography.bodyLarge,
+    color: colors.error,
+    marginBottom: spacing.lg
   },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

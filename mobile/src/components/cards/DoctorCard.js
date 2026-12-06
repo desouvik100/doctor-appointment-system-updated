@@ -1,11 +1,12 @@
 import { palette } from '../../theme/palette';
-import React from 'react'; 
+import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import shadows from '../../theme/shadows';
 import Avatar from '../common/Avatar';
+import { formatDoctorFee } from '../../utils/doctorFee';
 
 const DoctorCard = ({
   doctor,
@@ -14,51 +15,59 @@ const DoctorCard = ({
   style,
 }) => {
   const { colors, isDarkMode } = useTheme();
-  
+
   if (!doctor) return null;
 
   const {
     name,
-    specialty, 
+    specialty,
     specialization,
     hospital,
     clinic,
+    clinicId,
     hospitalName,
     clinicName,
     rating,
     reviews,
     reviewCount,
     experience,
-    fee,
-    consultationFee,
     isAvailable,
     available,
+    isOnline,
+    isVerified,
+    approvalStatus,
     nextSlot,
     nextAvailable,
     photo,
     profilePhoto,
-    verified = true,
+    qualification,
   } = doctor;
 
-  const displayName = name || 'Doctor';
+  const rawName = name || 'Doctor';
+  const displayName = rawName.startsWith('Dr.') ? rawName : `Dr. ${rawName}`;
   const displaySpecialty = specialization || specialty || 'General Physician';
-  const displayHospital = hospitalName || clinicName || hospital || clinic || 'HealthSync Medical Center';
-  const displayRating = rating || 4.8;
-  const displayReviews = reviewCount || reviews || 24;
-  const displayExp = experience || '8';
-  const displayFee = consultationFee || fee || 500;
-  const isAvailableNow = isAvailable !== false && available !== false;
+  const displayHospital =
+    clinicId?.name || clinicName || hospitalName || hospital || clinic || 'Clinic details on profile';
+  const clinicCity = clinicId?.city ? `, ${clinicId.city}` : '';
+  const hasRating = typeof rating === 'number' && rating > 0;
+  const displayReviews = reviewCount || reviews || 0;
+  const hasExp = typeof experience === 'number' && experience > 0;
+  const displayFee = formatDoctorFee(doctor);
+  const isAvailableNow = isOnline || (isAvailable !== false && available !== false);
   const displayPhoto = profilePhoto || photo;
-  const displayNextSlot = nextAvailable || nextSlot || 'Available Today';
+  const displayNextSlot = nextAvailable || nextSlot || (isOnline ? 'Online Now' : 'View Slots');
+  const showVerified = isVerified || approvalStatus === 'approved';
 
   return (
-   <TouchableOpacity
+    <TouchableOpacity
       onPress={onPress}
-      activeOpacity={0.95}
+      activeOpacity={0.92}
       style={[
         styles.card,
         {
-          backgroundColor: colors.surface,
+          backgroundColor: isDarkMode ? '#182032' : '#FFFFFF',
+          borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
+          borderWidth: 1,
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 6 },
           shadowOpacity: isDarkMode ? 0.35 : 0.06,
@@ -70,29 +79,39 @@ const DoctorCard = ({
     >
       <View style={styles.cardHeader}>
         <View style={[
-         styles.statusPill,
-          { backgroundColor: isAvailableNow ? 'rgba(16, 185, 129, 0.08)' : 'rgba(245, 158, 11, 0.08)' }
+          styles.statusPill,
+          { backgroundColor: isOnline ? 'rgba(16, 185, 129, 0.14)' : (isAvailableNow ? 'rgba(0, 212, 170, 0.10)' : 'rgba(245, 158, 11, 0.10)') }
         ]}>
           <View style={[
-           styles.statusDot,
+            styles.statusDot,
             { backgroundColor: isAvailableNow ? colors.success : colors.warning }
           ]} />
           <Text style={[
             styles.statusText,
             { color: isAvailableNow ? colors.success : colors.warning }
           ]}>
-            {isAvailableNow ? 'Available' : 'Next Available'}
+            {isOnline ? 'Online Now' : (isAvailableNow ? 'Available' : 'Schedule Open')}
           </Text>
         </View>
-        <View style={[styles.ratingChip, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#FFFBEB' }]}>
-         <Text style={styles.ratingStar}>⭐</Text>
-          <Text style={[styles.ratingVal, { color: colors.warning }]}>
-            {Number(displayRating).toFixed(1)}
-          </Text>
-          <Text style={[styles.reviewsCount, { color: colors.textMuted }]}>
-            ({displayReviews})
-          </Text>
-        </View>
+        {hasRating ? (
+          <View style={[styles.ratingChip, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#FFFBEB' }]}>
+            <Text style={styles.ratingStar}>⭐</Text>
+            <Text style={[styles.ratingVal, { color: '#D97706' }]}>
+              {Number(rating).toFixed(1)}
+            </Text>
+            {displayReviews > 0 && (
+              <Text style={[styles.reviewsCount, { color: colors.textMuted }]}>
+                ({displayReviews})
+              </Text>
+            )}
+          </View>
+        ) : (
+          <View style={[styles.ratingChip, { backgroundColor: isDarkMode ? 'rgba(108,92,231,0.16)' : 'rgba(108,92,231,0.08)' }]}>
+            <Text style={[styles.ratingVal, { color: colors.secondary || '#6C5CE7', fontSize: 11 }]}>
+              New Clinician
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.mainContent}>
@@ -102,36 +121,38 @@ const DoctorCard = ({
             name={displayName}
             size="large"
             showBorder={false}
-            customBorderRadius={8}
+            customBorderRadius={14}
           />
-          {verified && (
-           <View style={[styles.verifiedBadge, { backgroundColor: colors.primary }]}>
+          {showVerified && (
+            <View style={[styles.verifiedBadge, { backgroundColor: colors.primary }]}>
               <Text style={styles.verifiedCheck}>✓</Text>
             </View>
           )}
         </View>
         <View style={styles.detailsContainer}>
           <Text style={[styles.nameText, { color: colors.textPrimary }]} numberOfLines={1}>
-            Dr. {displayName}
+            {displayName}
           </Text>
           <Text style={[styles.specialtyText, { color: colors.primary }]} numberOfLines={1}>
-            {displaySpecialty}
+            {displaySpecialty}{qualification ? ` · ${qualification}` : ''}
           </Text>
-          <View style={styles.experienceRow}>
-            <Text style={[styles.experienceText, { color: colors.textSecondary }]}>
-              🎓 {displayExp} Years Experience
-            </Text>
-          </View>
+          {hasExp && (
+            <View style={styles.experienceRow}>
+              <Text style={[styles.experienceText, { color: colors.textSecondary }]}>
+                🎓 {experience} yrs experience
+              </Text>
+            </View>
+          )}
           <Text style={[styles.hospitalText, { color: colors.textMuted }]} numberOfLines={1}>
-            🏥 {displayHospital}
+            🏥 {displayHospital}{clinicCity}
           </Text>
         </View>
       </View>
-      <View style={[styles.footer, { borderTopColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : colors.divider || palette.wash }]}>
+      <View style={[styles.footer, { borderTopColor: isDarkMode ? 'rgba(255, 255, 255, 0.06)' : colors.divider || '#F1F5F9' }]}>
         <View style={styles.feeWrapper}>
           <Text style={[styles.feeLabel, { color: colors.textMuted }]}>Consultation Fee</Text>
-          <Text style={[styles.feeText, { color: colors.textPrimary }]}>₹{displayFee}</Text>
-       </View>
+          <Text style={[styles.feeText, { color: colors.textPrimary }]}>{displayFee}</Text>
+        </View>
 
         <View style={styles.ctaWrapper}>
           <Text style={[styles.slotText, { color: isAvailableNow ? colors.success : colors.textSecondary }]} numberOfLines={1}>
@@ -139,7 +160,7 @@ const DoctorCard = ({
           </Text>
           <TouchableOpacity
             onPress={(e) => {
-              e.stopPropagation();
+              e?.stopPropagation?.();
               onBookPress ? onBookPress(doctor) : (onPress && onPress(doctor));
             }}
             activeOpacity={0.85}
@@ -149,16 +170,17 @@ const DoctorCard = ({
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.bookBtn}
-           >
+            >
               <Text style={[styles.bookBtnText, { color: colors.textInverse || '#FFFFFF' }]}>
-                Book Appointment
+                Book Slot →
               </Text>
             </LinearGradient>
           </TouchableOpacity>
-       </View>
+        </View>
       </View>
-   </TouchableOpacity>
-  ); 
+    </TouchableOpacity>
+  );
+
 };
 
 const styles = StyleSheet.create({
@@ -185,7 +207,8 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     marginRight: 6,
-  }, 
+  },
+
   statusText: {
     ...typography.labelSmall,
     fontWeight: '700',

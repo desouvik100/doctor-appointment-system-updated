@@ -22,7 +22,7 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
   const { colors, isDarkMode } = useTheme();
   const [refreshing, setRefreshing] = useState(false);
   const [appointments, setAppointments] = useState([]);
-  const [filter, setFilter] = useState('all'); 
+  const [filter, setFilter] = useState('all');
 
   let fetchAppointments = useCallback(async () => {
     try {
@@ -56,7 +56,8 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
   const renderAppointment = ({ item }) => (
     <Card style={[styles.appointmentCard, { backgroundColor: colors.surface }]}>
       <View style={styles.cardHeader}>
-        <View style={styles.patientInfo}> 
+        <View style={styles.patientInfo}>
+
           <View style={[styles.avatar, { backgroundColor: '#6C5CE720' }]}>
             <Text style={styles.avatarText}>
               {(item.patient?.name || 'P')[0].toUpperCase()}
@@ -82,10 +83,10 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
         <View style={styles.infoRow}>
           <Text style={styles.infoIcon}>📅</Text>
           <Text style={[styles.infoText, {  color: colors.textSecondary }]}>
-            {new Date(item.date).toLocaleDateString('en-US', { 
-              weekday: 'short', 
-              month: 'short', 
-              day: 'numeric' 
+            {new Date(item.date).toLocaleDateString('en-US', {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric'
             })}
           </Text>
         </View>
@@ -98,14 +99,15 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
       </View>
 
       <View style={styles.cardActions}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.actionBtn, { backgroundColor: '#6C5CE720' }]}
           onPress={() => navigation.navigate('DoctorAppointmentDetail', { appointmentId: item._id })}
         >
           <Text style={[styles.actionBtnText, { color: palette.iris }]}>View Details</Text>
         </TouchableOpacity>
         {item.status === 'confirmed' && (
-          <TouchableOpacity  
+          <TouchableOpacity
+
             style={[styles.actionBtn, { backgroundColor: '#10B98120' }]}
             onPress={() => navigation.navigate('DoctorAppointmentDetail', {  appointmentId: item._id, startConsultation: true })}
           >
@@ -148,7 +150,8 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
       <FlatList
         data={appointments}
         renderItem={renderAppointment}
-       keyExtractor={(item) => item._id || item.id} 
+       keyExtractor={(item) => item._id || item.id}
+
         contentContainerStyle={styles.listContent}
        refreshControl={
           <RefreshControl
@@ -171,7 +174,7 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
 };
 
 const styles = StyleSheet.create({
-  container: { 
+  container: {
     flex: 1,
   },
   header: {
@@ -190,7 +193,8 @@ const styles = StyleSheet.create({
   },
   filterBtn: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm, 
+    paddingVertical: spacing.sm,
+
     borderRadius: borderRadius.full,
   },
   filterBtnText: {
@@ -212,11 +216,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  patientInfo: { 
+  patientInfo: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  avatar: { 
+  avatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -224,7 +228,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
    marginRight: spacing.md,
   },
-  avatarText: { 
+  avatarText: {
     fontSize: 18,
     fontWeight: '600',
     color: palette.iris,
@@ -237,7 +241,7 @@ const styles = StyleSheet.create({
     ...typography.labelSmall,
     marginTop: 2,
   },
-  statusBadge: { 
+  statusBadge: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
    borderRadius: borderRadius.full,
@@ -251,7 +255,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     marginBottom: spacing.md,
   },
-  infoRow: { 
+  infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -266,7 +270,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  actionBtn: { 
+  actionBtn: {
     flex: 1,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.md,

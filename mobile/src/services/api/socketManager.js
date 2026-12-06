@@ -4,52 +4,65 @@ import { getAuthToken } from './apiClient';
 import { io } from 'socket.io-client';
 // import { debounce } from '../utils/helpers';
 import { AppState } from 'react-native';
-import { API_URL } from '../../config/env';
+import { API_URL } from '../../config/env';
 export const SOCKET_EVENTS = {
   CONNECTION: 'connection',
   DISCONNECT: 'disconnect',
   ERROR: 'error',
-  CONNECT_ERROR: 'connect_error',
+  CONNECT_ERROR: 'connect_error',
+
   AUTHENTICATE: 'authenticate',
   AUTHENTICATED: 'authenticated',
-  AUTH_ERROR: 'auth_error',
+  AUTH_ERROR: 'auth_error',
+
   JOIN_ROOM: 'join_room',
   LEAVE_ROOM: 'leave_room',
   ROOM_JOINED: 'room_joined',
-  ROOM_LEFT: 'room_left',
+  ROOM_LEFT: 'room_left',
+
   APPOINTMENT_CREATED: 'appointment:created',
   APPOINTMENT_UPDATED: 'appointment:updated',
   APPOINTMENT_CANCELLED: 'appointment:cancelled',
-  APPOINTMENT_STATUS_CHANGED: 'appointment:status_changed',
+  APPOINTMENT_STATUS_CHANGED: 'appointment:status_changed',
+
   WALLET_TRANSACTION: 'wallet:transaction',
-  WALLET_BALANCE_UPDATED: 'wallet:balance_updated',
+  WALLET_BALANCE_UPDATED: 'wallet:balance_updated',
+
   PRESCRIPTION_CREATED: 'prescription:created',
-  PRESCRIPTION_UPDATED: 'prescription:updated',
+  PRESCRIPTION_UPDATED: 'prescription:updated',
+
   NOTIFICATION_NEW: 'notification:new',
-  NOTIFICATION_READ: 'notification:read',
+  NOTIFICATION_READ: 'notification:read',
+
   QUEUE_UPDATED: 'queue:updated',
   QUEUE_POSITION_CHANGED: 'queue:position_changed',
-  QUEUE_YOUR_TURN: 'queue:your_turn',
+  QUEUE_YOUR_TURN: 'queue:your_turn',
+
   CHAT_MESSAGE: 'chat:message',
-  CHAT_TYPING: 'chat:typing',
-  LAB_REPORT_READY: 'lab_report:ready',
+  CHAT_TYPING: 'chat:typing',
+
+  LAB_REPORT_READY: 'lab_report:ready',
+
   IMAGING_REPORT_READY: 'imaging:report_ready',
-};
+};
+
 const RECONNECT_CONFIG = {
-  maxAttempts: 15,         
-  initialDelay: 1000,      
-  maxDelay: 30000,         
+  maxAttempts: 15,
+  initialDelay: 1000,
+  maxDelay: 30000,
   multiplier: 1.5,
-};
+};
+
 const HEARTBEAT_CONFIG = {
-  interval: 25000,         
-  timeout: 10000,          
+  interval: 25000,
+  timeout: 10000,
 };
 
 const getReconnectDelay = (attempt) => {
   const delay = RECONNECT_CONFIG.initialDelay * Math.pow(RECONNECT_CONFIG.multiplier, attempt);
   return Math.min(delay, RECONNECT_CONFIG.maxDelay);
-};
+};
+
 let getSocketUrl = () => {
   const baseUrl = API_URL.replace(/\/api\/?$/, '');
   console.log('🔌 [Socket] URL:', baseUrl);
@@ -73,7 +86,8 @@ class SocketManager {
     this.userType = null;
     this.clinicId = null;
     this.authToken = null;
-    this.isAuthPaused = false;
+    this.isAuthPaused = false;
+
     this.tokenUpdateListeners = new Set();
   }
 
@@ -86,7 +100,7 @@ class SocketManager {
     if (this.isConnected && this.socket?.connected) {
       console.log('🔌 [Socket] Already connected');
       return true;
-    }
+    }
     const authToken = token || await getAuthToken();
     if (!authToken) {
       console.log('🔌 [Socket] No auth token available');
@@ -106,26 +120,33 @@ class SocketManager {
           try {
             console.log('🔌 [Socket] Disconnecting existing socket before creating new one');
             this.socket.disconnect();
-          } catch (e) {
+          } catch (e) {
+
           }
        }
 
-        this.socket = io(socketUrl, { 
+        this.socket = io(socketUrl, {
           auth: {  token: authToken },
-          transports: ['websocket', 'polling'],
+          transports: ['websocket', 'polling'],
+
+
+
           reconnection: false,
           timeout: 20000,
           forceNew: true,
           pingInterval: 25000,
           pingTimeout: 10000,
-        });
+        });
+
+
         let settled = false;
         const settle = (value) => {
           if (!settled) {
             settled = true;
             resolve(value);
           }
-        };
+        };
+
         this.socket.on('connect', () => {
           console.log('🔌 [Socket] Connected:', this.socket.id);
           this.isConnected = true;
@@ -135,7 +156,8 @@ class SocketManager {
           this._startHeartbeat();
           this._setupAppStateListener();
           settle(true);
-        });
+        });
+
         this.socket.on(SOCKET_EVENTS.AUTHENTICATED, (data) => {
           console.log('🔌 [Socket] Authenticated:', data);
           this.userId = data.userId;
@@ -143,15 +165,18 @@ class SocketManager {
           this.clinicId = data.clinicId;
           this.subscribedRooms.forEach(roomId => {
             this.socket.emit(SOCKET_EVENTS.JOIN_ROOM, roomId);
-          });
+          });
+
           this._emitToListeners(SOCKET_EVENTS.AUTHENTICATED, data);
-        });
-        this.socket.on(SOCKET_EVENTS.CONNECT_ERROR, (error) => {
+        });
+
+        this.socket.on(SOCKET_EVENTS.CONNECT_ERROR, (error) => {
+
           if (__DEV__) {
             console.log('🔌 [Socket] Connection error:', error.message);
           }
           this.isConnecting = false;
-          
+
           if (error.message === 'Authentication failed' || error.message?.includes('Authentication failed')) {
             console.log('🔌 [Socket] Authentication handshake failed. Pausing reconnection scheduler.');
            this.isAuthPaused = true;
@@ -165,16 +190,19 @@ class SocketManager {
             this._handleReconnect();
           }
           settle(false);
-        });
+        });
+
         this.socket.on(SOCKET_EVENTS.DISCONNECT, (reason) => {
           console.log('🔌 [Socket] Disconnected:', reason);
           this.isConnected = false;
           this._stopHeartbeat();
-          this._emitToListeners(SOCKET_EVENTS.DISCONNECT, { reason });
+          this._emitToListeners(SOCKET_EVENTS.DISCONNECT, { reason });
+
           if (reason !== 'io client disconnect') {
             this._handleReconnect();
           }
-        });
+        });
+
         this.socket.on('reconnect', (attemptNumber) => {
           console.log('🔌 [Socket] Reconnected after', attemptNumber, 'attempts');
          this.isConnected = true;
@@ -188,7 +216,8 @@ class SocketManager {
         this.socket.on('reconnect_failed', () => {
           console.log('🔌 [Socket] Reconnect failed, trying manual reconnect');
           this._handleReconnect();
-        });
+        });
+
         this.socket.on(SOCKET_EVENTS.ERROR, (error) => {
           if (__DEV__) {
             console.log('🔌 [Socket] Error:', error);
@@ -203,7 +232,8 @@ class SocketManager {
         this.socket.on(SOCKET_EVENTS.ROOM_LEFT, (data) => {
           console.log('🔌 [Socket] Left room:', data.roomId);
           this._emitToListeners(SOCKET_EVENTS.ROOM_LEFT, data);
-        });
+        });
+
         this._setupEventForwarding();
 
       } catch (error) {
@@ -249,18 +279,19 @@ class SocketManager {
     this._clearReconnectTimer();
     this._stopHeartbeat();
     this._removeAppStateListener();
-    
+
    if (this.socket) {
       try {
        this.socket.disconnect();
-     } catch (error) {
+     } catch (error) {
+
         if (!error.message?.includes('not configurable')) {
           console.log('🔌 [Socket] Disconnect error:', error.message);
         }
       }
      this.socket = null;
     }
-    
+
     this.isConnected = false;
     this.isConnecting = false;
     this.reconnectAttempts = 0;
@@ -341,7 +372,8 @@ class SocketManager {
     }
     if (!this.isConnected && !this.isConnecting) {
       this.connect(token);
-    }
+    }
+
     this.tokenUpdateListeners.forEach((cb) => {
       try { cb(token); } catch (e) {  }
     });
@@ -381,7 +413,7 @@ class SocketManager {
 
     if (this.reconnectAttempts >= RECONNECT_CONFIG.maxAttempts) {
       console.log('🔌 [Socket] Max reconnect attempts reached, will retry on app foreground');
-      this.reconnectAttempts = 0; 
+      this.reconnectAttempts = 0;
       return;
    }
 
@@ -408,9 +440,10 @@ class SocketManager {
 
   _startHeartbeat() {
     this._stopHeartbeat();
-    
+
     this.heartbeatTimer = setInterval(() => {
-      if (this.isConnected && this.socket) {
+      if (this.isConnected && this.socket) {
+
         if (!this.socket.connected) {
          console.log('🔌 [Socket] Heartbeat detected disconnection');
           this.isConnected = false;
@@ -439,7 +472,8 @@ class SocketManager {
       if (this.lastAppState.match(/inactive|background/) && nextAppState === 'active') {
         if (__DEV__) {
           console.log('🔌 [Socket] App came to foreground');
-        }
+        }
+
         if (!this.isAuthPaused && !this.isConnected && !this.isConnecting) {
           await this.connect();
         }
@@ -454,7 +488,8 @@ class SocketManager {
       this.appStateSubscription = null;
     }
   }
-}
+}
+
 const socketManager = new SocketManager();
 
 export default socketManager;

@@ -8,12 +8,13 @@ import {
   TouchableOpacity, StatusBar, ActivityIndicator,
   RefreshControl, TextInput, Animated,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Avatar from '../../components/common/Avatar';
 import apiClient from '../../services/api/apiClient';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/ThemeContext';
+
 const DEPT_ICONS = {
   'All': '🏥',
   'General Medicine': '🩺', 'General Physician': '🩺',
@@ -24,13 +25,15 @@ const DEPT_ICONS = {
   'Pulmonology': '🫁', 'Gastroenterology': '🫃', 'Endocrinology': '⚗️',
   'Rheumatology': '🦵', 'Dentistry': '🦷', 'Radiology': '🩻',
 };
-let getDeptIcon = (name) => DEPT_ICONS[name] || '🏥';
+let getDeptIcon = (name) => DEPT_ICONS[name] || '🏥';
+
 const QUICK_FILTERS = [
   { id: 'top_rated',  label: '⭐ Top Rated',     sort: 'rating' },
   { id: 'low_fee',    label: '💰 Low Fee',        sort: 'fee_asc' },
   { id: 'available',  label: '⚡ Available Now',  sort: 'available' },
   { id: 'nearby',     label: '📍 Nearby',         sort: 'nearby' },
-];
+];
+
 const SkeletonCard = ({ colors })=>{
   const anim = React.useRef(new Animated.Value(0.4)).current;
   useEffect(() => {
@@ -53,14 +56,15 @@ const SkeletonCard = ({ colors })=>{
     </Animated.View>
   );
 };
-const sk = StyleSheet.create({ 
+const sk = StyleSheet.create({
   card: {  flexDirection: 'row', alignItems: 'center', borderRadius: 16, padding: 16, marginBottom: 12 },
   avatar: { width: 60, height: 60, borderRadius: 30 },
   lines: {  flex: 1, marginLeft: 12 },
   line: {  height: 12, borderRadius: 6 },
   btn: { width: 80, height: 36, borderRadius: 20 },
 });
-import DoctorCard from '../../components/cards/DoctorCard';
+import DoctorCard from '../../components/cards/DoctorCard';
+
 const BookingScreen = ({ navigation, route }) => {
   const { colors, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
@@ -77,9 +81,9 @@ const BookingScreen = ({ navigation, route }) => {
   const preSelectedDoctor = route.params?.doctor;
   useEffect(() => {
     if (preSelectedDoctor) {
-      navigation.replace('DoctorProfile', {  
-        doctor: preSelectedDoctor, 
-        doctorId: preSelectedDoctor._id || preSelectedDoctor.id 
+      navigation.replace('DoctorProfile', {
+        doctor: preSelectedDoctor,
+        doctorId: preSelectedDoctor._id || preSelectedDoctor.id
       });
     }
   }, [preSelectedDoctor]);
@@ -113,7 +117,8 @@ const BookingScreen = ({ navigation, route }) => {
       if (deptName && deptName !== 'All') params.specialization = deptName;
       if (query.trim()) params.search = query.trim();
       const res = await apiClient.get('/doctors', { params });
-      const list = Array.isArray(res.data) ? res.data : (res.data?.doctors || []); 
+      const list = Array.isArray(res.data) ? res.data : (res.data?.doctors || []);
+
       setDoctors(list);
    } catch {
       setError('Failed to load doctors. Please try again.');
@@ -127,7 +132,8 @@ const BookingScreen = ({ navigation, route }) => {
     setRefreshing(true);
     const deptName = departments.find(d => d.id === selectedDept)?.name;
     Promise.all([fetchDepartments(), fetchDoctors(deptName, searchQuery)])
-      .finally(() => setRefreshing(false)); 
+      .finally(() => setRefreshing(false));
+
   }, [selectedDept, searchQuery, departments]);
 
   const handleDeptSelect = (dept) => {
@@ -198,7 +204,8 @@ const BookingScreen = ({ navigation, route }) => {
       >
         <View style={styles.section}>
           <Text style={[styles.sectionLabel, {  color: colors.textPrimary }]}>Department</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillRow}> 
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillRow}>
+
             {departments.map(dept => {
              const active = selectedDept === dept.id;
               return (
@@ -210,10 +217,10 @@ const BookingScreen = ({ navigation, route }) => {
                     </LinearGradient>
                   ) : (
                     <View style={[
-                      styles.pill, 
-                      { 
-                        backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : colors.surface, 
-                        borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceBorder 
+                      styles.pill,
+                      {
+                        backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : colors.surface,
+                        borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceBorder
                       }
                     ]}>
                       <Text style={styles.pillIcon}>{getDeptIcon(dept.name)}</Text>
@@ -231,11 +238,12 @@ const BookingScreen = ({ navigation, route }) => {
               style={[
                 styles.filterChip,
                 activeFilter === f.id
-                  ? { backgroundColor: colors.primary } 
-                  : {  
-                      backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : colors.surface, 
-                      borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceBorder, 
-                     borderWidth: 1 
+                  ? { backgroundColor: colors.primary }
+
+                  : {
+                      backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : colors.surface,
+                      borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceBorder,
+                     borderWidth: 1
                     }
               ]}
             >
@@ -270,8 +278,8 @@ const BookingScreen = ({ navigation, route }) => {
             <Text style={[styles.resultsCount, {  color: colors.textMuted }]}>
               {displayDoctors.length} doctor{displayDoctors.length !== 1 ? 's' : ''} available
            </Text>
-    // console.log('todo: remove this')
-            {displayDoctors.map(doc => ( 
+            {displayDoctors.map(doc => (
+
               <DoctorCard key={doc._id || doc.id} doctor={doc}
                 onPress={(d) => navigation.navigate('DoctorProfile', {  doctor: d, doctorId: d._id || d.id })} />
             ))}
@@ -283,15 +291,18 @@ const BookingScreen = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1 },
+
   hero: {  paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
-  heroRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg }, 
+  heroRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg },
+
   backBtn: {  width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   backIcon: {  color: '#fff', fontSize: 18, fontWeight: '700' },
   heroCenter: { flex: 1, alignItems: 'center' },
   heroTitle: { color: '#fff', ...typography.headlineMedium, fontWeight: '800' },
-  heroSub: { color: 'rgba(255,255,255,0.8)', ...typography.bodySmall, marginTop: 2 },
-  searchBar: { 
+  heroSub: { color: 'rgba(255,255,255,0.8)', ...typography.bodySmall, marginTop: 2 },
+
+  searchBar: {
     flexDirection: 'row', alignItems: 'center',
     borderRadius: borderRadius.full,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2,
@@ -302,7 +313,8 @@ const styles = StyleSheet.create({
   filterIconBtn: {  width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   filterIconText: {  fontSize: 14 },
 
-  scroll: {  paddingTop: spacing.lg },
+  scroll: {  paddingTop: spacing.lg },
+
   section: { marginBottom: spacing.lg },
   sectionLabel: { ...typography.bodyLarge, fontWeight: '700', paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   pillRow: {  paddingHorizontal: spacing.xl, gap: spacing.sm, flexDirection: 'row' },
@@ -311,12 +323,14 @@ const styles = StyleSheet.create({
   pillIcon: {  fontSize: 14, marginRight: 5 },
   pillIconActive: { fontSize: 14, marginRight: 5 },
   pillText: { ...typography.labelSmall, fontWeight: '600' },
-  pillTextActive: { ...typography.labelSmall, fontWeight: '700', color: palette.night },
+  pillTextActive: { ...typography.labelSmall, fontWeight: '700', color: palette.night },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.xl, gap: spacing.sm, marginBottom: spacing.lg },
   filterChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2, borderRadius: borderRadius.full },
-  filterChipText: { ...typography.labelSmall, fontWeight: '600' },
+  filterChipText: { ...typography.labelSmall, fontWeight: '600' },
+
   listPad: {  paddingHorizontal: spacing.xl },
-  resultsCount: { ...typography.bodySmall, marginBottom: spacing.md },
+  resultsCount: { ...typography.bodySmall, marginBottom: spacing.md },
+
   centerState: {  alignItems: 'center', paddingVertical: 80, paddingHorizontal: spacing.xl },
   stateIcon: { fontSize: 64, marginBottom: spacing.md },
   stateTitle: { ...typography.headlineSmall, fontWeight: '700', marginBottom: spacing.sm },

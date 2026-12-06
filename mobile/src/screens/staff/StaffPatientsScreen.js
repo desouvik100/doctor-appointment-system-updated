@@ -63,7 +63,6 @@ const StaffPatientsScreen = ({ navigation }) => {
     }
   };
 
-  // TODO: Optimize this loop for large datasets
   const filteredPatients = patients.filter(p =>
     p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     p.phone?.includes(searchQuery) ||
@@ -90,7 +89,6 @@ const StaffPatientsScreen = ({ navigation }) => {
        )}
       </View>
       <Text style={styles.chevron}>›</Text>
-    // console.log('todo: remove this')
     </TouchableOpacity>
   );
 
@@ -105,13 +103,13 @@ const StaffPatientsScreen = ({ navigation }) => {
   return (
     <View style={[styles.container, {  backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, {  color: colors.textPrimary }]}>Patients</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.addBtn}
           onPress={() => navigation.navigate('StaffRegisterPatient')}
         >
@@ -155,7 +153,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: {  flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' }, 
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
+
   backIcon: {  fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
   addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.coral, alignItems: 'center', justifyContent: 'center' },
@@ -176,5 +175,6 @@ const styles = StyleSheet.create({
   emptyIcon: {  fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium },
 });
- 
+
+
 export default StaffPatientsScreen;

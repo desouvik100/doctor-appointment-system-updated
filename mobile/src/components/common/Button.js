@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { shadows } from '../../theme/shadows';
@@ -18,8 +18,8 @@ import { shadows } from '../../theme/shadows';
 const Button = ({
   children,
   onPress,
-  variant = 'primary', 
-  size = 'medium', 
+  variant = 'primary',
+  size = 'medium',
   fullWidth = false,
   disabled = false,
   loading = false,
@@ -36,26 +36,29 @@ const Button = ({
     styles.base,
     styles[size],
     fullWidth && styles.fullWidth,
-   disabled && styles.disabled,
+   disabled && styles.disabled,
     variant === 'primary' && (!gradient || disabled) && { backgroundColor: colors.primary, ...shadows.sm },
     variant === 'secondary' && { backgroundColor: colors.secondary, ...shadows.sm },
     variant === 'outline' && { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.primary },
    variant === 'ghost' && { backgroundColor: 'transparent' },
-    variant === 'danger' && { backgroundColor: colors.error, ...shadows.sm }, 
-    
+    variant === 'danger' && { backgroundColor: colors.error, ...shadows.sm },
+
+
     style,
   ];
 
   const textStyles = [
     styles.text,
-    styles[`text_${size}`], 
-    disabled && styles.textDisabled,
+    styles[`text_${size}`],
+
+    disabled && styles.textDisabled,
+
     variant === 'primary' && { color: colors.textInverse || '#fff' },
     variant === 'secondary' && { color: '#fff' },
     variant === 'outline' && { color: colors.primary },
     variant === 'ghost' && { color: colors.primary },
    variant === 'danger' && { color: '#fff' },
-    
+
     textStyle,
   ];
 
@@ -120,9 +123,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
    flexDirection: 'row',
-  },
+  },
+
   small: {
-    paddingHorizontal: spacing.lg, 
+    paddingHorizontal: spacing.lg,
+
     paddingVertical: spacing.sm,
     minHeight: 48,
   },
@@ -144,7 +149,8 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
     ...shadows.none,
-  },
+  },
+
   text: {
     ...typography.button,
     textAlign: 'center',
@@ -161,7 +167,8 @@ const styles = StyleSheet.create({
   },
   textDisabled: {
     opacity: 1,
-  },
+  },
+
   content: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -172,13 +179,15 @@ const styles = StyleSheet.create({
   },
   iconRight: {
    marginLeft: spacing.sm,
-  },
+  },
+
   gradient: {
     width: '100%',
     ...StyleSheet.absoluteFillObject,
    alignItems: 'center',
     justifyContent: 'center',
-  }, 
+  },
+
 });
 
 export default Button;

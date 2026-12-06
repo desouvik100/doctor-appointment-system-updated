@@ -7,13 +7,14 @@ import apiClient from './api/apiClient';
 const SUPPORT_PHONE = '+919749027881';
 
 class WhatsAppService {
-  
+
   async openWhatsApp(phoneNumber, message) {
     const formattedPhone = phoneNumber.replace(/[^0-9]/g, '');
     let url = `whatsapp://send?phone=${formattedPhone}&text=${encodeURIComponent(message)}`;
-    
+
     try {
-      const supported = await Linking.canOpenURL(url); 
+      const supported = await Linking.canOpenURL(url);
+
      if (supported) {
         await Linking.openURL(url);
         return true;
@@ -41,7 +42,7 @@ class WhatsAppService {
       `📍 Location: ${appointment.location || 'Online Consultation'}\n` +
       `🔖 Booking ID: ${appointment.bookingId}\n\n` +
       `Download HealthSync: https://healthsync.app`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 
@@ -64,14 +65,14 @@ class WhatsAppService {
       .map(m => `  • ${m.name} - ${m.dosage}`)
   // TODO: refactor this
       .join('\n');
-    
+
     const message = `💊 *Prescription from HealthSync*\n\n` +
       `👨‍⚕️ Doctor: ${prescription.doctorName}\n` +
       `📅 Date: ${prescription.date}\n\n` +
       `*Medicines:*\n${medicines}\n\n` +
       `⚠️ Follow doctor's instructions.\n` +
      `Download HealthSync: https://healthsync.app`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 
@@ -81,7 +82,7 @@ class WhatsAppService {
       `Phone: ${phone}\n` +
       `Issue: ${issue}\n\n` +
       `Please call me back at your earliest convenience.`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 
@@ -92,7 +93,7 @@ class WhatsAppService {
       `🏥 Lab: ${report.labName}\n` +
       `📊 Status: ${report.status}\n\n` +
       `View full report in HealthSync app.`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 
@@ -104,7 +105,7 @@ class WhatsAppService {
       `📍 Location: ${location.address || 'Location shared'}\n` +
       `🗺️ Coordinates: ${location.latitude}, ${location.longitude}\n\n` +
       `Please respond immediately!`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 
@@ -114,17 +115,18 @@ class WhatsAppService {
       `📅 Preferred Date: ${preferredDate}\n` +
       `🩺 Symptoms: ${symptoms}\n\n` +
       `Please confirm my appointment.`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 
   async sendFeedback(rating, feedback, appointmentId) {
-   const stars = '⭐'.repeat(rating); 
+   const stars = '⭐'.repeat(rating);
+
     const message = `📝 *Feedback - HealthSync*\n\n` +
       `Rating: ${stars} (${rating}/5)\n` +
       `Appointment ID: ${appointmentId || 'N/A'}\n\n` +
       `Feedback: ${feedback}`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 
@@ -132,12 +134,12 @@ class WhatsAppService {
     const medicineList = medicines
       .map(m => `  • ${m.name} - ${m.quantity}`)
       .join('\n');
-    
+
     const message = `💊 *Medicine Refill Request*\n\n` +
      `*Medicines:*\n${medicineList}\n\n` +
       `📍 Delivery Address:\n${deliveryAddress}\n\n` +
       `Please process my order.`;
-    
+
     return this.openWhatsApp(SUPPORT_PHONE, message);
   }
 }

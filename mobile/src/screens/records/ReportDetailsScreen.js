@@ -15,7 +15,7 @@ import {
   Linking,
   Alert,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -63,14 +63,16 @@ const ReportDetailsScreen = ({ navigation, route }) => {
       case 'processing':
       case 'pending_verification':
         return colors.warning;
-      case 'cancelled': 
+      case 'cancelled':
+
         return colors.error;
       default:
         return colors.textMuted;
     }
   };
 
-  const getStatusLabel = (status) => { 
+  const getStatusLabel = (status) => {
+
     switch (status?.toLowerCase()) {
       case 'sample_collected': return 'Sample Collected';
       case 'pending_verification': return 'Pending Verification';
@@ -98,7 +100,8 @@ const ReportDetailsScreen = ({ navigation, route }) => {
         return colors.textMuted;
     }
   };
- 
+
+
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString('en-IN', {
@@ -110,7 +113,8 @@ const ReportDetailsScreen = ({ navigation, route }) => {
     });
   };
 
-  const handleOpenPdf = () => {
+  const handleOpenPdf = () => {
+
     const pdfUrl = report?.pdfUrl || report?.attachments?.[0]?.fileUrl;
     if (pdfUrl) {
       Linking.openURL(pdfUrl).catch(() =>
@@ -119,7 +123,8 @@ const ReportDetailsScreen = ({ navigation, route }) => {
     } else {
       Alert.alert('Not Available', 'PDF version of this report is not available.');
     }
-  }; 
+  };
+
 
   if (loading) {
     return (
@@ -139,7 +144,8 @@ const ReportDetailsScreen = ({ navigation, route }) => {
         </TouchableOpacity>
       </View>
     );
-  }
+  }
+
   const hasPdf = !!(report.pdfUrl || report.attachments?.[0]?.fileUrl);
 
   return (
@@ -178,7 +184,8 @@ const ReportDetailsScreen = ({ navigation, route }) => {
             </View>
             {report.priority && report.priority !== 'routine' && (
               <View style={[styles.priorityBadge, { backgroundColor: colors.error + '15' }]}>
-                <Text style={[styles.priorityText, { color: colors.error }]}> 
+                <Text style={[styles.priorityText, { color: colors.error }]}>
+
                   ⚠️ {report.priority.toUpperCase()}
                </Text>
               </View>
@@ -187,7 +194,7 @@ const ReportDetailsScreen = ({ navigation, route }) => {
        </Card>
         <Card variant="default" style={styles.infoCard}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>General Information</Text>
-          
+
           <View style={[styles.infoRow, { borderBottomColor: colors.divider }]}>
             <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Patient Name</Text>
             <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{report.patientName}</Text>
@@ -233,7 +240,8 @@ const ReportDetailsScreen = ({ navigation, route }) => {
                     <Text style={[styles.paramInterpretation, { color: colors.textMuted }]}>{res.interpretation}</Text>
                   )}
                 </View>
-                <View style={[styles.colVal, styles.valContainer]}> 
+                <View style={[styles.colVal, styles.valContainer]}>
+
                   <Text style={[styles.paramValue, { color: colors.textPrimary }]}>
                     {res.value} <Text style={styles.paramUnit}>{res.unit || ''}</Text>
                   </Text>
@@ -285,7 +293,8 @@ const ReportDetailsScreen = ({ navigation, route }) => {
               <View style={[styles.signatureBox, { backgroundColor: colors.surfaceLight }]}>
                 <Icon name="ribbon-outline" size={14} color={colors.primary} />
                 <Text style={[styles.signatureText, { color: colors.textSecondary }]}>
-                  Secure Cryptographic Digital Signature Authenticated 
+                  Secure Cryptographic Digital Signature Authenticated
+
                 </Text>
               </View>
            )}
@@ -299,12 +308,14 @@ const ReportDetailsScreen = ({ navigation, route }) => {
 };
 
 const makeStyles = (colors, isDarkMode) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background }, 
+  container: { flex: 1, backgroundColor: colors.background },
+
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { ...typography.bodyMedium, marginTop: spacing.md },
   errorText: { ...typography.bodyLarge, color: colors.error, marginBottom: spacing.lg },
   backButton: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, backgroundColor: colors.primary, borderRadius: borderRadius.lg },
-  backButtonText: { ...typography.button, color: colors.textInverse },
+  backButtonText: { ...typography.button, color: colors.textInverse },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -328,13 +339,15 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: { ...typography.headlineMedium, fontWeight: '700' },
-  
-  scrollContent: { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
+
+  scrollContent: { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
+
   mainCard: { padding: spacing.lg, marginBottom: spacing.lg },
   mainHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
   mainIconContainer: {
     width: 48,
-    height: 48, 
+    height: 48,
+
    borderRadius: borderRadius.lg,
     backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
@@ -349,12 +362,14 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   statusBadge: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
   statusText: { ...typography.labelSmall, fontWeight: '700', fontSize: 11 },
   priorityBadge: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
-  priorityText: { ...typography.labelSmall, fontWeight: '700', fontSize: 11 },
+  priorityText: { ...typography.labelSmall, fontWeight: '700', fontSize: 11 },
+
   infoCard: { padding: spacing.lg, marginBottom: spacing.lg },
   sectionTitle: { ...typography.headlineSmall, fontWeight: '700', marginBottom: spacing.md },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md, borderBottomWidth: 1 },
   infoLabel: { ...typography.bodyMedium },
-  infoValue: { ...typography.bodyMedium, fontWeight: '600' },
+  infoValue: { ...typography.bodyMedium, fontWeight: '600' },
+
   resultsContainer: { marginBottom: spacing.xl },
   sectionHeading: { ...typography.headlineSmall, fontWeight: '700', marginBottom: spacing.md },
   tableHeader: { flexDirection: 'row', paddingVertical: spacing.sm, borderBottomWidth: 2, marginBottom: spacing.xs },
@@ -370,10 +385,12 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   paramUnit: { ...typography.bodySmall, fontWeight: '400' },
   refRangeText: { ...typography.bodyMedium },
   flagBadge: { alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: borderRadius.sm },
-  flagText: { fontSize: 9, fontWeight: '800' },
+  flagText: { fontSize: 9, fontWeight: '800' },
+
   commentCard: { padding: spacing.lg, marginBottom: spacing.md },
   commentTitle: { ...typography.labelLarge, fontWeight: '700', marginBottom: spacing.sm },
-  commentText: { ...typography.bodyMedium, lineHeight: 22 },
+  commentText: { ...typography.bodyMedium, lineHeight: 22 },
+
   verificationCard: { padding: spacing.lg, marginBottom: spacing.lg },
   verificationRow: { flexDirection: 'row', alignItems: 'center' },
   checkIconContainer: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },

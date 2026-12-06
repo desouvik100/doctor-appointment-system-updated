@@ -18,8 +18,8 @@ import {
   TextInput,
   Modal,
 } from 'react-native';
-import Geolocation from '@react-native-community/geolocation';
-import LinearGradient from 'react-native-linear-gradient';
+import { getCurrentLocation as fetchDeviceLocation, requestLocationPermission as askLocationPermission } from '../../services/locationService';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -37,12 +37,14 @@ const EmergencyScreen = ({ navigation }) => {
   const [location, setLocation] = useState(null);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [emergencyInfo, setEmergencyInfo] = useState(null);
-  const [personalContacts, setPersonalContacts] = useState([]);
-  const [sosContacts, setSosContacts] = useState([]); 
+  const [personalContacts, setPersonalContacts] = useState([]);
+
+  const [sosContacts, setSosContacts] = useState([]);
   const [addContactModal, setAddContactModal] = useState(false);
   const [newContactName, setNewContactName] = useState('');
   const [newContactPhone, setNewContactPhone] = useState('');
- 
+
+
   const emergencyContacts = [
     { id: '1', name: 'Ambulance', number: '102', icon: '🚑', color: palette.critical },
     { id: '2', name: 'Police', number: '100', icon: '🚔', color: palette.info },
@@ -93,7 +95,6 @@ const EmergencyScreen = ({ navigation }) => {
         text: 'Remove',
         style: 'destructive',
         onPress: () => {
-  // TODO: Optimize this loop for large datasets
           const updated = sosContacts.filter((_, i) => i !== index);
           setSosContacts(updated);
           saveSosContacts(updated);
@@ -103,73 +104,43 @@ const EmergencyScreen = ({ navigation }) => {
   };
 
   const requestLocationPermission = async () => {
-    if (Platform.OS === 'android') {
-      try {
-        const fineGranted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-          {
-           title: 'Location Permission',
-            message: 'HealthSync needs access to your location for emergency services',
-            buttonNeutral: 'Ask Me Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          }
+    try {
+      const granted = await askLocationPermission();
+      if (granted) {
+        getCurrentLocation();
+      } else {
+        Alert.alert(
+          'Location Required',
+          'Location permission is needed for emergency services. Please enable it in Settings.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+          ]
         );
-        if (fineGranted === PermissionsAndroid.RESULTS.GRANTED) {
-          getCurrentLocation();
-        } else {
-          const coarseGranted = await PermissionsAndroid.request(
-            PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
-         );
-          if (coarseGranted === PermissionsAndroid.RESULTS.GRANTED) {
-            getCurrentLocation();
-          } else {
-            Alert.alert(
-              'Location Required',
-              'Location permission is needed for emergency services. Please enable it in Settings.',
-              [ 
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Open Settings', onPress: () => Linking.openSettings() },
-              ]
-            );
-         }
-        }
-      } catch (err) {
-        console.warn('Permission error:', err);
       }
-    } else {
-      getCurrentLocation();
+    } catch (err) {
+      console.warn('Permission error:', err);
     }
   };
 
-  const getCurrentLocation = () => {
+  const getCurrentLocation = async () => {
     setLoadingLocation(true);
-    Geolocation.setRNConfiguration({
-      skipPermissionRequests: false,
-      authorizationLevel: 'whenInUse',
-      locationProvider: 'auto',
-    });
-    Geolocation.getCurrentPosition(
-      (position) => {
-        setLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-        });
-        setLoadingLocation(false);
-      },
-      (error) => {
-        setLoadingLocation(false);
-        if (error.code === 3) {
-          Geolocation.getCurrentPosition(
-            (pos) => setLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-            () => { },
-            { enableHighAccuracy: false, timeout: 60000, maximumAge: 300000 }
-         );
-        }
-      },
-      { enableHighAccuracy: false, timeout: 60000, maximumAge: 300000 }
-    ); 
+    try {
+      const position = await fetchDeviceLocation({
+        enableHighAccuracy: false,
+        timeout: 60000,
+        maximumAge: 300000,
+      });
+      setLocation({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+      });
+    } catch (error) {
+      console.log('Emergency location fallback failed:', error?.message);
+    } finally {
+      setLoadingLocation(false);
+    }
   };
 
   const fetchEmergencyInfo = async () => {
@@ -190,11 +161,13 @@ const EmergencyScreen = ({ navigation }) => {
 
   const handleCall = (number) => {
     Linking.openURL(`tel:${number}`);
-  };
+  };
+
   const buildLocationLink = (loc) => {
     if (!loc) return 'Location unavailable';
     return `https://maps.google.com/?q=${loc.latitude},${loc.longitude}`;
-  };
+  };
+
   const sendSOSToContact = async (phone, loc) => {
     const locationLink = buildLocationLink(loc);
     const message =
@@ -208,10 +181,12 @@ const EmergencyScreen = ({ navigation }) => {
     try {
       await Linking.openURL(url);
       return true;
-   } catch {
+   } catch {
+
       try {
         await Linking.openURL(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`);
-        return true; 
+        return true;
+
       } catch {
         return false;
       }
@@ -225,11 +200,14 @@ const EmergencyScreen = ({ navigation }) => {
       const locationLink = buildLocationLink(loc);
       const message =
        `🚨 *EMERGENCY SOS*\n\n` +
-        `${user?.name || 'Someone'} needs immediate help!\n\n` + 
+        `${user?.name || 'Someone'} needs immediate help!\n\n` +
+
         `📍 Live Location:\n${locationLink}\n\n` +
         `Please respond immediately!`;
 
-      if (sosContacts.length === 0) {
+      if (sosContacts.length === 0) {
+
+
         try {
           await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
         } catch {
@@ -246,13 +224,15 @@ const EmergencyScreen = ({ navigation }) => {
           }
         }
         Alert.alert(
-          'Add SOS Contacts', 
+          'Add SOS Contacts',
+
           'Select your contact in WhatsApp. To send SOS automatically next time, add favorite contacts below.',
           [{ text: 'OK' }]
         );
         setSosActive(false);
         return;
-      }
+      }
+
      let sent = 0;
       for (const contact of sosContacts) {
         const ok = await sendSOSToContact(contact.phone, loc);
@@ -267,18 +247,20 @@ const EmergencyScreen = ({ navigation }) => {
       );
       setSosActive(false);
     };
- 
-    Geolocation.getCurrentPosition(
-      (position) => {
-        const loc = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-        setLocation(loc);
-        getLocAndSend(loc);
-      },
-      () => {
-        getLocAndSend(location);
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
-    );
+
+
+    try {
+      const position = await fetchDeviceLocation({
+        enableHighAccuracy: false,
+        timeout: 10000,
+        maximumAge: 60000,
+      });
+      const loc = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      setLocation(loc);
+      await getLocAndSend(loc);
+    } catch {
+      await getLocAndSend(location);
+    }
   };
 
   const openMapsForHospitals = () => {
@@ -288,7 +270,8 @@ const EmergencyScreen = ({ navigation }) => {
     } else {
       Linking.openURL('https://www.google.com/maps/search/hospital+emergency');
     }
-  }; 
+  };
+
 
   const styles = makeStyles(colors, isDarkMode);
 
@@ -302,7 +285,8 @@ const EmergencyScreen = ({ navigation }) => {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Emergency</Text>
         <View style={styles.placeholder} />
-      </View> 
+      </View>
+
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.sosSection}>
@@ -353,7 +337,8 @@ const EmergencyScreen = ({ navigation }) => {
               <View style={styles.medicalItem}>
                 <Text style={styles.medicalLabel}>Allergies</Text>
                 <Text style={styles.medicalValue}>{emergencyInfo.allergies?.length > 0 ? emergencyInfo.allergies.join(', ') : 'None'}</Text>
-              </View> 
+              </View>
+
             </View>
           </Card>
         )}
@@ -398,7 +383,8 @@ const EmergencyScreen = ({ navigation }) => {
                   </View>
                  <Text style={styles.hospitalMeta}>📍 Tap to open Google Maps</Text>
                 </View>
-                <Text style={styles.mapArrow}>→</Text> 
+                <Text style={styles.mapArrow}>→</Text>
+
               </View>
             </Card>
           </TouchableOpacity>
@@ -471,7 +457,8 @@ const EmergencyScreen = ({ navigation }) => {
                   <TouchableOpacity style={styles.contactCallBtn} onPress={() => handleCall(contact.phone)}>
                     <LinearGradient colors={colors.gradientPrimary} style={styles.contactCallGradient}>
                       <Text style={styles.contactCallIcon}>📞</Text>
-                    </LinearGradient> 
+                    </LinearGradient>
+
                   </TouchableOpacity>
                 </View>
               </Card>
@@ -562,7 +549,8 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   removeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   removeBtnText: { fontSize: 14, fontWeight: '700' },
   addContactBtn: { marginTop: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, borderRadius: borderRadius.lg },
-  addContactBtnText: { ...typography.buttonSmall, fontWeight: '600' },
+  addContactBtnText: { ...typography.buttonSmall, fontWeight: '600' },
+
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xxl, paddingBottom: 40 },
   modalTitle: { ...typography.headlineMedium, marginBottom: spacing.sm },

@@ -40,7 +40,8 @@ export const getQueuePosition = async (appointmentId) => {
   return response.data;
 };
 
-export const checkIn = async (appointmentId) => { 
+export const checkIn = async (appointmentId) => {
+ 
   const response = await apiClient.post(`/appointments/${appointmentId}/check-in`);
   return response.data;
 };

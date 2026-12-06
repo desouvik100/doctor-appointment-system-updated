@@ -11,7 +11,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useUser } from '../../context/UserContext';
@@ -27,7 +27,8 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
 
   let paymentMethods = [
     { id: 'razorpay', label: 'Pay Online', sub: 'UPI, Cards, Net Banking', icon: '💳' },
-    {  id: 'wallet', label: 'HealthSync Wallet', sub: 'Instant payment', icon: '👛' }, 
+    {  id: 'wallet', label: 'HealthSync Wallet', sub: 'Instant payment', icon: '👛' },
+
     {  id: 'cod', label: 'Pay at Collection', sub: 'Cash / UPI to technician', icon: '🏠' },
   ];
 
@@ -37,13 +38,16 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
 
   const handlePay = async () => {
     setLoading(true);
-    try {
+    try {
+
       if (selectedMethod === 'cod') {
         goToConfirmation('cod');
        return;
-      } 
+      }
+
+
       if (selectedMethod === 'wallet') {
-        const res = await apiClient.post('/wallet/pay', { 
+        const res = await apiClient.post('/wallet/pay', {
           amount: total,
           description: `Lab Test Home Collection (${cart.length} tests)`,
         }).catch(e => ({ data: {  success: false, message: e?.response?.data?.message || 'Wallet payment failed' } }));
@@ -54,8 +58,9 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
           Alert.alert('Wallet Error', res.data?.message || 'Insufficient wallet balance');
         }
        return;
-      }
-      const orderRes = await apiClient.post('/payments/create-lab-order', { 
+      }
+
+      const orderRes = await apiClient.post('/payments/create-lab-order', {
         amount: total,
         description: `Lab Test Home Collection (${cart.length} tests)`,
       }).catch(e => ({  data: {  success: false, message: e?.response?.data?.message || 'Order creation failed' } }));
@@ -72,18 +77,21 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
           ]
         );
         return;
-      }
+      }
+
+
       navigation.navigate('RazorpayPayment', {
         orderId,
         amount: total,
-        appointmentId: `lab_${Date.now()}`, 
+        appointmentId: `lab_${Date.now()}`,
         user: { name: user?.name, email: user?.email, phone: user?.phone },
         doctor: { name: 'Lab Test Home Collection' },
         date: new Date().toISOString(),
         time: '',
         queueNumber: null,
         consultationType: 'lab',
-        patient: { name: user?.name },
+        patient: { name: user?.name },
+
         onPaymentSuccess: (paymentId) => {
           goToConfirmation('razorpay', paymentId);
         },
@@ -163,21 +171,24 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
         ))}
       </ScrollView>
       <View style={[styles.footer, {  backgroundColor: colors.backgroundCard, borderTopColor: colors.surfaceBorder }]}>
-        <TouchableOpacity style={styles.payBtn} onPress={handlePay} disabled={loading} activeOpacity={0.85}> 
+        <TouchableOpacity style={styles.payBtn} onPress={handlePay} disabled={loading} activeOpacity={0.85}>
+
           <LinearGradient colors={colors.gradientPrimary} style={styles.payBtnGradient}>
             {loading ? (
               <ActivityIndicator color="#fff" />
            ) : (
               <Text style={styles.payBtnText}>
                 {selectedMethod === 'cod' ? 'Confirm Booking' : `Pay ₹${total}`}
-              </Text> 
+              </Text>
+
             )}
           </LinearGradient>
         </TouchableOpacity>
       </View>
    </View>
   );
-}; 
+};
+
 
 const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },

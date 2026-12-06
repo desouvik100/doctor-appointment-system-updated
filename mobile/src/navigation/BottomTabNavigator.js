@@ -16,8 +16,8 @@ import {
 } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { useNavigation } from '@react-navigation/native'
-import Feather from 'react-native-vector-icons/Feather';
-import LinearGradient from 'react-native-linear-gradient';
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { shadows } from '../theme/shadows';
 import { typography, spacing, borderRadius } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
@@ -30,7 +30,7 @@ const { width, height } = Dimensions.get('window');
 
 const TAB_CONFIG = [
   { name: 'Home', icon: 'home', label: 'Home' },
-  { name: 'Book', icon: 'plus', label: 'Book' }, 
+  { name: 'Book', icon: 'plus', label: 'Book' },
   { name: 'Appointments', icon: 'calendar', label: 'Appointments' },
 ];
 
@@ -42,7 +42,7 @@ const QUICK_ACTIONS = [
   { id: 'Records', label: 'Reports', icon: '📄', color: '#FDCB6E', desc: 'E-prescriptions & files' },
   { id: 'Emergency', label: 'Emergency SOS', icon: '🚑', color: '#D63031', desc: '24/7 ambulance alert' },
   { id: 'Wallet', label: 'Health Wallet', icon: '💰', color: '#27AE60', desc: 'Loyalty & balances' },
-]; 
+];
 
 const TabItem = ({ icon, label, focused, isCenter, colors, rotation }) => {
   const ink = focused ? colors.primary : colors.textSecondary;
@@ -133,7 +133,7 @@ const CustomTabBar = ({ state, descriptors, navigation, onOpenBookSheet, rotatio
             if (!isFocused && !event.defaultPrevented) {
               navigation.navigate(route.name);
             }
-          }; 
+          };
 
           return (
             <TouchableOpacity
@@ -162,12 +162,12 @@ const CustomTabBar = ({ state, descriptors, navigation, onOpenBookSheet, rotatio
 };
 
 const BottomTabNavigator = ({ navigation: navProp }) => {
-  const { colors, isDarkMode } = useTheme(); 
+  const { colors, isDarkMode } = useTheme();
 
   const hookNav = useNavigation();
   const navigation = navProp || hookNav;
   const [sheetVisible, setSheetVisible] = useState(false);
-  
+
   const slideUpAnim = useRef(new Animated.Value(height)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const rotateAnim = useRef(new Animated.Value(0)).current;
@@ -187,7 +187,7 @@ const BottomTabNavigator = ({ navigation: navProp }) => {
         useNativeDriver: true,
       }),
       Animated.spring(rotateAnim, {
-       toValue: 1, 
+       toValue: 1,
        useNativeDriver: true,
         tension: 40,
         friction: 7,
@@ -233,7 +233,7 @@ const BottomTabNavigator = ({ navigation: navProp }) => {
 
   const rotation = rotateAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['0deg', '135deg'], 
+    outputRange: ['0deg', '135deg'],
   });
 
   return (
@@ -286,7 +286,7 @@ const BottomTabNavigator = ({ navigation: navProp }) => {
                   key={item.id}
                   style={[
                     styles.gridItem,
-                    { 
+                    {
                       backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.02)' : palette.canvas,
                       borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.04)' : palette.wash,
                     },

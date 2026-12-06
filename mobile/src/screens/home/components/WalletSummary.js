@@ -5,11 +5,11 @@ import { palette } from '../../../theme/palette';
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native'
-import LinearGradient from 'react-native-linear-gradient';
-import Animated, { 
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, {
   FadeInDown,
-  useSharedValue, 
-  useAnimatedStyle, 
+  useSharedValue,
+  useAnimatedStyle,
   withSpring,
   withTiming
 } from 'react-native-reanimated';
@@ -21,7 +21,7 @@ const { width } = Dimensions.get('window')
 
 const WalletSummary = ({ balance = 0, loyaltyPoints = 0, currency = '₹', onAddMoney })=>{
   const { colors, isDarkMode } = useTheme();
-  const navigation = useNavigation(); 
+  const navigation = useNavigation();
 
   const safeBalance = Number(balance) || 0;
   const safePoints  = Number(loyaltyPoints) || 0;
@@ -53,10 +53,8 @@ const WalletSummary = ({ balance = 0, loyaltyPoints = 0, currency = '₹', onAdd
   }));
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(200)}
-      style={[styles.container, animatedStyle]}
-    >
+    <Animated.View entering={FadeInDown.delay(200)} style={styles.container}>
+      <Animated.View style={animatedStyle}>
       <View style={styles.header}>
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Health Balance</Text>
         <TouchableOpacity onPress={() => navigation.navigate('Wallet')} activeOpacity={0.7}>
@@ -98,9 +96,9 @@ const WalletSummary = ({ balance = 0, loyaltyPoints = 0, currency = '₹', onAdd
         </View>
 
         <View style={styles.actions}>
-          <TouchableOpacity 
-            style={[styles.actionBtn, { backgroundColor: palette.mint }]} 
-            onPress={onAddMoney} 
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: palette.mint }]}
+            onPress={onAddMoney}
             activeOpacity={0.9}
             onPressIn={handlePressIn}
             onPressOut={handlePressOut}
@@ -110,18 +108,19 @@ const WalletSummary = ({ balance = 0, loyaltyPoints = 0, currency = '₹', onAdd
           <TouchableOpacity
             style={[styles.actionBtn, styles.actionBtnOutline]}
             onPress={() => navigation.navigate('Wallet', { tab: 'history' })}
-            activeOpacity={0.8} 
+            activeOpacity={0.8}
           >
            <Text style={[styles.actionBtnText, styles.actionBtnOutlineText]}>Statements</Text>
           </TouchableOpacity>
        </View>
       </LinearGradient>
+      </Animated.View>
     </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { 
+  container: {
    marginBottom: spacing.lg,
   },
   header: {
@@ -130,12 +129,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  sectionTitle: { 
+  sectionTitle: {
     ...typography.headlineSmall,
     fontSize: 16,
     fontWeight: '800',
   },
-  seeAll: { 
+  seeAll: {
     ...typography.labelMedium,
     fontWeight: '700',
   },
@@ -161,7 +160,7 @@ const styles = StyleSheet.create({
   },
   balanceAmount: {
    color: '#FFFFFF',
-    fontWeight: '850',
+    fontWeight: '800',
     fontSize: 22,
   },
   pointsBadge: {
@@ -197,7 +196,7 @@ const styles = StyleSheet.create({
   milestoneLabel: {
     color: 'rgba(255,255,255,0.65)',
    fontSize: 9.5,
-    fontWeight: '650',
+    fontWeight: '600',
   },
   milestoneProgress: {
     color: palette.mint,

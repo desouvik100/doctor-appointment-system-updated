@@ -25,10 +25,11 @@ let AdminUsersScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState('all'); 
+  const [filter, setFilter] = useState('all');
 
   const fetchUsers = useCallback(async () => {
-    try { 
+    try {
+
       const data = await adminApi.getUsers();
       setUsers(Array.isArray(data) ? data : data.users || []);
    } catch (error) {
@@ -42,7 +43,8 @@ let AdminUsersScreen = ({ navigation }) => {
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
   const onRefresh = useCallback(async () => {
-    setRefreshing(true); 
+    setRefreshing(true);
+
     await fetchUsers();
    setRefreshing(false);
   }, [fetchUsers]);
@@ -95,7 +97,7 @@ let AdminUsersScreen = ({ navigation }) => {
   );
 
   const renderUser = ({ item }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={[styles.userCard, { backgroundColor: colors.surface }]}
       onPress={() => navigation.navigate('AdminUserDetail', { userId: item._id })}
     >

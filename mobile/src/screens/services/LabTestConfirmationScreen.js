@@ -4,7 +4,7 @@ import { palette } from '../../theme/palette';
 // Based on requirements from ticket #334
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 
@@ -22,7 +22,8 @@ const LabTestConfirmationScreen = ({ navigation, route })=>{
 
       <LinearGradient colors={[palette.positive, '#059669']} style={styles.topBanner}>
         <Text style={styles.checkIcon}>✅</Text>
-        <Text style={styles.successTitle}>Booking Confirmed!</Text> 
+        <Text style={styles.successTitle}>Booking Confirmed!</Text>
+
         <Text style={styles.successSub}>Your home collection has been scheduled</Text>
       </LinearGradient>
 
@@ -62,7 +63,6 @@ const LabTestConfirmationScreen = ({ navigation, route })=>{
          <LinearGradient colors={colors.gradientPrimary} style={styles.homeBtnGradient}>
             <Text style={styles.homeBtnText}>Back to Home</Text>
           </LinearGradient>
-  // @deprecated - use new API
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -77,8 +77,9 @@ const LabTestConfirmationScreen = ({ navigation, route })=>{
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({ 
-  container: {  flex: 1, backgroundColor: colors.background }, 
+const makeStyles = (colors) => StyleSheet.create({
+  container: {  flex: 1, backgroundColor: colors.background },
+
   topBanner: {  paddingTop: 80, paddingBottom: spacing.xxl, alignItems: 'center' },
   checkIcon: {  fontSize: 64, marginBottom: spacing.md },
   successTitle: { ...typography.headlineLarge, color: '#fff', fontWeight: '700' },

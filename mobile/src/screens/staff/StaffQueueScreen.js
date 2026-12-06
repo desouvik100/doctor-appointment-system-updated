@@ -29,7 +29,8 @@ let StaffQueueScreen = ({ navigation }) => {
   const [queue, setQueue] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [currentPatient, setCurrentPatient] = useState(null);
+  const [currentPatient, setCurrentPatient] = useState(null);
+
   const fetchDoctors = useCallback(async () => {
     if (!user?.clinicId) return;
     try {
@@ -42,7 +43,8 @@ let StaffQueueScreen = ({ navigation }) => {
     } catch (error) {
       console.log('Error fetching doctors:', error.message);
     }
-  }, [user?.clinicId, selectedDoctor]);
+  }, [user?.clinicId, selectedDoctor]);
+
   const fetchQueue = useCallback(async () => {
     if (!selectedDoctor?._id) {
       setLoading(false);
@@ -51,7 +53,8 @@ let StaffQueueScreen = ({ navigation }) => {
     try {
       const queueData = await staffApi.getDoctorQueue(selectedDoctor._id);
       const queueList = queueData?.queue || [];
-      setQueue(Array.isArray(queueList) ? queueList : []);
+      setQueue(Array.isArray(queueList) ? queueList : []);
+
       const current = queueList.find(p => p.status === 'in-consultation');
       setCurrentPatient(current);
     } catch (error) {
@@ -70,7 +73,8 @@ let StaffQueueScreen = ({ navigation }) => {
     await fetchQueue();
     setRefreshing(false);
   }, [fetchQueue]);
- 
+
+
   const handleCallNext = async () => {
     if (!selectedDoctor?._id) return;
     try {
@@ -97,9 +101,10 @@ let StaffQueueScreen = ({ navigation }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}> 
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Patient Queue</Text>
@@ -157,7 +162,8 @@ let StaffQueueScreen = ({ navigation }) => {
                <Text style={[styles.currentTime, { color: colors.textSecondary }]}>
                   Started: {currentPatient.startTime ? new Date(currentPatient.startTime).toLocaleTimeString() : 'N/A'}
                 </Text>
-              </View> 
+              </View>
+
             </View>
           </View>
         )}
@@ -170,7 +176,7 @@ let StaffQueueScreen = ({ navigation }) => {
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
             Waiting ({waitingPatients.length})
           </Text>
-          
+
           {waitingPatients.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
               <Text style={styles.emptyIcon}>🎉</Text>
@@ -193,7 +199,8 @@ let StaffQueueScreen = ({ navigation }) => {
           )}
         </View>
         {doctors.length === 0 && (
-          <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}> 
+          <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+
             <Text style={styles.emptyIcon}>👨‍⚕️</Text>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No doctors found for this clinic</Text>
           </View>

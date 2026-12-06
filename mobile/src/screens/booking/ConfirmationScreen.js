@@ -6,7 +6,7 @@ import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, StatusBar, Share, Alert, Animated,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
 import { useUser } from '../../context/UserContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -71,7 +71,8 @@ const ConfirmationScreen = ({ navigation, route })=>{
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-       <View style={styles.successContainer}> 
+       <View style={styles.successContainer}>
+
           <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
             <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.successCircle}>
               <Text style={styles.successIcon}>✓</Text>
@@ -102,7 +103,8 @@ const ConfirmationScreen = ({ navigation, route })=>{
           <Text style={[styles.qrTitle, { color: colors.textPrimary }]}>Clinic Check-in QR</Text>
           <Text style={[styles.qrSubtitle, { color: colors.textSecondary }]}>
             Present this code at the clinic reception desk to bypass queue check-in
-         </Text> 
+         </Text>
+
           <View style={[styles.qrContainer, shadows.sm]}>
             {booking?.id ? (
               <QRCode value={`HEALTHSYNC:${booking.id}`} size={160} backgroundColor="white" color={palette.ink} />
@@ -166,7 +168,8 @@ const ConfirmationScreen = ({ navigation, route })=>{
   );
 };
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
+
   container: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: 60 },
 

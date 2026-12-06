@@ -16,7 +16,7 @@ import {
   RefreshControl,
   Platform,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import shadows from '../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import DoctorCard from '../../components/cards/DoctorCard';
@@ -60,11 +60,12 @@ const DoctorsScreen = ({ navigation }) => {
     try {
       setError(null);
       const params = {};
-      
+
       if (searchQuery.trim()) {
-        params.search = searchQuery.trim(); 
+        params.search = searchQuery.trim();
+
       }
-      
+
       if (selectedSpecialty) {
         const specialty = specialties.find(s => s.id === selectedSpecialty);
         if (specialty?.value) {
@@ -74,7 +75,8 @@ const DoctorsScreen = ({ navigation }) => {
 
       const response = await doctorService.searchDoctors(params);
       setDoctors(response.doctors || response.data || response || []);
-    } catch (err) {
+    } catch (err) {
+
       const isNetworkErr = err?.statusCode === 0 || err?.code === 'NETWORK_ERROR' || err?.message?.includes('Network');
       if (isNetworkErr) {
        console.warn('[DoctorsScreen] Network unavailable — showing offline state');
@@ -142,19 +144,21 @@ const DoctorsScreen = ({ navigation }) => {
       </View>
       <View style={styles.searchContainer}>
         <View style={[
-          styles.searchBar, 
-          { 
-            backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.65)', 
+          styles.searchBar,
+          {
+            backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.65)',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 184, 148, 0.12)',
             borderWidth: 1,
-          } 
+          }
+
        ]}>
           <Text style={[styles.searchIcon, { color: isDarkMode ? 'rgba(255, 255, 255, 0.6)' : 'rgba(71, 85, 105, 0.6)' }]}>🔍</Text>
           <TextInput
             style={[styles.searchInput, { color: colors.textPrimary }]}
             placeholder="Search doctors, specialties..."
             placeholderTextColor={isDarkMode ? 'rgba(255, 255, 255, 0.45)' : 'rgba(100, 116, 139, 0.5)'}
-            value={searchVal} 
+            value={searchVal}
+
             onChangeText={setSearchVal}
            onSubmitEditing={handleSearch}
             returnKeyType="search"
@@ -179,15 +183,16 @@ const DoctorsScreen = ({ navigation }) => {
                 key={specialty.id}
                 style={[
                   styles.specialtyChip,
-                  { 
-                    backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.65)', 
+                  {
+                    backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.65)',
                     borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 184, 148, 0.1)',
                   },
                   isActive && styles.specialtyChipActive,
                 ]}
                 onPress={() => {
                  setSelectedSpecialty(isActive ? null : specialty.id);
-                  setLoading(true); 
+                  setLoading(true);
+
                 }}
              >
                 {isActive ? (
@@ -264,10 +269,11 @@ const DoctorsScreen = ({ navigation }) => {
 
 const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
   return (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={[styles.doctorCard, {
         backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : 'rgba(255, 255, 255, 0.7)',
-        borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 184, 148, 0.08)', 
+        borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 184, 148, 0.08)',
+
        borderWidth: 1,
         ...shadows.md,
       }]}
@@ -281,7 +287,8 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
             name={item.name}
             size="large"
           />
-        </View> 
+        </View>
+
         <View style={styles.doctorInfo}>
           <Text style={[styles.doctorName, { color: colors.textPrimary }]}>
             {item.name ? `Dr. ${item.name}` : 'Doctor'}
@@ -302,7 +309,8 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
           <Text style={[styles.statLabel, { color: colors.textMuted }]}>({item.reviewCount || item.reviews || 0})</Text>
         </View>
         <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
-        <View style={styles.statItem}> 
+        <View style={styles.statItem}>
+
           <Text style={styles.statIcon}>🎓</Text>
           <Text style={[styles.statValue, { color: colors.textPrimary }]}>{item.experience || '5'} yrs</Text>
         </View>
@@ -313,7 +321,7 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
           <Text style={[styles.feeLabel, { color: colors.textMuted }]}>Consultation Fee</Text>
           <Text style={[styles.feeValue, { color: colors.textPrimary }]}>₹{item.fee || item.consultationFee || 500}</Text>
         </View>
-        
+
         <View style={styles.slotSection}>
          <View style={[
            styles.availabilityBadge,
@@ -330,7 +338,8 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
           <Text style={[styles.nextSlot, { color: colors.textPrimary }]}>{item.nextAvailable || 'Book Now'}</Text>
         </View>
       </View>
- 
+
+
      <View style={styles.bookBtn}>
         <LinearGradient
           colors={colors.gradientPrimary || [palette.mint, palette.teal]}
@@ -428,7 +437,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
     borderRadius: borderRadius.full,
-    borderWidth: 1, 
+    borderWidth: 1,
+
     marginRight: spacing.sm,
   },
   specialtyChipActive: {

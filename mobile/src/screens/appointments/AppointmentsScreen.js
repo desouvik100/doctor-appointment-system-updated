@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { shadows } from '../../theme/shadows';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import AppointmentCard from '../../components/cards/AppointmentCard';
 import Button from '../../components/common/Button';
 import { SkeletonCard } from '../../components/common/Skeleton';
@@ -39,14 +39,15 @@ const AppointmentsScreen = ({ navigation }) => {
 
   const fetchAppointments = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
-    
+
     try {
       devLog('📅 [AppointmentsScreen] Fetching appointments...');
       const response = await getAppointments({ status: activeTab });
-      
-      const appointmentsList = Array.isArray(response) 
-       ? response 
-        : (response?.data || response?.appointments || []);
+
+      const appointmentsList = Array.isArray(response)
+       ? response
+        : (response?.data || response?.appointments || []);
+
   // Performance: Consider memoizing this if it causes rerenders
       const formattedAppointments = appointmentsList.map(apt => ({
         id: apt._id || apt.id,
@@ -60,7 +61,7 @@ const AppointmentsScreen = ({ navigation }) => {
         clinicAddress: apt.clinicAddress || apt.clinic?.address,
         rawData: apt,
       }));
-      
+
      setAppointments(formattedAppointments);
       devLog(`✅ [AppointmentsScreen] Loaded ${formattedAppointments.length} appointments`);
     } catch (error) {
@@ -75,7 +76,8 @@ const AppointmentsScreen = ({ navigation }) => {
 
   useEffect(() => {
     fetchAppointments();
-  }, [fetchAppointments]);
+  }, [fetchAppointments]);
+
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
       fetchAppointments(false);
@@ -86,7 +88,7 @@ const AppointmentsScreen = ({ navigation }) => {
   const onRefresh = () => {
     setRefreshing(true);
    fetchAppointments(false);
-  }; 
+  };
 
   const handleCancelAppointment = (appointmentId) => {
     Alert.alert(
@@ -179,8 +181,8 @@ const AppointmentsScreen = ({ navigation }) => {
      </View>
       <View style={[styles.header, { paddingTop: spacing.xxl + 10 }]}>
        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Appointments</Text>
-        <TouchableOpacity 
-         style={styles.addBtn} 
+        <TouchableOpacity
+         style={styles.addBtn}
           onPress={() => navigation.navigate('Booking')}
           activeOpacity={0.85}
         >
@@ -239,7 +241,7 @@ const AppointmentsScreen = ({ navigation }) => {
           <SkeletonCard style={{ marginBottom: spacing.lg }} />
         </View>
       ) : (
-        
+
         <FlatList
           data={appointments}
           renderItem={renderAppointmentCard}
@@ -287,14 +289,16 @@ const styles = StyleSheet.create({
   },
   backgroundContainer: {
     ...StyleSheet.absoluteFillObject,
-    overflow: 'hidden', 
+    overflow: 'hidden',
+
     zIndex: -1,
   },
   orb1: {
     position: 'absolute',
     width: 300,
    height: 300,
-    borderRadius: 150, 
+    borderRadius: 150,
+
     top: -50,
     left: -100,
   },
@@ -315,7 +319,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   headerTitle: {
-    ...typography.displaySmall, 
+    ...typography.displaySmall,
+
     fontWeight: '800',
   },
   addBtn: {

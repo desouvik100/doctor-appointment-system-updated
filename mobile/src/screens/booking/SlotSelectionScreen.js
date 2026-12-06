@@ -9,13 +9,14 @@ import {
   StatusBar, ActivityIndicator, TextInput, Alert, Image, Animated,
   BackHandler,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useUser } from '../../context/UserContext';
 import apiClient from '../../services/api/apiClient';
-import doctorService from '../../services/api/doctorService';
+import doctorService from '../../services/api/doctorService';
+
 const DateCell = React.memo(({ day, isSelected, onSelect }) => {
   const { colors, isDarkMode } = useTheme();
   const animatedValue = useRef(new Animated.Value(isSelected ? 1 : 0)).current;
@@ -24,7 +25,7 @@ const DateCell = React.memo(({ day, isSelected, onSelect }) => {
    Animated.timing(animatedValue, {
       toValue: isSelected ? 1 : 0,
      duration: 220,
-      useNativeDriver: false, 
+      useNativeDriver: false,
     }).start();
   }, [isSelected]);
 
@@ -57,7 +58,8 @@ const DateCell = React.memo(({ day, isSelected, onSelect }) => {
         <Animated.View
           style={[
             styles.dateCard,
-            { 
+            {
+
               backgroundColor,
               borderColor: isSelected ? colors.primary : (isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)'),
               borderWidth: 1.5,
@@ -85,7 +87,9 @@ const DateCell = React.memo(({ day, isSelected, onSelect }) => {
      </TouchableOpacity>
     </Animated.View>
   );
-}); 
+});
+
+
 const SlotCell = React.memo(({ timeStr, isBooked, isSelected, onSelect }) => {
   const { colors, isDarkMode } = useTheme();
   const animatedValue = useRef(new Animated.Value(isSelected ? 1 : 0)).current;
@@ -106,7 +110,8 @@ const SlotCell = React.memo(({ timeStr, isBooked, isSelected, onSelect }) => {
 
   let background = colors.surface;
   let border = isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)';
-  let text = colors.textPrimary; 
+  let text = colors.textPrimary;
+
 
   if (isBooked) {
     background = isDarkMode ? 'rgba(255, 255, 255, 0.02)' : palette.wash;
@@ -155,7 +160,8 @@ const SlotCell = React.memo(({ timeStr, isBooked, isSelected, onSelect }) => {
           </View>
         )}
       </TouchableOpacity>
-    </Animated.View> 
+    </Animated.View>
+
   );
 });
 
@@ -183,7 +189,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
   const formatToTwentyFourHour = (timeStr) => {
     if (!timeStr || typeof timeStr !== 'string') return null;
     const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-    if (!match) return timeStr; 
+    if (!match) return timeStr;
 
     let hours = Number(match[1]);
     const minutes = match[2];
@@ -193,10 +199,24 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     return `${String(hours).padStart(2, '0')}:${minutes}`;
   };
 
+  const getInitialDefaultDate = () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (today.getDay() === 0) {
+      today.setDate(today.getDate() + 1);
+    }
+    const y = today.getFullYear();
+    const m = String(today.getMonth() + 1).padStart(2, '0');
+    const d = String(today.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   const [consultationType, setConsultationType] = useState(route.params?.consultationType || null);
-  const [step, setStep] = useState(route.params?.consultationType ? 2 : 1); 
-  const [selectedDate, setSelectedDate] = useState(route.params?.preselectedDate || null);
-  const [selectedSlot, setSelectedSlot] = useState(route.params?.preselectedTime ? formatToTwelveHour(route.params?.preselectedTime) : null);
+  const [step, setStep] = useState(route.params?.consultationType ? 2 : 1);
+  const [selectedDate, setSelectedDate] = useState(route.params?.preselectedDate || getInitialDefaultDate());
+  const [selectedSlot, setSelectedSlot] = useState(
+    route.params?.preselectedTime ? formatToTwentyFourHour(route.params.preselectedTime) : null
+  );
   const [reason, setReason] = useState('');
   const [selectedSymptoms, setSelectedSymptoms] = useState([]);
   const [urgencyLevel, setUrgencyLevel] = useState('normal');
@@ -210,22 +230,23 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     const fetchDoctor = async () => {
       const id = routeDoctorId || route.params?.doctorId || doctor?._id || doctor?.id;
       if (!id) return;
-  // TODO: add error boundary here
       try {
-        setLoading(true);
+        if (!doctor) {
+          setLoading(true);
+        }
         const res = await doctorService.getDoctorById(id);
-        const resolved = res.doctor || res.data || res;
-        setCurrentDoctor(resolved);
+        const resolved = res?.doctor || res?.data || res;
+        if (resolved && (resolved._id || resolved.id || resolved.name)) {
+          setCurrentDoctor(resolved);
+        }
       } catch (err) {
         console.error('Failed to fetch doctor in SlotSelectionScreen:', err);
       } finally {
         setLoading(false);
       }
-   };
-    if (!currentDoctor || (!currentDoctor._id && !currentDoctor.id)) {
-      fetchDoctor();
-    }
-  }, [routeDoctorId, doctor]);
+    };
+    fetchDoctor();
+  }, [routeDoctorId, route.params?.doctorId, doctor]);
 
   useEffect(() => {
     const handleBackButton = () => {
@@ -260,14 +281,16 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     const today = new Date();
    today.setHours(0, 0, 0, 0);
     return Array.from({ length: 14 }, (_, i) => {
-      const date = new Date(today); 
+      const date = new Date(today);
+
       date.setDate(date.getDate() + i);
       const dow = date.getDay();
       const y = date.getFullYear();
       const m = String(date.getMonth() + 1).padStart(2, '0');
       const d = String(date.getDate()).padStart(2, '0');
       return {
-        day: date.toLocaleDateString('en-US', { weekday: 'short' }), 
+        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+
         date: date.getDate(),
         month: date.toLocaleDateString('en-US', { month: 'short' }),
         full: `${y}-${m}-${d}`,
@@ -303,38 +326,37 @@ const SlotSelectionScreen = ({ navigation, route }) => {
    }
   }, [selectedDate, consultationType, step, fetchQueueInfo]);
 
-  useEffect(() => {
-    const fetchAvailableSlots = async () => {
-      if (!doctorId || !selectedDate || step !== 3) return;
+  const fetchAvailableSlots = useCallback(async () => {
+    if (!doctorId || !selectedDate || step !== 3) return;
 
-      try {
-        setSlotsLoading(true);
-        setSlotsMessage('');
-        const response = await doctorService.getAvailableSlots(doctorId, selectedDate);
-        const slots = Array.isArray(response?.slots) ? response.slots : [];
-        const permittedTypes = consultationType === 'online'
-          ? ['virtual', 'online', 'both']
-          : ['in-clinic', 'clinic', 'both'];
+    try {
+      setSlotsLoading(true);
+      setSlotsMessage('');
+      const response = await doctorService.getAvailableSlots(doctorId, selectedDate, activeDoc);
+      const slots = Array.isArray(response?.slots) ? response.slots : [];
+      const permittedTypes = consultationType === 'online'
+        ? ['virtual', 'online', 'both']
+        : ['in-clinic', 'clinic', 'both'];
 
-  // Performance: Consider memoizing this if it causes rerenders
-        const matchingSlots = slots.filter(slot => permittedTypes.includes(slot.type || 'both'));
-        setAvailableSlots(matchingSlots);
-        if (!response?.available) {
-          setSlotsMessage(response?.reason || 'This doctor is not available on the selected date.')
-       } else if (matchingSlots.length === 0) {
-          setSlotsMessage('No slots are available for this consultation type on the selected date.');
-        }
-      } catch (error) {
-       console.error('Failed to load available slots:', error);
-        setAvailableSlots([]);
-        setSlotsMessage('Unable to load live availability. Please try another date.');
-      } finally {
-        setSlotsLoading(false);
+      const matchingSlots = slots.filter(slot => permittedTypes.includes(slot.type || 'both'));
+      setAvailableSlots(matchingSlots);
+      if (!response?.available) {
+        setSlotsMessage(response?.reason || 'This doctor is not available on the selected date.');
+      } else if (matchingSlots.length === 0) {
+        setSlotsMessage('No slots are available for this consultation type on the selected date.');
       }
-    };
+    } catch (error) {
+      console.error('Failed to load available slots:', error);
+      setAvailableSlots([]);
+      setSlotsMessage('Unable to load live availability. Please try another date.');
+    } finally {
+      setSlotsLoading(false);
+    }
+  }, [doctorId, selectedDate, consultationType, step, activeDoc]);
 
+  useEffect(() => {
     fetchAvailableSlots();
-  }, [doctorId, selectedDate, consultationType, step])
+  }, [fetchAvailableSlots]);
 
   const handleBookingNavigation = () => {
     let fullReason = selectedSymptoms.length > 0
@@ -345,7 +367,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     if (!user) {
       Alert.alert('Login Required', 'Please login to book an appointment');
       return;
-    }
+    }
+
     const rawUserId = user.id || user._id || user.userId;
     const cleanUserId = rawUserId && typeof rawUserId === 'object'
       ? String(rawUserId._id || rawUserId.id || '')
@@ -359,7 +382,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     if (!cleanUserId) {
       Alert.alert('Error', 'User session invalid. Please login again.');
       return;
-    } 
+    }
+
     if (!cleanDoctorId) {
       Alert.alert('Error', 'Doctor information missing.');
       return;
@@ -380,7 +404,12 @@ const SlotSelectionScreen = ({ navigation, route }) => {
       ? (selectedSlot._id || selectedSlot.id || null)
       : null;
 
-    const consultationFee = Number(activeDoc?.consultationFee || activeDoc?.fee || 500); 
+    const consultationFee = Number(
+      consultationType === 'online'
+        ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
+        : (activeDoc?.consultationFee || activeDoc?.fee || 500)
+    );
+
     const platformFee = Math.round(consultationFee * 0.05);
     const totalAmount = consultationFee + platformFee;
 
@@ -424,7 +453,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
         paymentMethod: 'razorpay',
       },
     });
-  };
+  };
+
   const scaleIn = useRef(new Animated.Value(1)).current;
   const scaleOut = useRef(new Animated.Value(1)).current;
 
@@ -456,19 +486,22 @@ const SlotSelectionScreen = ({ navigation, route }) => {
       scaleRef: scaleOut,
       tag: 'Recommended',
     },
-  ];
-  const renderTypeSelection = () => ( 
+  ];
+
+  const renderTypeSelection = () => (
+
     <View style={styles.stepContent}>
       <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>Consultation Type</Text>
       <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
         Select how you would like to consult with {activeDoc?.name?.startsWith('Dr.') ? activeDoc?.name : `Dr. ${activeDoc?.name || 'Doctor'}`}
       </Text>
 
-      {CONSULT_TYPES.map(({ key, icon, title, desc, tag, wait, hours, scaleRef }) => { 
+      {CONSULT_TYPES.map(({ key, icon, title, desc, tag, wait, hours, scaleRef }) => {
+
         const active = consultationType === key;
         let borderStyleColor = isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)';
         let backgroundFillColor = colors.surface;
-        
+
         if (active) {
           borderStyleColor = key === 'online' ? colors.secondary : colors.primary;
           backgroundFillColor = key === 'online' ? 'rgba(108, 92, 231, 0.08)' : 'rgba(0, 212, 170, 0.08)';
@@ -478,7 +511,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
           <Animated.View key={key} style={{ transform: [{ scale: scaleRef }] }}>
             <TouchableOpacity
               style={[
-                styles.typeCard, 
+                styles.typeCard,
+
                 {
                   backgroundColor: backgroundFillColor,
                   borderColor: borderStyleColor,
@@ -534,7 +568,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
         </Text>
       </View>
     </View>
-  );
+  );
+
   const renderDetailsStep = () => {
     const URGENCY_CONFIG = {
       normal: { icon: '🟢', label: 'Normal', color: colors.success, bg: 'rgba(16,185,129,0.08)' },
@@ -544,6 +579,21 @@ const SlotSelectionScreen = ({ navigation, route }) => {
 
     return (
       <View style={styles.stepContent}>
+        {selectedSlot && selectedDate ? (
+          <View
+            style={[
+              styles.preselectedBanner,
+              {
+                backgroundColor: colors.primary + '14',
+                borderColor: colors.primary + '35',
+              },
+            ]}
+          >
+            <Text style={[styles.preselectedBannerText, { color: colors.primary }]}>
+              ✓ Pre-selected Slot: {selectedDate} · {formatToTwelveHour(selectedSlot?.time || selectedSlot)}
+            </Text>
+          </View>
+        ) : null}
         <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>Smart Assessment</Text>
         <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
           Provide context to help the clinic prepare for your consultation
@@ -560,14 +610,16 @@ const SlotSelectionScreen = ({ navigation, route }) => {
               const active = selectedSymptoms.includes(symptom);
               const maxReached = selectedSymptoms.length >= 5 && !active;
               return (
-                <TouchableOpacity 
+                <TouchableOpacity
+
                   key={symptom}
                   disabled={maxReached}
                   style={[
                     styles.symptomChip,
                     {
                       backgroundColor: active ? colors.primary : colors.surface,
-                      borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider), 
+                      borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider),
+
                       borderWidth: 1.5,
                    },
                    maxReached && { opacity: 0.4 },
@@ -607,7 +659,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                   ]}
                   onPress={() => setUrgencyLevel(key)}
                 >
-                  <Text style={styles.urgencyIcon}>{cfg.icon}</Text> 
+                  <Text style={styles.urgencyIcon}>{cfg.icon}</Text>
+
                   <Text style={[styles.urgencyText, { color: active ? cfg.color : colors.textSecondary, fontWeight: active ? '700' : '500' }]}>
                     {cfg.label}
                   </Text>
@@ -616,7 +669,6 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             })}
           </View>
         </View>
-    // console.log('todo: remove this')
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Brief Description</Text>
           <TextInput
@@ -633,7 +685,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             placeholderTextColor={colors.textMuted}
             value={reason}
             onChangeText={(t) => t.length <= 300 && setReason(t)}
-            multiline 
+            multiline
+
             numberOfLines={3}
             textAlignVertical="top"
           />
@@ -641,19 +694,22 @@ const SlotSelectionScreen = ({ navigation, route }) => {
         </View>
       </View>
     );
-  };
+  };
+
   const renderDateSelection = () => {
     const queueNum = queueInfo?.nextQueueNumber || 1;
     const queueCount = queueInfo?.currentQueueCount || 0;
     const maxSlots = queueInfo?.maxSlots || 25;
     const queueProgress = Math.min(queueCount / maxSlots, 1);
 
+    const selectedSlotTime24 = formatToTwentyFourHour(selectedSlot?.time || selectedSlot);
+
     const renderSlotItem = (slot) => {
       const isBooked = !slot.available;
-      const isSelected = (selectedSlot?.time || selectedSlot) === slot.time;
+      const isSelected = !!selectedSlotTime24 && selectedSlotTime24 === formatToTwentyFourHour(slot.time);
       return (
         <SlotCell
-         key={slot.time}
+          key={slot.time}
           timeStr={formatToTwelveHour(slot.time)}
           isBooked={isBooked}
           isSelected={isSelected}
@@ -663,18 +719,27 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     };
 
     const slotsByPeriod = availableSlots.reduce((groups, slot) => {
-     const hour = Number(slot.time?.split(':')[0]);
+      const hour = Number(slot.time?.split(':')[0]);
       const period = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
       groups[period].push(slot);
-     return groups
+      return groups;
     }, { morning: [], afternoon: [], evening: [] });
 
-    const renderSlotPeriod = (title, slots) => slots.length > 0 && (
-      <View key={title}>
-        <Text style={[styles.slotSectionTitle, { color: colors.textPrimary }]}>{title}</Text>
-        <View style={styles.slotGrid}>{slots.map(renderSlotItem)}</View>
-      </View>
-   );
+    const renderSlotPeriod = (title, slots) => {
+      if (!slots.length) return null;
+      const openCount = slots.filter((s) => s.available).length;
+      return (
+        <View key={title}>
+          <View style={styles.periodHeaderRow}>
+            <Text style={[styles.slotSectionTitle, { color: colors.textPrimary }]}>{title}</Text>
+            <Text style={[styles.periodCountText, { color: colors.primary }]}>
+              {openCount} open
+            </Text>
+          </View>
+          <View style={styles.slotGrid}>{slots.map(renderSlotItem)}</View>
+        </View>
+      );
+    };
 
     return (
       <View style={styles.stepContent}>
@@ -690,7 +755,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
               isSelected={selectedDate === day.full}
               onSelect={() => {
                setSelectedDate(day.full);
-                setSelectedSlot(null); 
+                setSelectedSlot(null);
                 setAvailableSlots([]);
                 setSlotsMessage('');
                 fetchQueueInfo(day.full);
@@ -701,9 +766,19 @@ const SlotSelectionScreen = ({ navigation, route }) => {
         {selectedDate && (
           <View style={styles.slotSection}>
             {slotsLoading ? (
-              <View style={styles.slotsLoading}><ActivityIndicator color={colors.primary} /></View>
+              <View style={styles.slotsLoading}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={[styles.queueLoadingText, { color: colors.textSecondary, marginTop: 8 }]}>
+                  Fetching live slots...
+                </Text>
+              </View>
             ) : slotsMessage ? (
-              <Text style={[styles.noSlotsText, { color: colors.textSecondary }]}>{slotsMessage}</Text>
+              <View style={[styles.emptySlotsCard, { backgroundColor: colors.surface, borderColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }]}>
+                <Text style={[styles.noSlotsText, { color: colors.textSecondary, paddingVertical: 0 }]}>{slotsMessage}</Text>
+                <TouchableOpacity onPress={fetchAvailableSlots} style={[styles.retrySlotsBtn, { backgroundColor: colors.primary + '16' }]}>
+                  <Text style={[styles.retrySlotsText, { color: colors.primary }]}>↻ Retry</Text>
+                </TouchableOpacity>
+              </View>
             ) : (
               <>
                 {renderSlotPeriod('🌅 Morning Slots', slotsByPeriod.morning)}
@@ -719,7 +794,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             <Text style={[styles.queueHeaderTitle, { color: colors.textPrimary }]}>Live Queue Status</Text>
             <LinearGradient
               colors={isDarkMode ? ['rgba(30,36,51,0.5)', 'rgba(10,14,23,0.2)'] : ['#FFFFFF', palette.canvas]}
-              style={[ 
+              style={[
                styles.queueCard,
                 {
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || '#E5E7EB',
@@ -754,7 +829,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                     <Text style={[styles.queueBarLabel, { color: colors.textSecondary }]}>
                       {queueCount} active patients in clinic queue right now (max {maxSlots})
                     </Text>
-                 </View> 
+                 </View>
+
                 </>
               )}
             </LinearGradient>
@@ -893,14 +969,23 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                 <Text style={[styles.verifiedLabelText, { color: colors.primary }]}>✔ Verified</Text>
               </View>
             </View>
-            <Text style={[styles.doctorSpecText, { color: colors.textSecondary }]}>
+            <Text style={[styles.doctorSpecText, { color: colors.textSecondary }]} numberOfLines={1}>
               {activeDoc?.specialization || activeDoc?.specialty || 'Specialist'}
+              {(activeDoc?.clinicId?.name || activeDoc?.clinicName)
+                ? ` · ${activeDoc?.clinicId?.name || activeDoc?.clinicName}`
+                : ''}
             </Text>
           </View>
           <View style={styles.feeSummaryBox}>
-            <Text style={[styles.feeValueText, { color: colors.primary }]}>₹{activeDoc?.consultationFee || activeDoc?.fee || 500}</Text>
-            <Text style={[styles.feeLabelText, { color: colors.textMuted }]}>Fee</Text>
-         </View>
+            <Text style={[styles.feeValueText, { color: colors.primary }]}>
+              ₹{consultationType === 'online'
+                ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
+                : (activeDoc?.consultationFee || activeDoc?.fee || 500)}
+            </Text>
+            <Text style={[styles.feeLabelText, { color: colors.textMuted }]}>
+              {consultationType === 'online' ? 'Video Fee' : 'Clinic Fee'}
+            </Text>
+          </View>
         </View>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -908,7 +993,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
        {step === 2 && renderDetailsStep()}
         {step === 3 && renderDateSelection()}
       </ScrollView>
-     <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || palette.wash }]}>
+     <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || '#F1F5F9', paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
         {step === 1 && (
           <TouchableOpacity
             onPress={() => consultationType && setStep(2)}
@@ -922,15 +1007,15 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             >
               <Text style={[styles.actionBtnText, { color: consultationType ? colors.textInverse : colors.textMuted }]}>
                 {consultationType ? 'Continue to Assessment →' : 'Select Consultation Type'}
-             </Text>
-           </LinearGradient>
+              </Text>
+            </LinearGradient>
           </TouchableOpacity>
         )}
 
         {step === 2 && (
           <TouchableOpacity
             onPress={() => setStep(3)}
-           activeOpacity={0.85}
+            activeOpacity={0.85}
             style={styles.actionBtnContainer}
           >
             <LinearGradient
@@ -938,32 +1023,38 @@ const SlotSelectionScreen = ({ navigation, route }) => {
              style={styles.actionBtnGradient}
             >
               <Text style={[styles.actionBtnText, { color: colors.textInverse }]}>
-                Select Preferred Date →
+                {selectedSlot && selectedDate
+                  ? `Review / Change Slot (${formatToTwelveHour(selectedSlot?.time || selectedSlot)}) →`
+                  : 'Choose Date & Time Slot →'}
               </Text>
             </LinearGradient>
           </TouchableOpacity>
         )}
 
-       {step === 3 && (
+        {step === 3 && (
           <View style={styles.bottomStep3Row}>
             <View style={styles.bottomFeeColumn}>
-             <Text style={[styles.bottomFeeLabelText, { color: colors.textMuted }]}>Consultation Fee</Text>
+              <Text style={[styles.bottomFeeLabelText, { color: colors.textMuted }]}>
+                {selectedSlot ? formatToTwelveHour(selectedSlot?.time || selectedSlot) : 'Consultation Fee'}
+              </Text>
               <Text style={[styles.bottomFeeValueText, { color: colors.textPrimary }]}>
-               ₹{activeDoc?.consultationFee || activeDoc?.fee || 500}
+                ₹{consultationType === 'online'
+                  ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
+                  : (activeDoc?.consultationFee || activeDoc?.fee || 500)}
               </Text>
             </View>
             <TouchableOpacity
               onPress={() => selectedDate && selectedSlot && handleBookingNavigation()}
               activeOpacity={selectedDate && selectedSlot ? 0.85 : 1}
               disabled={!selectedDate || !selectedSlot}
-              style={[styles.actionBtnContainer, { flex: 1.4 }]}
+              style={[styles.actionBtnContainer, { flex: 1.5 }]}
             >
              <LinearGradient
                 colors={selectedDate && selectedSlot ? (colors.gradientPrimary || [palette.mint, palette.teal]) : [palette.nightSoft, palette.nightSoft]}
                 style={styles.actionBtnGradient}
               >
                 <Text style={[styles.actionBtnText, { color: selectedDate && selectedSlot ? colors.textInverse : colors.textMuted }]}>
-                  {selectedDate && selectedSlot ? 'Confirm Booking Details →' : 'Select Slot to Confirm'}
+                  {selectedDate && selectedSlot ? 'Continue to Confirm →' : 'Select a Time Slot'}
                 </Text>
               </LinearGradient>
             </TouchableOpacity>
@@ -974,8 +1065,10 @@ const SlotSelectionScreen = ({ navigation, route }) => {
   );
 };
 
-const styles = StyleSheet.create({ 
-  container: { flex: 1 },
+const styles = StyleSheet.create({
+
+  container: { flex: 1 },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -993,7 +1086,8 @@ const styles = StyleSheet.create({
   backIcon: { fontSize: 18, color: '#fff', fontWeight: '700' },
   headerCenter: { flex: 1, alignItems: 'center' },
   headerTitle: { color: '#fff', ...typography.headlineMedium, fontWeight: '800' },
-  headerSub: { color: 'rgba(255,255,255,0.75)', ...typography.labelSmall, marginTop: 2 },
+  headerSub: { color: 'rgba(255,255,255,0.75)', ...typography.labelSmall, marginTop: 2 },
+
   progressWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1013,10 +1107,12 @@ const styles = StyleSheet.create({
   progressNum: { ...typography.labelSmall, fontWeight: '700' },
   progressCheck: { color: '#fff', fontSize: 12, fontWeight: '800' },
   progressLabel: { ...typography.labelSmall },
-  progressLine: { flex: 1, height: 2, marginHorizontal: spacing.sm, marginBottom: 18, borderRadius: 1 },
+  progressLine: { flex: 1, height: 2, marginHorizontal: spacing.sm, marginBottom: 18, borderRadius: 1 },
+
   doctorSummaryCard: {
     marginHorizontal: spacing.xl,
-    borderRadius: borderRadius.lg, 
+    borderRadius: borderRadius.lg,
+
     padding: spacing.md,
     marginTop: spacing.md,
     shadowColor: '#000',
@@ -1042,7 +1138,8 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 150 },
   stepContent: { paddingTop: spacing.md },
   stepTitle: { ...typography.headlineSmall, fontWeight: '800', marginBottom: spacing.xs },
-  stepSubtitle: { ...typography.bodyMedium, marginBottom: spacing.lg },
+  stepSubtitle: { ...typography.bodyMedium, marginBottom: spacing.lg },
+
   typeCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1065,20 +1162,24 @@ const styles = StyleSheet.create({
   checkIcon: { color: '#fff', fontSize: 11, fontWeight: '900' },
   infoNote: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: borderRadius.lg, padding: spacing.md, marginTop: spacing.md, borderWidth: 1 },
   infoIcon: { fontSize: 16, marginRight: spacing.sm, marginTop: 1 },
-  infoText: { ...typography.bodySmall, flex: 1, lineHeight: 18 }, 
+  infoText: { ...typography.bodySmall, flex: 1, lineHeight: 18 },
+
+
   section: { marginBottom: spacing.lg },
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   sectionTitle: { ...typography.bodyLarge, fontWeight: '700' },
   sectionHint: { ...typography.labelSmall },
   symptomsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   symptomChip: { borderRadius: borderRadius.full, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  symptomText: { ...typography.labelMedium }, 
+  symptomText: { ...typography.labelMedium },
+
   urgencyRow: { flexDirection: 'row', gap: spacing.md },
   urgencyBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.md, paddingVertical: spacing.md },
   urgencyIcon: { fontSize: 16, marginRight: spacing.xs },
   urgencyText: { ...typography.labelMedium },
   reasonInput: { borderRadius: borderRadius.lg, padding: spacing.md, ...typography.bodyMedium, minHeight: 80 },
-  charCount: { ...typography.labelSmall, textAlign: 'right', marginTop: 4 },
+  charCount: { ...typography.labelSmall, textAlign: 'right', marginTop: 4 },
+
   datesContainer: { paddingVertical: spacing.md, paddingRight: spacing.xl, gap: spacing.sm },
   dateCard: { width: 70, height: 90, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: spacing.xs },
   dateDay: { ...typography.labelSmall, marginBottom: 2 },
@@ -1086,14 +1187,23 @@ const styles = StyleSheet.create({
   dateMonth: { ...typography.labelSmall, marginTop: 2 },
   todayDot: { position: 'absolute', bottom: 4, backgroundColor: palette.mint, borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
   todayDotText: { color: '#fff', fontSize: 6, fontWeight: '700' },
-  closedBadge: { position: 'absolute', bottom: 4, fontSize: 8, fontWeight: '700' },
+  closedBadge: { position: 'absolute', bottom: 4, fontSize: 8, fontWeight: '700' },
+
   slotSection: { marginTop: spacing.md, marginBottom: spacing.lg },
-  slotsLoading: { minHeight: 96, alignItems: 'center', justifyContent: 'center' },
+  slotsLoading: { minHeight: 110, alignItems: 'center', justifyContent: 'center' },
+  emptySlotsCard: { borderRadius: borderRadius.lg, borderWidth: 1, padding: spacing.lg, alignItems: 'center', gap: spacing.md },
+  retrySlotsBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.md },
+  retrySlotsText: { fontSize: 13, fontWeight: '700' },
+  preselectedBanner: { borderWidth: 1, borderRadius: borderRadius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2, marginBottom: spacing.md },
+  preselectedBannerText: { fontSize: 12.5, fontWeight: '700' },
   noSlotsText: { ...typography.bodyMedium, textAlign: 'center', paddingVertical: spacing.xl },
-  slotSectionTitle: { ...typography.labelMedium, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: spacing.md, marginTop: spacing.lg },
+  periodHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.md },
+  periodCountText: { fontSize: 11.5, fontWeight: '700' },
+  slotSectionTitle: { ...typography.labelMedium, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  slotChip: { width: '31%', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  slotChipText: { fontSize: 11, fontWeight: '600' },
+  slotChip: { width: '100%', paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  slotChipText: { fontSize: 12, fontWeight: '700' },
+
   queueContainer: { marginTop: spacing.xl },
   queueHeaderTitle: { ...typography.bodyLarge, fontWeight: '700', marginBottom: spacing.md },
   queueCard: { borderRadius: borderRadius.xl, padding: spacing.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.03, shadowRadius: 10, elevation: 1 },
@@ -1108,7 +1218,8 @@ const styles = StyleSheet.create({
   queueBarWrap: { gap: 6 },
   queueBarTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   queueBarFill: { height: '100%', borderRadius: 4 },
-  queueBarLabel: { fontSize: 10, fontWeight: '600' },
+  queueBarLabel: { fontSize: 10, fontWeight: '600' },
+
   bottomBar: {
    position: 'absolute', bottom: 0, left: 0, right: 0,
    paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl,

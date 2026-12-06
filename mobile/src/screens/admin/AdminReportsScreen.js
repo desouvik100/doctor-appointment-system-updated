@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
- 
+
 
 import React, { useState, useCallback, useEffect } from 'react';
 import {
@@ -34,7 +34,8 @@ const AdminReportsScreen = ({ navigation })=>{
         adminApi.getDashboardOverview().catch(() => ({})),
         adminApi.getAppointmentTrends(30).catch(() => []),
         adminApi.getSpecializationStats().catch(() => []),
-        adminApi.getPatientDemographics().catch(() => ({})), 
+        adminApi.getPatientDemographics().catch(() => ({})),
+
       ]);
       setOverview(overviewData.overview || {});
       setTrends(Array.isArray(trendsData) ? trendsData : []);
@@ -55,7 +56,6 @@ const AdminReportsScreen = ({ navigation })=>{
     setRefreshing(false);
   }, [fetchData]);
 
-  // @deprecated - use new API
   const StatCard = ({ icon, value, label, color }) => (
     <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
       <View style={[styles.statIconBg, { backgroundColor: color + '20' }]}>
@@ -167,7 +167,8 @@ const styles = StyleSheet.create({
   specRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
   specRowBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
   specName: { ...typography.bodyMedium },
-  specCount: { ...typography.bodySmall }, 
+  specCount: { ...typography.bodySmall },
+
   demoRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   demoLabel: { width: 60, ...typography.labelSmall },
   demoBar: { flex: 1, height: 8, backgroundColor: 'rgba(0,0,0,0.05)', borderRadius: 4, marginHorizontal: spacing.sm },

@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
- 
+
 
 import React, { useState, useCallback, useEffect } from 'react';
 // import moment from 'moment';
@@ -14,7 +14,7 @@ import {
   StatusBar,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
@@ -62,11 +62,12 @@ const StaffDoctorsScreen = ({ navigation })=>{
   const handleDeleteDoctor = (doctorId, doctorName) => {
     Alert.alert(
       'Remove Doctor',
-      `Are you sure you want to remove Dr. ${doctorName}?`, 
+      `Are you sure you want to remove Dr. ${doctorName}?`,
+
      [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Remove', 
+        {
+          text: 'Remove',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -118,7 +119,7 @@ const StaffDoctorsScreen = ({ navigation })=>{
           <Text style={[styles.queueLabel, {  color: colors.textMuted }]}>in queue</Text>
         </View>
       </TouchableOpacity>
-      
+
 
      <View style={styles.availabilityRow}>
         {['Available', 'Busy', 'On Leave'].map((status) => (
@@ -167,13 +168,13 @@ const StaffDoctorsScreen = ({ navigation })=>{
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Clinic Doctors</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.addBtn}
          onPress={() => navigation.navigate('StaffDoctorForm')}
        >
@@ -204,9 +205,10 @@ const StaffDoctorsScreen = ({ navigation })=>{
   );
 };
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
   container: { flex: 1 },
-  loadingContainer: {  flex: 1, justifyContent: 'center', alignItems: 'center' }, 
+  loadingContainer: {  flex: 1, justifyContent: 'center', alignItems: 'center' },
+
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.md },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },

@@ -13,7 +13,7 @@ import {
   Alert,
   TextInput,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Button from '../../components/common/Button';
@@ -33,15 +33,17 @@ const OTPVerificationScreen = ({ navigation, route })=>{
   const { login } = useUser();
   const { colors, isDarkMode } = useTheme();
 
-  useEffect(() => {
-    inputRefs.current[0]?.focus();
+  useEffect(() => {
+
+    inputRefs.current[0]?.focus();
+
     startResendTimer();
   }, []);
 
   const startResendTimer = () => {
     setCanResend(false);
     setResendTimer(RESEND_TIMEOUT);
-    
+
     const interval = setInterval(() => {
       setResendTimer(prev => {
         if (prev <= 1) {
@@ -54,15 +56,17 @@ const OTPVerificationScreen = ({ navigation, route })=>{
     }, 1000);
   };
 
-  const handleOtpChange = (value, index) => {
+  const handleOtpChange = (value, index) => {
+
     if (value && !/^\d+$/.test(value)) return;
 
-    const newOtp = [...otp];
+    const newOtp = [...otp];
+
     if (value.length > 1) {
       const pastedOtp = value.slice(0, OTP_LENGTH).split('');
       pastedOtp.forEach((digit, i) => {
         if (i < OTP_LENGTH) {
-          newOtp[i] = digit; 
+          newOtp[i] = digit;
        }
       });
       setOtp(newOtp);
@@ -71,13 +75,14 @@ const OTPVerificationScreen = ({ navigation, route })=>{
     }
 
     newOtp[index] = value;
-    setOtp(newOtp);
+    setOtp(newOtp);
+
     if (value && index < OTP_LENGTH - 1) {
       inputRefs.current[index + 1]?.focus();
    }
   };
 
-  const handleKeyPress = (e, index) => {
+  const handleKeyPress = (e, index) => {
     if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
     }
@@ -85,7 +90,7 @@ const OTPVerificationScreen = ({ navigation, route })=>{
 
   const handleVerify = async () => {
     const otpString = otp.join('');
-    
+
     if (otpString.length !== OTP_LENGTH) {
       Alert.alert('Error', 'Please enter the complete OTP');
      return;
@@ -93,7 +98,8 @@ const OTPVerificationScreen = ({ navigation, route })=>{
 
     setLoading(true);
     try {
-      if (isRegistration) {
+      if (isRegistration) {
+
         console.log('✅ Verifying registration OTP for:', email);
         const { proof } = await authService.verifyRegistrationOTP(email, otpString);
         console.log('📝 Registering user:', { name, email, phone });
@@ -103,7 +109,8 @@ const OTPVerificationScreen = ({ navigation, route })=>{
          phone,
           password,
           proof,
-        });
+        });
+
         if (response.user && response.token) {
           await login(response.user, response.token);
           Alert.alert(
@@ -112,9 +119,10 @@ const OTPVerificationScreen = ({ navigation, route })=>{
             [{ text: 'OK', onPress: () => navigation.replace('Main') }]
           );
         }
-      } else {
+      } else {
+
         const { user, token } = await authService.verifyOTP(phone, otpString);
-        
+
         if (user && token) {
           await login(user, token);
           navigation.replace('Main');
@@ -152,7 +160,7 @@ const OTPVerificationScreen = ({ navigation, route })=>{
    }
   };
 
-  const maskedContact = isRegistration 
+  const maskedContact = isRegistration
     ? (email ? `${email.slice(0, 3)}***@${email.split('@')[1]}` : 'your email')
    : (phone ? `******${phone.slice(-4)}` : 'your phone');
 
@@ -179,7 +187,7 @@ const OTPVerificationScreen = ({ navigation, route })=>{
      >
         <View style={styles.content}>
           <View style={styles.header}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[
                 styles.backButton,
                 {
@@ -192,7 +200,7 @@ const OTPVerificationScreen = ({ navigation, route })=>{
             >
               <Text style={[styles.backIcon, { color: colors.textPrimary }]}>←</Text>
             </TouchableOpacity>
-            
+
             <View style={styles.iconContainer}>
               <LinearGradient
                 colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]}
@@ -201,7 +209,7 @@ const OTPVerificationScreen = ({ navigation, route })=>{
                 <Text style={styles.icon}>📱</Text>
               </LinearGradient>
             </View>
-            
+
             <Text style={[styles.title, { color: colors.textPrimary }]}>
               {isRegistration ? 'Verify Email' : 'Verify Phone'}
             </Text>
@@ -254,7 +262,7 @@ const OTPVerificationScreen = ({ navigation, route })=>{
             size="large"
             disabled={otp.join('').length !== OTP_LENGTH}
           />
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.changeNumber}
             onPress={() => navigation.goBack()}
           >

@@ -10,7 +10,8 @@ import { WebView } from 'react-native-webview';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import apiClient from '../../services/api/apiClient';
-import { API_URL } from '../../config/env';
+import { API_URL } from '../../config/env';
+
 let BASE_URL = API_URL.replace('/api', '');
 
 const RazorpayPaymentScreen = ({ navigation, route }) => {
@@ -23,12 +24,14 @@ const RazorpayPaymentScreen = ({ navigation, route }) => {
 
   const [verifying, setVerifying] = useState(false);
   const [authToken, setAuthToken] = useState(null);
-  const webViewRef = useRef(null);
+  const webViewRef = useRef(null);
+
   useEffect(() => {
     import('../../services/api/apiClient').then(({ getAuthToken }) => {
       getAuthToken().then(token => setAuthToken(token)).catch(() => {});
    }).catch(() => {});
-  }, []);
+  }, []);
+
   const checkoutUrl = `${BASE_URL}/api/payments/mobile-checkout/${orderId}?` +
     `appointmentId=${encodeURIComponent(appointmentId || '')}` +
     `&amount=${(amount || 0) * 100}` +
@@ -37,18 +40,23 @@ const RazorpayPaymentScreen = ({ navigation, route }) => {
     `&contact=${encodeURIComponent(user?.phone || '')}` +
     `&doctorName=${encodeURIComponent(doctor?.name || 'Doctor')}` +
     (method ? `&method=${encodeURIComponent(method)}` : '') +
-    (upiApp ? `&upiApp=${encodeURIComponent(upiApp)}` : '');
+    (upiApp ? `&upiApp=${encodeURIComponent(upiApp)}` : '');
+
   const webViewHeaders = authToken
     ? { Authorization: `Bearer ${authToken}` }
-    : {};
-  useEffect(() => { 
+    : {};
+
+  useEffect(() => {
+ 
     const handleDeepLink = async ({ url }) => {
       if (!url?.startsWith('healthsync://')) return;  
 
       if (url.includes('payment-success')) {
         setVerifying(true);
-        try {
-          if (appointmentId?.startsWith('lab_')) {
+        try {
+
+          if (appointmentId?.startsWith('lab_')) {
+
             navigation.replace('LabTestConfirmation', {
               cart: route.params?.cart || [],
               total: amount,
@@ -76,7 +84,8 @@ const RazorpayPaymentScreen = ({ navigation, route }) => {
         }
       } else if (url.includes('payment-failed')) {
         Alert.alert('Payment Failed', 'Your payment could not be processed. Please try again.');
-        navigation.goBack(); 
+        navigation.goBack();
+ 
       }
     };
 
@@ -86,11 +95,12 @@ const RazorpayPaymentScreen = ({ navigation, route }) => {
 
   const handleNavigationChange = (navState) => {
     const { url } = navState;
-    if (!url) return;
+    if (!url) return;
+
     if (url.startsWith('healthsync://')) {
       if (url.includes('payment-success')) {
         setVerifying(true);
-        if (appointmentId?.startsWith('lab_')) {0
+        if (appointmentId?.startsWith('lab_')) {
           navigation.replace('LabTestConfirmation', {
             cart: route.params?.cart || [],
             total: amount,

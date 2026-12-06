@@ -6,7 +6,8 @@ import {
   View,
   Image,
   StyleSheet,
-  Dimensions, 
+  Dimensions,
+
   TouchableOpacity,
   Text,
   ActivityIndicator,
@@ -34,7 +35,8 @@ const DicomViewer = ({ imageUrl, metadata = {}, onClose, showToolbar = true, sho
   useEffect(() => {
     panRef.current = pan;
   }, [pan]);
- 
+
+
   useEffect(() => {
     if (imageUrl) {
       setLoading(true);
@@ -55,11 +57,13 @@ const DicomViewer = ({ imageUrl, metadata = {}, onClose, showToolbar = true, sho
   ).current;
 
   const reset = () => {
-    setZoom(1); 
+    setZoom(1);
+
     setPan({ x: 0, y: 0 });
     setRotation(0);
     setInvert(false);
-  };
+  };
+
   const isRawDicom = imageUrl &&
     (imageUrl.toLowerCase().endsWith('.dcm') || imageUrl.toLowerCase().endsWith('.dicom')) &&
     !imageUrl.includes('/render/');
@@ -202,7 +206,8 @@ const FallbackView = ({ metadata, imageUrl, isRawDicom, onRetry }) => {
         </View>
       ) : null}
       <View style={s.fallbackBtns}>
-        {!isRawDicom && onRetry && ( 
+        {!isRawDicom && onRetry && (
+
           <TouchableOpacity style={[s.webBtn, { backgroundColor: '#444', marginRight: 8 }]} onPress={onRetry}>
             <Text style={s.webBtnText}>🔄 Retry</Text>
           </TouchableOpacity>

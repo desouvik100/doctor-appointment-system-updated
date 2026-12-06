@@ -1,7 +1,7 @@
 
 
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createStackNavigator, CardStyleInterpolators } from '@react-navigation/stack';
 import { navigationRef } from './navigationRef';
 
@@ -89,14 +89,19 @@ const AppContent = () => {
     if (isLoggedIn) return 'Main';
    if (!completedOnboarding) return 'Onboarding';
     return 'Welcome';
-  }; 
+  };
+ 
+
+  const baseTheme = isDarkMode ? DarkTheme : DefaultTheme;
 
   return (
     <NavigationContainer
       ref={navigationRef}
-     theme={{
+      theme={{
+        ...baseTheme,
         dark: isDarkMode,
-        colors: { 
+        colors: {
+          ...baseTheme.colors,
           primary: colors.primary,
           background: colors.background,
           card: colors.backgroundCard,

@@ -1,7 +1,10 @@
 
 
 // Working on this module - WIP
-import apiClient from './apiClient';
+import apiClient from './apiClient';
+
+
+
 
 export const getSystemOverview = async () => {
   let response = await apiClient.get('/analytics/overview');
@@ -25,7 +28,10 @@ export const getRevenueStats = async (period = 'month') => {
     params: { period }
   });
   return response.data;
-};
+};
+
+
+
 
 export const getUsers = async (filters = {}) => {
   const response = await apiClient.get('/users', {  params: filters });
@@ -55,7 +61,10 @@ export const activateUser = async (userId) => {
 export const deleteUser = async (userId) => {
   const response = await apiClient.delete(`/users/${userId}`);
   return response.data;
-};
+};
+
+
+
 
 export const getDoctors = async (filters = {}) => {
   const response = await apiClient.get('/doctors', {  params: filters });
@@ -90,7 +99,10 @@ export const deactivateDoctor = async (doctorId) => {
 export const getDoctorDetails = async (doctorId) => {
   const response = await apiClient.get(`/doctors/${doctorId}`);
   return response.data;
-};
+};
+
+
+
 
 export const getPendingStaff = async () => {
   const response = await apiClient.get('/receptionist/pending');
@@ -113,7 +125,10 @@ export const assignStaffToDoctor = async (staffId, doctorId, department) => {
    department 
   });
   return response.data;
-};
+};
+
+
+
 
 export const getClinics = async (filters = {}) => {
   const response = await apiClient.get('/clinics', { params: filters });
@@ -153,8 +168,11 @@ export const approveClinic = async (clinicId, adminId) => {
 
 export const rejectClinic = async (clinicId, reason) => {
   const response = await apiClient.put(`/clinics/${clinicId}/reject`, { reason });
-  return response.data; 
-};
+  return response.data;
+ 
+};
+
+
 
 export const getAuditLogs = async (filters = {}) => {
   const response = await apiClient.get('/audit-logs', { params: filters });
@@ -169,7 +187,10 @@ export const getSecurityAlerts = async () => {
 export const getLoginHistory = async (userId) => {
   const response = await apiClient.get(`/security/login-history/${userId}`);
   return response.data;
-};
+};
+
+
+
 
 export const generateReport = async (reportType, params) => {
   const response = await apiClient.post('/reports/generate', { 
@@ -182,7 +203,10 @@ export const generateReport = async (reportType, params) => {
 export const getReportTypes = async () => {
   const response = await apiClient.get('/reports/types');
   return response.data;
-};
+};
+
+
+
 
 export const getSystemSettings = async () => {
   const response = await apiClient.get('/settings');
@@ -192,7 +216,10 @@ export const getSystemSettings = async () => {
 export const updateSystemSettings = async (settings) => {
   const response = await apiClient.put('/settings', settings);
   return response.data;
-};
+};
+
+
+
 
 export const getPendingApprovalsCount = async () => {
   try {
@@ -213,28 +240,33 @@ export const getPendingApprovalsCount = async () => {
   }
 };
 
-export default {
+export default {
+
   getSystemOverview,
   getUserStats,
   getAppointmentStats,
-  getRevenueStats,
+  getRevenueStats,
+
   getUsers,
   getUserDetails,
   updateUser,
   suspendUser,
   activateUser,
-  deleteUser,
+  deleteUser,
+
   getDoctors,
   getPendingDoctors,
   approveDoctor,
   rejectDoctor,
   updateDoctor,
   deactivateDoctor,
-  getDoctorDetails,
+  getDoctorDetails,
+
   getPendingStaff,
   approveStaff,
   rejectStaff,
-  assignStaffToDoctor,
+  assignStaffToDoctor,
+
   getClinics,
   getClinicDetails,
   createClinic,
@@ -242,13 +274,17 @@ export default {
   deactivateClinic,
   getPendingClinics,
   approveClinic,
-  rejectClinic,
+  rejectClinic,
+
   getAuditLogs,
   getSecurityAlerts,
-  getLoginHistory,
+  getLoginHistory,
+
   generateReport,
-  getReportTypes,
+  getReportTypes,
+
   getSystemSettings,
-  updateSystemSettings,
+  updateSystemSettings,
+
   getPendingApprovalsCount,
 };

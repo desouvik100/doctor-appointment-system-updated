@@ -13,7 +13,7 @@ import {
   Alert,
   StatusBar,
   FlatList,
-} from 'react-native'; 
+} from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import adminApi from '../../services/api/adminApi';
@@ -130,7 +130,7 @@ const AdminClinicDetailScreen = ({ navigation, route })=>{
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Clinic Details</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
          style={styles.editBtn}
           onPress={() => navigation.navigate('AdminEditClinic', { clinicId, clinic })}
         >
@@ -194,21 +194,24 @@ const AdminClinicDetailScreen = ({ navigation, route })=>{
           )}
           <TouchableOpacity style={[styles.actionBtn, styles.deactivateBtn]} onPress={handleDeactivate}>
             <Text style={styles.deactivateBtnText}>Deactivate Clinic</Text>
-          </TouchableOpacity> 
+          </TouchableOpacity>
+
         </View>
      </ScrollView>
     </View>
   );
 };
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
+
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
-  headerRight: { width: 40 }, 
+  headerRight: { width: 40 },
+
   editBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   editIcon: { fontSize: 18 },
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },

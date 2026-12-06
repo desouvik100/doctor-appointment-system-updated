@@ -4,11 +4,11 @@ import { palette } from '../../../theme/palette';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Animated, { 
+import Animated, {
   FadeInRight,
-  useSharedValue, 
-  useAnimatedStyle, 
-  withSpring 
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext'
 import { typography, spacing, borderRadius } from '../../../theme/typography';
@@ -20,7 +20,7 @@ const SERVICES = [
   { id: 'records', label: 'Medical Records', icon: '📄', screen: 'Records', color: '#FDCB6E', desc: 'E-prescriptions & reports' },
   { id: 'emergency', label: 'Emergency SOS', icon: '🚑', screen: 'Emergency', color: '#D63031', desc: '24/7 ambulance dispatch' },
 ];
- 
+
 const ServiceCard = ({ item, index }) => {
   const { colors, isDarkMode } = useTheme();
   const navigation = useNavigation();
@@ -43,10 +43,8 @@ const ServiceCard = ({ item, index }) => {
   };
 
   return (
-    <Animated.View
-      entering={FadeInRight.delay(index * 80)}
-      style={[animatedStyle]}
-    >
+    <Animated.View entering={FadeInRight.delay(index * 80)}>
+      <Animated.View style={[animatedStyle]}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPressIn={handlePressIn}
@@ -69,6 +67,7 @@ const ServiceCard = ({ item, index }) => {
           <Text style={[styles.desc, {  color: colors.textMuted }]}>{item.desc}</Text>
         </View>
       </TouchableOpacity>
+      </Animated.View>
     </Animated.View>
   );
 };
@@ -82,7 +81,7 @@ const SecondaryServices = () => {
         <View>
           <Text style={[styles.sectionTitle, {  color: colors.textPrimary }]}>Other Health Services</Text>
           <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>Diagnostics, pharmacy, and urgent support</Text>
-        </View> 
+        </View>
       </View>
 
       <ScrollView
@@ -99,7 +98,7 @@ const SecondaryServices = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { 
+  container: {
     marginBottom: spacing.lg,
   },
   sectionHeader: {
@@ -115,16 +114,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
    marginTop: 2,
   },
-  horizontalScroll: { 
+  horizontalScroll: {
     paddingVertical: spacing.xs,
     gap: spacing.sm,
   },
-  card: { 
+  card: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: borderRadius.md,
     borderWidth: 1,
-    padding: spacing.md, 
+    padding: spacing.md,
     width: 210,
     height: 64,
   },
@@ -136,10 +135,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: spacing.sm,
   },
-  icon: { 
+  icon: {
     fontSize: 16,
   },
-  textContainer: { 
+  textContainer: {
     flex: 1,
     justifyContent: 'center',
   },

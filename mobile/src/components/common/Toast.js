@@ -13,10 +13,12 @@ const Toast = ({ visible, message, type = 'info', duration = 3000, onHide }) => 
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(-100)).current;
-  const opacity = useRef(new Animated.Value(0)).current; 
+  const opacity = useRef(new Animated.Value(0)).current;
+
 
   useEffect(() => {
-    if (visible) {
+    if (visible) {
+
       Animated.parallel([
         Animated.spring(translateY, {
           toValue: 0,
@@ -29,7 +31,8 @@ const Toast = ({ visible, message, type = 'info', duration = 3000, onHide }) => 
           duration: 200,
           useNativeDriver: true,
         }),
-      ]).start();
+      ]).start();
+
       const timer = setTimeout(() => {
        hideToast();
       }, duration);
@@ -132,9 +135,11 @@ const makeStyles = (colors) => StyleSheet.create({
     ...typography.bodyMedium,
    color: '#fff',
     flex: 1,
-    fontWeight: '600', 
+    fontWeight: '600',
+
   },
-});
+});
+
 class ToastManager {
   static instance = null;
 

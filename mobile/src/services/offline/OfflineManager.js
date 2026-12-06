@@ -6,7 +6,7 @@ import NetInfo from '@react-native-community/netinfo';
 
 const CACHE_PREFIX = 'cache_';
 const QUEUE_KEY = 'offline_queue';
-const DEFAULT_CACHE_DURATION = 60 * 60 * 1000; 
+const DEFAULT_CACHE_DURATION = 60 * 60 * 1000;
 
 class OfflineManager {
   constructor() {
@@ -14,16 +14,20 @@ class OfflineManager {
     this.pendingActions = [];
     this.listeners = [];
     this.syncInProgress = false;
-    
+
     this.init();
   }
 
-  async init() {
-    await this.loadPendingActions();
+  async init() {
+
+    await this.loadPendingActions();
+
     this.unsubscribe = NetInfo.addEventListener(state => {
       const wasOffline = !this.isOnline;
-      this.isOnline = state.isConnected && state.isInternetReachable;
-      this.listeners.forEach(listener => listener(this.isOnline));
+      this.isOnline = state.isConnected && state.isInternetReachable;
+
+      this.listeners.forEach(listener => listener(this.isOnline));
+
       if (wasOffline && this.isOnline) {
        this.syncPendingActions();
       }
@@ -51,31 +55,32 @@ class OfflineManager {
       timestamp: Date.now(),
       expiry: Date.now() + duration,
     };
-    
+
     await AsyncStorage.setItem(cacheKey, JSON.stringify(cacheEntry));
   }
 
   async getCachedData(key) {
     const cacheKey = `${CACHE_PREFIX}${key}`;
     const cached = await AsyncStorage.getItem(cacheKey);
-    
+
     if (!cached) return null;
-    
-    const { data, expiry } = JSON.parse(cached);
+
+    const { data, expiry } = JSON.parse(cached);
+
     if (Date.now() > expiry) {
       await AsyncStorage.removeItem(cacheKey);
       return null;
     }
-    
+
     return data;
   }
 
   async getCachedDataForce(key) {
     const cacheKey = `${CACHE_PREFIX}${key}`;
    const cached = await AsyncStorage.getItem(cacheKey);
-    
+
     if (!cached) return null;
-    
+
     const { data } = JSON.parse(cached);
     return data;
   }
@@ -97,7 +102,8 @@ class OfflineManager {
    this.pendingActions = stored ? JSON.parse(stored) : [];
   }
 
-  async savePendingActions() { 
+  async savePendingActions() {
+
     await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(this.pendingActions));
   }
 
@@ -108,13 +114,14 @@ class OfflineManager {
       timestamp: Date.now(),
       retryCount: 0,
     };
-    
+
     this.pendingActions.push(queuedAction);
-    await this.savePendingActions();
+    await this.savePendingActions();
+
     if (this.isOnline) {
       this.syncPendingActions();
     }
-    
+
     return queuedAction.id;
   }
 
@@ -122,34 +129,38 @@ class OfflineManager {
     if (this.syncInProgress || !this.isOnline || this.pendingActions.length === 0) {
       return;
     }
-    
+
    this.syncInProgress = true;
    const actionsToProcess = [...this.pendingActions];
-    
+
    for (const action of actionsToProcess) {
       try {
-        await this.executeAction(action);
+        await this.executeAction(action);
+
         this.pendingActions = this.pendingActions.filter(a => a.id !== action.id);
       } catch (error) {
-        console.error('Failed to sync action:', action.id, error);
+        console.error('Failed to sync action:', action.id, error);
+
         const actionIndex = this.pendingActions.findIndex(a => a.id === action.id);
         if (actionIndex !== -1) {
-          this.pendingActions[actionIndex].retryCount++;
+          this.pendingActions[actionIndex].retryCount++;
+
           if (this.pendingActions[actionIndex].retryCount > 3) {
             this.pendingActions = this.pendingActions.filter(a => a.id !== action.id);
           }
         }
       }
     }
-    
+
     await this.savePendingActions();
     this.syncInProgress = false;
   }
 
   async executeAction(action) {
-    const { type, payload, endpoint, method } = action;
+    const { type, payload, endpoint, method } = action;
+
     const { default: apiClient } = await import('../api/apiClient');
-    
+
     switch (method) {
       case 'POST':
         return await apiClient.post(endpoint, payload);
@@ -185,7 +196,8 @@ class OfflineManager {
       this.unsubscribe();
     }
   }
-}
+}
+
 export const offlineManager = new OfflineManager();
 
 export default offlineManager;

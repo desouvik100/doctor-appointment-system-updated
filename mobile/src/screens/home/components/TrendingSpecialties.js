@@ -5,11 +5,11 @@ import { palette } from '../../../theme/palette';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Animated, { 
+import Animated, {
   FadeInRight,
-  useSharedValue, 
-  useAnimatedStyle, 
-  withSpring 
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
@@ -41,10 +41,8 @@ const SpecialtyChip = ({ item, index }) => {
   }));
 
   return (
-    <Animated.View
-      entering={FadeInRight.delay(index * 60)}
-      style={[animatedStyle]}
-    >
+    <Animated.View entering={FadeInRight.delay(index * 60)}>
+      <Animated.View style={[animatedStyle]}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPressIn={handlePressIn}
@@ -55,13 +53,14 @@ const SpecialtyChip = ({ item, index }) => {
           {
             backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
-            ...shadows.sm, 
+            ...shadows.sm,
          },
         ]}
       >
         <Text style={styles.icon}>{item.icon}</Text>
         <Text style={[styles.label, { color: colors.textPrimary }]}>{item.label}</Text>
       </TouchableOpacity>
+      </Animated.View>
     </Animated.View>
   );
 };
@@ -97,7 +96,7 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
    marginBottom: spacing.md,
-  }, 
+  },
   sectionTitle: {
     ...typography.headlineSmall,
     fontSize: 16,

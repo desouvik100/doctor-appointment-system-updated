@@ -12,7 +12,7 @@ import {
   Platform,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Button from '../../components/common/Button';
@@ -27,7 +27,8 @@ const ResetPasswordScreen = ({ navigation, route }) => {
   const [errors, setErrors] = useState({});
   const { colors, isDarkMode } = useTheme();
 
-  const validatePassword = () => { 
+  const validatePassword = () => {
+
     const newErrors = {};
 
     if (!newPassword) {
@@ -54,7 +55,7 @@ const ResetPasswordScreen = ({ navigation, route }) => {
     setLoading(true);
     try {
       await authService.resetPassword(email, otp, newPassword);
-      
+
       Alert.alert(
         'Success',
         'Your password has been reset successfully!',
@@ -95,7 +96,7 @@ const ResetPasswordScreen = ({ navigation, route }) => {
         style={styles.keyboardView}
       >
         <View style={styles.content}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[
               styles.backButton,
               {
@@ -115,10 +116,11 @@ const ResetPasswordScreen = ({ navigation, route }) => {
                 colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]}
                 style={styles.iconGradient}
               >
-                <Text style={styles.icon}>🔒</Text> 
+                <Text style={styles.icon}>🔒</Text>
+
               </LinearGradient>
             </View>
-            
+
             <Text style={[styles.title, { color: colors.textPrimary }]}>Create New Password</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               Your new password must be different from previously used passwords
@@ -150,7 +152,8 @@ const ResetPasswordScreen = ({ navigation, route }) => {
                   setErrors({ ...errors, confirmPassword: '' });
                }
               }}
-              error={errors.confirmPassword} 
+              error={errors.confirmPassword}
+
               secureTextEntry
             />
 
@@ -199,7 +202,8 @@ const ResetPasswordScreen = ({ navigation, route }) => {
               loading={loading}
               fullWidth
               size="large"
-            /> 
+            />
+
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -262,7 +266,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: { 
+  icon: {
+
     fontSize: 36,
   },
   title: {

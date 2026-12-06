@@ -3,7 +3,8 @@
 import apiClient, { isNetworkError, getErrorMessage } from './apiClient';
 // import moment from 'moment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+
 const WHATSAPP_QUEUE_KEY = 'whatsapp_offline_queue';
 const WHATSAPP_HISTORY_KEY = 'whatsapp_send_history';
 
@@ -33,10 +34,12 @@ const logSendHistory = async (type, success, details = {}) => {
       success,
       timestamp: new Date().toISOString(),
       ...details,
-    });
+    });
+
     if (history.length > 100) history.length = 100;
    await AsyncStorage.setItem(WHATSAPP_HISTORY_KEY, JSON.stringify(history));
-  } catch (error) {
+  } catch (error) {
+
   }
 };
 
@@ -46,7 +49,8 @@ export const openWhatsAppLink = async (link) => {
     if (canOpen) {
       await Linking.openURL(link);
      return true;
-    }
+    }
+
     const webLink = link.replace('whatsapp://', 'https://wa.me/');
     await Linking.openURL(webLink);
    return true;
@@ -67,22 +71,24 @@ export const isWhatsAppInstalled = async () => {
 
 export const sendPrescription = async (prescriptionId, patientPhone, options = {}) => {
   const { openLink = true, queueIfOffline = true } = options;
-  
+
   try {
     const response = await apiClient.post('/whatsapp/send-prescription', {
       prescriptionId,
      patientPhone,
     });
-    
-    const result = response.data;
+
+    const result = response.data;
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
     await logSendHistory('prescription', true, { prescriptionId });
     return result;
-    
-  } catch (error) {
+
+  } catch (error) {
+
     if (isNetworkError(error) && queueIfOffline) {
       const queued = await queueMessage('prescription', { prescriptionId, patientPhone });
       await logSendHistory('prescription', false, { prescriptionId, queued, error: 'offline' });
@@ -92,7 +98,7 @@ export const sendPrescription = async (prescriptionId, patientPhone, options = {
         message: queued ? 'Message queued for sending when online' : 'Failed to send',
       };
     }
-    
+
     await logSendHistory('prescription', false, { prescriptionId, error: getErrorMessage(error) });
     throw error;
   }
@@ -100,21 +106,21 @@ export const sendPrescription = async (prescriptionId, patientPhone, options = {
 
 export const sendAppointmentReminder = async (appointmentId, options = {}) => {
   const { openLink = true, queueIfOffline = true } = options;
-  
+
   try {
     const response = await apiClient.post('/whatsapp/send-reminder', {
      appointmentId,
     });
-    
+
     const result = response.data;
-    
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
     await logSendHistory('reminder', true, { appointmentId });
     return result;
-    
+
   } catch (error) {
     if (isNetworkError(error) && queueIfOffline) {
       const queued = await queueMessage('reminder', { appointmentId });
@@ -125,7 +131,7 @@ export const sendAppointmentReminder = async (appointmentId, options = {}) => {
         message: queued ? 'Reminder queued for sending when online' : 'Failed to send',
       };
     }
-    
+
     await logSendHistory('reminder', false, { appointmentId, error: getErrorMessage(error) });
     throw error;
   }
@@ -133,21 +139,21 @@ export const sendAppointmentReminder = async (appointmentId, options = {}) => {
 
 export const sendAppointmentConfirmation = async (appointmentId, options = {}) => {
   const { openLink = true } = options;
-  
+
   try {
     const response = await apiClient.post('/whatsapp/send-confirmation', {
      appointmentId,
     });
-    
+
     const result = response.data;
-    
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
     await logSendHistory('confirmation', true, { appointmentId });
     return result;
-    
+
   } catch (error) {
     await logSendHistory('confirmation', false, { appointmentId, error: getErrorMessage(error) });
     throw error;
@@ -156,19 +162,20 @@ export const sendAppointmentConfirmation = async (appointmentId, options = {}) =
 
 export const sendLabReportNotification = async (reportData, options = {}) => {
   const { openLink = true } = options;
-  
+
   try {
     const response = await apiClient.post('/whatsapp/send-lab-report', reportData);
-    
-    const result = response.data; 
-    
+
+    const result = response.data;
+
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
     await logSendHistory('lab_report', true, { testName: reportData.testName });
     return result;
-    
+
   } catch (error) {
     await logSendHistory('lab_report', false, { testName: reportData.testName, error: getErrorMessage(error) });
     throw error;
@@ -177,22 +184,22 @@ export const sendLabReportNotification = async (reportData, options = {}) => {
 
 export const sendPaymentReceipt = async (appointmentId, patientPhone, options = {}) => {
   const { openLink = true } = options;
-  
+
   try {
     const response = await apiClient.post('/whatsapp/send-payment-receipt', {
       appointmentId,
       patientPhone,
     });
-    
+
     const result = response.data;
-    
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
     await logSendHistory('receipt', true, { appointmentId });
     return result;
-    
+
   } catch (error) {
     await logSendHistory('receipt', false, { appointmentId, error: getErrorMessage(error) });
     throw error;
@@ -201,19 +208,20 @@ export const sendPaymentReceipt = async (appointmentId, patientPhone, options = 
 
 export const sendFollowUpReminder = async (followUpData, options = {}) => {
   const { openLink = true } = options;
-  
-  try { 
+
+  try {
+
     const response = await apiClient.post('/whatsapp/send-followup-reminder', followUpData);
-    
+
     const result = response.data;
-    
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
     await logSendHistory('followup', true, { doctorName: followUpData.doctorName });
     return result;
-    
+
   } catch (error) {
     await logSendHistory('followup', false, { error: getErrorMessage(error) });
     throw error;
@@ -222,20 +230,21 @@ export const sendFollowUpReminder = async (followUpData, options = {}) => {
 
 export const sendQueueUpdate = async (appointmentId, options = {}) => {
   const { openLink = true } = options;
-  
-  try { 
+
+  try {
+
     const response = await apiClient.post('/whatsapp/send-queue-update', {
       appointmentId,
     });
-    
+
     const result = response.data;
-    
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
    return result;
-    
+
   } catch (error) {
     throw error;
   }
@@ -243,23 +252,23 @@ export const sendQueueUpdate = async (appointmentId, options = {}) => {
 
 export const sendCustomMessage = async (phone, message, clinicName, options = {}) => {
   const { openLink = true } = options;
-  
+
   try {
     const response = await apiClient.post('/whatsapp/send-custom', {
       phone,
       message,
       clinicName,
     });
-    
+
     const result = response.data;
-    
+
     if (result.requiresManualSend && result.link && openLink) {
       await openWhatsAppLink(result.link);
     }
-    
+
     await logSendHistory('custom', true, { phone });
     return result;
-    
+
   } catch (error) {
     await logSendHistory('custom', false, { phone, error: getErrorMessage(error) });
     throw error;
@@ -268,7 +277,7 @@ export const sendCustomMessage = async (phone, message, clinicName, options = {}
 
 export const sendBulkReminders = async (options = {}) => {
   const response = await apiClient.post('/whatsapp/bulk-reminder', options);
-  await logSendHistory('bulk_reminder', true, { 
+  await logSendHistory('bulk_reminder', true, {
     total: response.data.results?.total,
     sent: response.data.results?.sent,
   });
@@ -284,13 +293,13 @@ export const generateWhatsAppLink = async (phone, message) => {
 
 export const processQueuedMessages = async () => {
   const results = { processed: 0, failed: 0 };
-  
+
   try {
     const queue = JSON.parse(await AsyncStorage.getItem(WHATSAPP_QUEUE_KEY) || '[]');
    if (queue.length === 0) return results;
-    
+
     const remaining = [];
-    
+
     for (const item of queue) {
       try {
         switch (item.type) {
@@ -313,13 +322,13 @@ export const processQueuedMessages = async () => {
         results.failed++;
       }
     }
-    
+
     await AsyncStorage.setItem(WHATSAPP_QUEUE_KEY, JSON.stringify(remaining));
-    
+
   } catch (error) {
     console.error('Failed to process WhatsApp queue:', error);
   }
-  
+
   return results;
 };
 
@@ -345,7 +354,8 @@ export const getQueuedCount = async () => {
   }
 };
 
-export default {
+export default {
+
   sendPrescription,
   sendAppointmentReminder,
   sendAppointmentConfirmation,
@@ -355,7 +365,8 @@ export default {
   sendQueueUpdate,
   sendCustomMessage,
   sendBulkReminders,
-  generateWhatsAppLink,
+  generateWhatsAppLink,
+
   openWhatsAppLink,
   isWhatsAppInstalled,
   processQueuedMessages,

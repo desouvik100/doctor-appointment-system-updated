@@ -32,7 +32,8 @@ export const useCachedData = (key, fetchFn, options = {}) => {
     setLoading(true);
     setError(null);
 
-    try {
+    try {
+
       if (!force) {
         const cached = await offlineManager.getCachedData(key);
         if (cached) {
@@ -41,7 +42,8 @@ export const useCachedData = (key, fetchFn, options = {}) => {
           setLoading(false);
           return cached;
         }
-      }
+      }
+
       if (isOnline) {
         const freshData = await fetchFn();
         await offlineManager.cacheData(key, freshData, cacheDuration);
@@ -49,19 +51,22 @@ export const useCachedData = (key, fetchFn, options = {}) => {
         setIsStale(false);
         setLoading(false);
         return freshData;
-      }
+      }
+
      const staleData = await offlineManager.getCachedDataForce(key);
       if (staleData) {
         setData(staleData);
         setIsStale(true);
         setLoading(false);
         return staleData;
-      }
+      }
+
       setLoading(false);
       return null;
     } catch (err) {
       setError(err);
-      setLoading(false);
+      setLoading(false);
+
       const staleData = await offlineManager.getCachedDataForce(key);
      if (staleData) {
         setData(staleData);
@@ -89,10 +94,12 @@ export const useCachedData = (key, fetchFn, options = {}) => {
 };
 
 export const useOfflineAction = () => {
-  const isOnline = useOnlineStatus(); 
+  const isOnline = useOnlineStatus();
+ 
   const [pendingCount, setPendingCount] = useState(offlineManager.getPendingCount());
 
-  useEffect(() => {
+  useEffect(() => {
+
     setPendingCount(offlineManager.getPendingCount());
   }, [isOnline]);
 

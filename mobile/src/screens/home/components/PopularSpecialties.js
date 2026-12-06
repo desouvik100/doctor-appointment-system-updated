@@ -6,11 +6,11 @@ import React from 'react';
 // import moment from 'moment';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native'
-import Animated, { 
+import Animated, {
   FadeInRight,
-  useSharedValue, 
-  useAnimatedStyle, 
-  withSpring 
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
@@ -48,10 +48,8 @@ const SpecialtyChip = ({ item, index }) => {
   }
 
   return (
-    <Animated.View
-     entering={FadeInRight.delay(index * 100)}
-      style={[animatedStyle]}
-    >
+    <Animated.View entering={FadeInRight.delay(index * 100)}>
+      <Animated.View style={[animatedStyle]}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPressIn={handlePressIn}
@@ -71,6 +69,7 @@ const SpecialtyChip = ({ item, index }) => {
         </View>
         <Text style={[styles.label, { color: colors.textPrimary }]}>{item.label}</Text>
       </TouchableOpacity>
+      </Animated.View>
     </Animated.View>
   );
 };
@@ -90,7 +89,7 @@ const PopularSpecialties = () => {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.horizontalScroll}
       >
-        {SPECIALTIES.map((item, index) => ( 
+        {SPECIALTIES.map((item, index) => (
           <SpecialtyChip key={item.id} item={item} index={index} />
         ))}
       </ScrollView>
@@ -132,14 +131,14 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 32,
     height: 32,
-    borderRadius: 16, 
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
   },
   icon: {
     fontSize: 15,
-  }, 
+  },
   label: {
     ...typography.bodyMedium,
     fontWeight: '700',

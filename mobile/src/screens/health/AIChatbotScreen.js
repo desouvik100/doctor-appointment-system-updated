@@ -5,7 +5,8 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView, 
+  ScrollView,
+
   TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
@@ -13,7 +14,7 @@ import {
   ActivityIndicator,
   StatusBar,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import colors from '../../theme/colors';
 import shadows from '../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -101,7 +102,7 @@ const AIChatbotScreen = ({ navigation })=>{
 
   const renderMessage = (message) => {
     const isBot = message.type === 'bot';
-    
+
     return (
       <View
         key={message.id}
@@ -151,7 +152,8 @@ const AIChatbotScreen = ({ navigation })=>{
        </TouchableOpacity>
         <View style={styles.headerContent}>
           <View style={styles.headerAvatar}>
-            <Text style={styles.headerAvatarText}>🤖</Text> 
+            <Text style={styles.headerAvatarText}>🤖</Text>
+
           </View>
           <View>
            <Text style={styles.headerTitle}>AI Health Assistant</Text>
@@ -167,7 +169,7 @@ const AIChatbotScreen = ({ navigation })=>{
         showsVerticalScrollIndicator={false}
       >
         {messages.map(renderMessage)}
-        
+
         {isLoading && (
           <View style={[styles.messageContainer, styles.botMessage]}>
             <View style={styles.botAvatar}>
@@ -189,14 +191,16 @@ const AIChatbotScreen = ({ navigation })=>{
         >
           {quickActions.map((action) => (
            <TouchableOpacity
-              key={action.id} 
+              key={action.id}
+
               style={styles.quickAction}
               onPress={() => handleQuickAction(action)}
             >
               <Text style={styles.quickActionIcon}>{action.icon}</Text>
               <Text style={styles.quickActionLabel}>{action.label}</Text>
             </TouchableOpacity>
-          ))} 
+          ))}
+
         </ScrollView>
       )}
       <KeyboardAvoidingView
@@ -236,7 +240,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  }, 
+  },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',

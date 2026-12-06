@@ -15,17 +15,19 @@ import {
   Animated,
   PanResponder,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
 import Card from '../../components/common/Card';
 import { EmptyState, FilterChip } from '../../components/common';
 import { fadeIn, slideUp, stagger } from '../../utils/animations';
-import apiClient from '../../services/api/apiClient';
+import apiClient from '../../services/api/apiClient';
+
 const NotificationItem = React.memo(({ item, index, colors, onPress, onDelete, getTimeAgo, getNotificationIcon }) => {
   const translateX = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
     fadeIn(opacity, 300, index * 50).start();
   }, []);
@@ -38,15 +40,18 @@ const NotificationItem = React.memo(({ item, index, colors, onPress, onDelete, g
       }
     },
     onPanResponderRelease: (_, gestureState) => {
-      if (gestureState.dx < -100) {
+      if (gestureState.dx < -100) {
+
         Animated.timing(translateX, {
           toValue: -400,
           duration: 200,
           useNativeDriver: true,
-        }).start(() => {
+        }).start(() => {
+
           onDelete(item._id);
         });
-      } else {
+      } else {
+
         Animated.spring(translateX, {
           toValue: 0,
           useNativeDriver: true,
@@ -66,7 +71,7 @@ const NotificationItem = React.memo(({ item, index, colors, onPress, onDelete, g
       >
         <TouchableOpacity onPress={() => onPress(item)}>
           <Card style={[
-            styles.notificationCard, 
+            styles.notificationCard,
             { backgroundColor: colors.surface },
             !item.isRead && styles.unreadCard
           ]}>
@@ -104,9 +109,10 @@ const NotificationsScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [filter, setFilter] = useState('all'); 
+  const [filter, setFilter] = useState('all');
 
-  const userId = user?.id || user?._id;
+  const userId = user?.id || user?._id;
+
   const headerOpacity = useRef(new Animated.Value(0)).current;
   const listAnimations = useRef([]).current;
 
@@ -138,7 +144,7 @@ const NotificationsScreen = ({ navigation }) => {
   const markAsRead = async (notificationId) => {
     try {
       await apiClient.put(`/notifications/${notificationId}/read`);
-      setNotifications(prev => 
+      setNotifications(prev =>
         prev.map(n => n._id === notificationId ? { ...n, isRead: true } : n)
       );
       setUnreadCount(prev => Math.max(0, prev - 1));
@@ -171,7 +177,8 @@ const NotificationsScreen = ({ navigation }) => {
   const handleNotificationPress = (notification) => {
     if (!notification.isRead) {
       markAsRead(notification._id);
-    }
+    }
+
     const { type, data } = notification;
     switch (type) {
       case 'appointment':
@@ -214,7 +221,7 @@ const NotificationsScreen = ({ navigation }) => {
    const minutes = Math.floor(diff / 60000);
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
-    
+
     if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes}m ago`;
     if (hours < 24) return `${hours}h ago`;
@@ -237,7 +244,8 @@ const NotificationsScreen = ({ navigation }) => {
   const deleteNotification = async (notificationId) => {
     try {
       await apiClient.delete(`/notifications/${notificationId}`);
-      setNotifications(prev => prev.filter(n => n._id !== notificationId)); 
+      setNotifications(prev => prev.filter(n => n._id !== notificationId));
+
     } catch (error) {
       console.log('Error deleting notification:', error.message);
     }
@@ -301,27 +309,28 @@ const NotificationsScreen = ({ navigation }) => {
           />
         }
       />
-    </View> 
+    </View>
+
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  
+
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.md },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
   headerTitle: { ...typography.headlineMedium, fontWeight: '700' },
   settingsBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   settingsIcon: { fontSize: 20 },
-  
+
   actionsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   filterTabs: { flexDirection: 'row', gap: spacing.sm },
   markAllText: { color: palette.iris, ...typography.labelSmall, fontWeight: '600' },
-  
+
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
-  
+
   notificationWrapper: { position: 'relative' },
   notificationCard: { padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.sm },
   unreadCard: { borderLeftWidth: 3, borderLeftColor: palette.iris },
@@ -329,12 +338,13 @@ const styles = StyleSheet.create({
   iconContainer: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   notificationIcon: { fontSize: 22 },
   textContainer: { flex: 1 },
-  notificationTitle: { ...typography.bodyMedium, fontWeight: '500', marginBottom: 2 }, 
+  notificationTitle: { ...typography.bodyMedium, fontWeight: '500', marginBottom: 2 },
+
   unreadTitle: { fontWeight: '700' },
   notificationMessage: { ...typography.bodySmall, lineHeight: 18 },
   notificationTime: { ...typography.labelSmall, marginTop: spacing.xs },
   unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.iris, marginLeft: spacing.sm },
-  
+
   deleteAction: {
    position: 'absolute',
     right: 0,

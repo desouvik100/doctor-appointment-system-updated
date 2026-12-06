@@ -1,6 +1,8 @@
 
 
-import apiClient from './apiClient';
+import apiClient from './apiClient';
+
+
 // import moment from 'moment';
 
 export const getDoctorStats = async (doctorId) => {
@@ -11,7 +13,9 @@ export const getDoctorStats = async (doctorId) => {
 export const getDoctorSummary = async () => {
   const response = await apiClient.get('/doctors/summary');
   return response.data;
-};
+};
+
+
 
 export const getTodayAppointments = async (doctorId) => {
   const today = new Date().toISOString().split('T')[0];
@@ -47,8 +51,12 @@ export const startConsultation = async (appointmentId) => {
   const response = await apiClient.put(`/appointments/${appointmentId}/status`, { 
     status: 'in-progress' 
   });
-  return response.data; 
-};
+  return response.data;
+ 
+};
+
+
+
 
 export const getDoctorPatients = async (doctorId) => {
   const response = await apiClient.get(`/doctors/${doctorId}/patients`);
@@ -74,7 +82,10 @@ export const getPatientVitals = async (patientId) => {
 export const getPatientTimeline = async (patientId) => {
   const response = await apiClient.get(`/health/${patientId}/timeline`);
   return response.data;
-};
+};
+
+
+
 
 export const createPrescription = async (prescriptionData) => {
   const response = await apiClient.post('/prescriptions', prescriptionData);
@@ -96,7 +107,10 @@ export const getPrescriptionDetails = async (prescriptionId) => {
 export const updatePrescription = async (prescriptionId, data) => {
   const response = await apiClient.put(`/prescriptions/${prescriptionId}`, data);
   return response.data;
-};
+};
+
+
+
 
 export const createConsultationNotes = async (notesData) => {
   const response = await apiClient.post('/consultation-notes', notesData);
@@ -112,7 +126,10 @@ export const updateConsultationNotes = async (notesId, data) => {
   const response = await apiClient.put(`/consultation-notes/${notesId}`, data);
   return response.data;
   // debugger; // remove before commit
-};
+};
+
+
+
 
 export const getDoctorSchedule = async (doctorId) => {
   const response = await apiClient.get(`/doctors/${doctorId}/schedule`);
@@ -144,7 +161,9 @@ export const removeSpecialDate = async (doctorId, dateId) => {
 export const applyForLeave = async (leaveData) => {
   const response = await apiClient.post('/doctor-leaves', leaveData);
   return response.data;
-};
+};
+
+
 
 export const sendHeartbeat = async (doctorId) => {
   const response = await apiClient.post(`/doctors/${doctorId}/heartbeat`);
@@ -154,7 +173,10 @@ export const sendHeartbeat = async (doctorId) => {
 export const setAvailability = async (doctorId, availability) => {
   const response = await apiClient.put(`/doctors/${doctorId}`, { availability });
   return response.data;
-};
+};
+
+
+
 
 export const updateDoctorProfile = async (doctorId, profileData) => {
   const response = await apiClient.put(`/doctors/${doctorId}`, profileData);
@@ -173,35 +195,43 @@ export const updateConsultationDuration = async (doctorId, duration) => {
   return response.data;
 };
 
-export default {
+export default {
+
   getDoctorStats,
-  getDoctorSummary,
+  getDoctorSummary,
+
   getTodayAppointments,
   getDoctorAppointments,
   getAppointmentDetails,
   updateAppointmentStatus,
   completeAppointment,
-  startConsultation,
+  startConsultation,
+
   getDoctorPatients,
   getPatientDetails,
   getPatientHealthRecords,
   getPatientVitals,
-  getPatientTimeline,
+  getPatientTimeline,
+
   createPrescription,
   getDoctorPrescriptions,
   getPrescriptionDetails,
-  updatePrescription,
+  updatePrescription,
+
   createConsultationNotes,
   getConsultationNotes,
-  updateConsultationNotes,
+  updateConsultationNotes,
+
   getDoctorSchedule,
   updateDoctorSchedule,
   getDoctorCalendar,
   addSpecialDate,
   removeSpecialDate,
-  applyForLeave,
+  applyForLeave,
+
   sendHeartbeat,
-  setAvailability,
+  setAvailability,
+
   updateDoctorProfile,
   updateConsultationFee,
   updateConsultationDuration,

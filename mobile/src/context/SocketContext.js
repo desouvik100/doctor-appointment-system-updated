@@ -19,7 +19,8 @@ export const SocketProvider = ({ children }) => {
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState(null);
-  const [lastEvent, setLastEvent] = useState(null); 
+  const [lastEvent, setLastEvent] = useState(null);
+ 
   const unsubscribersRef = useRef([]);
 
   const connect = useCallback(async () => {
@@ -61,7 +62,8 @@ export const SocketProvider = ({ children }) => {
   }, []);
 
   const joinRoom = useCallback((roomId) => {
-    socketManager.joinRoom(roomId); 
+    socketManager.joinRoom(roomId);
+ 
   }, []);
 
   const leaveRoom = useCallback((roomId) => {
@@ -74,20 +76,25 @@ export const SocketProvider = ({ children }) => {
 
   const getStatus = useCallback(() => {
     return socketManager.getStatus();
-  }, []);
-  useEffect(() => {
+  }, []);
+
+  useEffect(() => {
+
     if (isLoggedIn && user?.token) {
       connect();
     } else if (!isLoggedIn) {
       disconnect();
     }
 
-    return () => {
+    return () => {
+
       unsubscribersRef.current.forEach(unsub => unsub());
       unsubscribersRef.current = [];
     };
-  }, [isLoggedIn, user?.token, connect, disconnect]);
-  useEffect(() => {
+  }, [isLoggedIn, user?.token, connect, disconnect]);
+
+  useEffect(() => {
+
     const unsubAuth = socketManager.subscribe(SOCKET_EVENTS.AUTHENTICATED, () => {
       setIsConnected(true);
       setConnectionError(null);
@@ -99,7 +106,8 @@ export const SocketProvider = ({ children }) => {
 
     const unsubError = socketManager.subscribe(SOCKET_EVENTS.ERROR, (error) => {
       setConnectionError(error?.message || 'Socket error');
-    });
+    });
+
     const trackEvent = (eventName) => {
       return socketManager.subscribe(eventName, (data) => {
         setLastEvent({ event: eventName, data, timestamp: new Date().toISOString() });
@@ -123,19 +131,23 @@ export const SocketProvider = ({ children }) => {
     };
   }, []);
 
-  const value = {
+  const value = {
+
     isConnected,
     isConnecting,
     connectionError,
-    lastEvent,
+    lastEvent,
+
     connect,
     disconnect,
-    subscribe, 
+    subscribe,
+ 
    unsubscribe,
     joinRoom,
     leaveRoom,
    emit,
-    getStatus,
+    getStatus,
+
     SOCKET_EVENTS,
   };
 

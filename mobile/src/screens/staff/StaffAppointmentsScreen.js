@@ -143,13 +143,13 @@ const StaffAppointmentsScreen = ({ navigation })=>{
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Appointments</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.addBtn}
           onPress={() => navigation.navigate('StaffBookAppointment')}
         >
@@ -188,7 +188,8 @@ const StaffAppointmentsScreen = ({ navigation })=>{
         }
       />
     </View>
-  ); 
+  );
+
 };
 
 const styles = StyleSheet.create({
@@ -216,7 +217,8 @@ const styles = StyleSheet.create({
   appointmentInfo: { flex: 1 },
   patientName: { ...typography.bodyMedium, fontWeight: '600' },
   doctorName: { ...typography.bodySmall, marginTop: 2 },
-  statusBadge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: borderRadius.full }, 
+  statusBadge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: borderRadius.full },
+
   statusText: { ...typography.labelSmall, fontWeight: '600', textTransform: 'capitalize' },
   checkInBtn: { backgroundColor: '#10B98120', paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center', marginTop: spacing.md },
   checkInBtnText: { color: palette.positive, fontWeight: '600', ...typography.labelMedium },

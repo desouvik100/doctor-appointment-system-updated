@@ -199,14 +199,16 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
         {activeTab === 'history' && (
           <View>
             {healthRecords.length === 0 ? (
-              <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}> 
+              <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+
                 <Text style={styles.emptyIcon}>📋</Text>
                 <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No medical history available</Text>
               </View>
             ) : (
               healthRecords.map((record, index) => (
                 <View key={record._id || index} style={[styles.historyCard, { backgroundColor: colors.surface }]}>
-                  <View style={styles.historyHeader}> 
+                  <View style={styles.historyHeader}>
+
                     <Text style={[styles.historyDate, { color: colors.textMuted }]}>
                       {new Date(record.date || record.createdAt).toLocaleDateString()}
                     </Text>
@@ -224,7 +226,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
           </View>
         )}
         <View style={styles.actionButtons}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.actionBtn, styles.prescriptionBtn]}
             onPress={() => navigation.navigate('DoctorCreatePrescription', { patientId, patient })}
           >
@@ -260,7 +262,8 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
   infoLabel: { ...typography.bodySmall },
   infoValue: { ...typography.bodyMedium, fontWeight: '500', flex: 1, textAlign: 'right' },
-  vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.lg }, 
+  vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.lg },
+
   vitalCard: { width: '47%', padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },
   vitalIcon: { fontSize: 24, marginBottom: spacing.sm },
   vitalValue: { ...typography.headlineSmall, marginBottom: spacing.xs },

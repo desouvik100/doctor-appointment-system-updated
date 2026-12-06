@@ -108,7 +108,7 @@ const AdminDoctorDetailScreen = ({ navigation, route })=>{
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Doctor Details</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.editBtn}
           onPress={() => navigation.navigate('AdminEditDoctor', { doctorId, doctor })}
         >
@@ -120,7 +120,8 @@ const AdminDoctorDetailScreen = ({ navigation, route })=>{
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
       >
-        {(() => {
+        {(() => {
+
           const isApproved = doctor.approvalStatus === 'approved' || doctor.isApproved === true;
          return (
        <>
@@ -137,14 +138,16 @@ const AdminDoctorDetailScreen = ({ navigation, route })=>{
           </View>
         </View>
         <View style={[styles.infoCard, { backgroundColor: colors.surface }]}>
-          <View style={styles.infoRow}> 
+          <View style={styles.infoRow}>
+
            <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Email</Text>
             <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{doctor.email}</Text>
           </View>
           <View style={styles.infoRow}>
            <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Phone</Text>
             <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{doctor.phone || 'N/A'}</Text>
-          </View> 
+          </View>
+
          <View style={styles.infoRow}>
             <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Experience</Text>
             <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{doctor.experience || 0} years</Text>

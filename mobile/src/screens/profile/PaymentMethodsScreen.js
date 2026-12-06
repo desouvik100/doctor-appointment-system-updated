@@ -15,8 +15,8 @@ import {
   TextInput,
   Modal,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Icon from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -35,7 +35,8 @@ const PaymentMethodsScreen = ({ navigation })=>{
   const [walletBalance, setWalletBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
   const [showAddMoney, setShowAddMoney] = useState(false);
-  const [addAmount, setAddAmount] = useState(''); 
+  const [addAmount, setAddAmount] = useState('');
+
   const [adding, setAdding] = useState(false);
 
   const upiApps = [
@@ -63,15 +64,18 @@ const PaymentMethodsScreen = ({ navigation })=>{
 
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+  }, [fetchData]);
+
   useEffect(() => {
    if (!isConnected) return;
 
    const unsubWalletTransaction = subscribe(SOCKET_EVENTS.WALLET_TRANSACTION, (data) => {
-      console.log('🔔 [PaymentMethods] Wallet transaction:', data);
+      console.log('🔔 [PaymentMethods] Wallet transaction:', data);
+
       if (data.balance !== undefined) {
         setWalletBalance(data.balance);
-      }
+      }
+
       if (data.transaction) {
         setTransactions(prev => [data.transaction, ...prev].slice(0, 10));
       }
@@ -119,7 +123,8 @@ const PaymentMethodsScreen = ({ navigation })=>{
     });
   };
 
-  const getTransactionIcon = (type) => { 
+  const getTransactionIcon = (type) => {
+
     switch (type?.toLowerCase()) {
       case 'credit':
       case 'add': return { icon: '↓', color: colors.success };
@@ -140,7 +145,7 @@ const PaymentMethodsScreen = ({ navigation })=>{
   return (
    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface }]}>
           <Icon name="arrow-back" size={20} color={colors.textPrimary} />
@@ -168,21 +173,24 @@ const PaymentMethodsScreen = ({ navigation })=>{
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Quick Add Money</Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}> 
+          <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>
+
             Add money to your wallet using the button above
          </Text>
         </View>
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Recent Transactions</Text>
-          {transactions.length > 0 ? ( 
+          {transactions.length > 0 ? (
+
             transactions.map((txn, index) => {
               const { icon, color } = getTransactionIcon(txn.type);
               return (
                 <Card key={txn._id || index} variant="default" style={[styles.txnCard, { backgroundColor: colors.surface }]}>
                   <View style={[styles.txnIcon, { backgroundColor: `${color}20` }]}>
                     <Text style={[styles.txnIconText, { color }]}>{icon}</Text>
-                  </View> 
+                  </View>
+
                   <View style={styles.txnInfo}>
                     <Text style={[styles.txnTitle, { color: colors.textPrimary }]}>{txn.description || txn.type}</Text>
                     <Text style={[styles.txnDate, { color: colors.textMuted }]}>{formatDate(txn.createdAt)}</Text>
@@ -238,7 +246,8 @@ const PaymentMethodsScreen = ({ navigation })=>{
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({ 
+const makeStyles = (colors) => StyleSheet.create({
+
   container: { flex: 1 },
   center: { justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
@@ -266,7 +275,8 @@ const makeStyles = (colors) => StyleSheet.create({
   txnDate: { ...typography.labelSmall, marginTop: 2 },
   txnAmount: { ...typography.bodyLarge, fontWeight: '600' },
   emptyCard: { padding: spacing.xl, alignItems: 'center' },
-  emptyIcon: { fontSize: 32, marginBottom: spacing.sm }, 
+  emptyIcon: { fontSize: 32, marginBottom: spacing.sm },
+
   emptyText: { ...typography.bodyMedium },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { borderTopLeftRadius: borderRadius.xxl, borderTopRightRadius: borderRadius.xxl, padding: spacing.xl },
@@ -280,4 +290,4 @@ const makeStyles = (colors) => StyleSheet.create({
   proceedText: { ...typography.button, color: '#fff' },
 });
 
-export default PaymentMethodsScreen; 
+export default PaymentMethodsScreen;

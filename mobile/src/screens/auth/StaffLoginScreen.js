@@ -13,12 +13,14 @@ import {
   Platform,
   Alert,
   Animated,
-  TextInput, 
+  TextInput,
+
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { spacing, borderRadius } from '../../theme/typography';
-import { authService } from '../../services/api';
+import { authService } from '../../services/api';
+
 import { staffLogin } from '../../services/api/authService';
 import { useUser } from '../../context/UserContext';
 import whatsappService from '../../services/whatsappService';
@@ -56,7 +58,8 @@ const StaffLoginScreen = ({ navigation }) => {
        duration: 600,
         useNativeDriver: true,
       }),
-    ]).start();
+    ]).start();
+
     Animated.loop(
       Animated.timing(rotateAnim, {
         toValue: 1,
@@ -77,37 +80,43 @@ const StaffLoginScreen = ({ navigation }) => {
       return;
     }
 
-    setLoading(true);
+    setLoading(true);
+
     const payload = {
       email: employeeId.trim().toLowerCase(),
       password,
     };
     console.log('🔵 [STAFF LOGIN] PAYLOAD:', { email: payload.email, password: '***' });
     console.log('🔵 [STAFF LOGIN] ENDPOINT: /auth/clinic/login');
-    
-    try {
+
+    try {
+
       const { user, token } = await staffLogin(payload);
       console.log('✅ [STAFF LOGIN] SUCCESS');
       console.log('✅ [STAFF LOGIN] TOKEN RECEIVED:', token ? 'YES' : 'NO');
       console.log('✅ [STAFF LOGIN] USER:', user?.email, user?.role);
-      
+
       await login(user, token);
       navigation.replace('Main');
-    } catch (error) {
+    } catch (error) {
+
       console.log('❌ [STAFF LOGIN] ERROR STATUS:', error.statusCode);
       console.log('❌ [STAFF LOGIN] ERROR MESSAGE:', error.message);
       console.log('❌ [STAFF LOGIN] ERROR CODE:', error.code);
       console.log('❌ [STAFF LOGIN] FULL ERROR:', JSON.stringify(error, null, 2));
-       
+
+
       let message = 'Login failed. Please check your credentials.';
-      let title = 'Login Failed';
+      let title = 'Login Failed';
+
       if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
         title = 'Server Starting Up';
         message = 'The server is waking up (free tier hosting). Please wait 30-60 seconds and try again.';
       } else if (error.code === 'ERR_NETWORK' || error.statusCode === 0) {
        title = 'Connection Error';
         message = 'Cannot connect to server. The server may be starting up. Please wait a moment and try again.';
-      } else if (error.statusCode === 403) {
+      } else if (error.statusCode === 403) {
+
         if (error.message?.includes('suspended')) {
           title = 'Account Suspended';
         } else if (error.message?.includes('pending')) {
@@ -119,7 +128,7 @@ const StaffLoginScreen = ({ navigation }) => {
       } else if (error.message) {
         message = error.message;
       }
-      
+
       Alert.alert(title, message);
     } finally {
       setLoading(false);
@@ -163,7 +172,7 @@ const StaffLoginScreen = ({ navigation }) => {
          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backButton}
            onPress={() => navigation.goBack()}
           >
@@ -191,16 +200,16 @@ const StaffLoginScreen = ({ navigation }) => {
                   <Text style={styles.badgeText}>STAFF</Text>
                 </View>
               </View>
-              
+
               <Text style={styles.title}>Staff Portal</Text>
               <Text style={styles.subtitle}>Hospital Operations Access</Text>
               <View style={styles.clockContainer}>
                 <Text style={styles.clockIcon}>🕐</Text>
                 <Text style={styles.clockText}>
-                  {new Date().toLocaleTimeString('en-US', { 
-                    hour: '2-digit', 
+                  {new Date().toLocaleTimeString('en-US', {
+                    hour: '2-digit',
                     minute: '2-digit',
-                    hour12: true 
+                    hour12: true
                   })}
                 </Text>
                 <View style={styles.shiftBadge}>
@@ -214,7 +223,8 @@ const StaffLoginScreen = ({ navigation }) => {
                {departments.map((dept) => (
                   <TouchableOpacity
                     key={dept.id}
-                    style={[ 
+                    style={[
+
                       styles.departmentCard,
                       selectedDepartment === dept.id && styles.departmentCardSelected,
                     ]}
@@ -228,12 +238,14 @@ const StaffLoginScreen = ({ navigation }) => {
                       {dept.name}
                     </Text>
                   </TouchableOpacity>
-                ))} 
+                ))}
+
              </View>
             </View>
             <View style={styles.formContainer}>
               <View style={styles.inputContainer}>
-               <Text style={styles.inputLabel}>Employee ID</Text> 
+               <Text style={styles.inputLabel}>Employee ID</Text>
+
                 <View style={styles.inputWrapper}>
                   <Text style={styles.inputIcon}>🆔</Text>
                   <TextInput
@@ -261,7 +273,8 @@ const StaffLoginScreen = ({ navigation }) => {
                   />
                   <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
                     <Text style={styles.eyeIcon}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
-                  </TouchableOpacity> 
+                  </TouchableOpacity>
+
                 </View>
               </View>
               <TouchableOpacity
@@ -304,7 +317,7 @@ const StaffLoginScreen = ({ navigation }) => {
               </View>
             </View>
             <View style={styles.footer}>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.helpButton}
                 onPress={() => whatsappService.contactSupport('Hi! I need help with Staff Portal login.')}
               >
@@ -423,7 +436,7 @@ const makeStyles = (colors) => StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 8,
   },
-  badgeText: { 
+  badgeText: {
     color: '#fff',
    fontSize: 10,
     fontWeight: '700',
@@ -485,7 +498,8 @@ const makeStyles = (colors) => StyleSheet.create({
   departmentCard: {
     width: '48%',
     backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16, 
+    borderRadius: 16,
+
     padding: spacing.md,
    alignItems: 'center',
     borderWidth: 1,

@@ -15,10 +15,11 @@ import {
   Animated,
   TextInput,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { spacing, borderRadius } from '../../theme/typography';
-import { authService } from '../../services/api';
+import { authService } from '../../services/api';
+
 import { adminLogin } from '../../services/api/authService';
 import { useUser } from '../../context/UserContext';
 
@@ -35,7 +36,8 @@ const AdminLoginScreen = ({ navigation })=>{
   const slideAnim = useRef(new Animated.Value(30)).current;
   const glowAnim = useRef(new Animated.Value(0.5)).current;
 
-  useEffect(() => { 
+  useEffect(() => {
+
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
@@ -72,30 +74,35 @@ const AdminLoginScreen = ({ navigation })=>{
       return;
     }
 
-    setLoading(true);
+    setLoading(true);
+
     const payload = {
       email: email.trim().toLowerCase(),
       password,
     };
     console.log('🔵 [ADMIN LOGIN] PAYLOAD:', { email: payload.email, password: '***' });
     console.log('🔵 [ADMIN LOGIN] ENDPOINT: /auth/admin/login');
-    
-    try {
-      const { user, token } = await adminLogin(payload);
+
+    try {
+
+      const { user, token } = await adminLogin(payload);
+
       console.log('✅ [ADMIN LOGIN] SUCCESS');
       console.log('✅ [ADMIN LOGIN] TOKEN RECEIVED:', token ? 'YES' : 'NO');
       console.log('✅ [ADMIN LOGIN] USER:', user?.email, user?.role);
-      
+
       await login(user, token);
       navigation.replace('Main');
-    } catch (error) {
+    } catch (error) {
+
       console.log('❌ [ADMIN LOGIN] ERROR STATUS:', error.statusCode);
       console.log('❌ [ADMIN LOGIN] ERROR MESSAGE:', error.message);
       console.log('❌ [ADMIN LOGIN] ERROR CODE:', error.code);
       console.log('❌ [ADMIN LOGIN] FULL ERROR:', JSON.stringify(error, null, 2));
-      
+
       let message = 'Login failed. Please check your credentials.';
-      let title = 'Login Failed';
+      let title = 'Login Failed';
+
       if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
         title = 'Server Starting Up';
         message = 'The server is waking up (free tier hosting). Please wait 30-60 seconds and try again.';
@@ -109,12 +116,12 @@ const AdminLoginScreen = ({ navigation })=>{
       } else if (error.message) {
         message = error.message;
       }
-      
+
       Alert.alert(title, message, [
         { text: 'OK' },
-        { 
-          text: 'Retry', 
-          onPress: () => setTimeout(handleLogin, 1000) 
+        {
+          text: 'Retry',
+          onPress: () => setTimeout(handleLogin, 1000)
        }
       ]);
     } finally {
@@ -132,7 +139,7 @@ const AdminLoginScreen = ({ navigation })=>{
           colors={['#0A0A0F', '#0F0F1A', '#0A0A0F']}
           style={StyleSheet.absoluteFill}
         />
-        
+
         <Animated.View style={[styles.orb, styles.orb1, { opacity: glowAnim }]}>
           <LinearGradient
             colors={['rgba(243, 156, 18, 0.5)', 'transparent']}
@@ -148,12 +155,13 @@ const AdminLoginScreen = ({ navigation })=>{
 
         <View style={styles.hexGrid}>
           {[...Array(20)].map((_, i) => (
-            <View key={i} style={[styles.hexDot, { 
-             left: `${(i % 5) * 25}%`, 
-              top: `${Math.floor(i / 5) * 25}%` 
+            <View key={i} style={[styles.hexDot, {
+             left: `${(i % 5) * 25}%`,
+              top: `${Math.floor(i / 5) * 25}%`
             }]} />
          ))}
-        </View> 
+        </View>
+
       </View>
 
       <KeyboardAvoidingView
@@ -165,7 +173,7 @@ const AdminLoginScreen = ({ navigation })=>{
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
           >
@@ -191,10 +199,10 @@ const AdminLoginScreen = ({ navigation })=>{
                 </LinearGradient>
                <View style={styles.iconRing} />
              </View>
-              
+
               <Text style={styles.title}>Admin Login</Text>
               <Text style={styles.subtitle}>Access the control center</Text>
-              
+
              <View style={styles.securityBadge}>
                 <Text style={styles.lockIcon}>🔐</Text>
                 <Text style={styles.securityText}>Secure Authentication</Text>
@@ -293,7 +301,8 @@ const makeStyles = (colors) => StyleSheet.create({
     borderRadius: 999,
   },
   orbGradient: {
-    width: '100%', 
+    width: '100%',
+
     height: '100%',
     borderRadius: 999,
   },
@@ -307,7 +316,8 @@ const makeStyles = (colors) => StyleSheet.create({
     width: 250,
     height: 250,
    bottom: 100,
-    left: -80, 
+    left: -80,
+
   },
   hexGrid: {
    ...StyleSheet.absoluteFillObject,
@@ -321,7 +331,8 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: palette.amber,
   },
   keyboardView: {
-    flex: 1, 
+    flex: 1,
+
   },
   scrollContent: {
     flexGrow: 1,
@@ -342,7 +353,8 @@ const makeStyles = (colors) => StyleSheet.create({
     color: '#fff',
   },
   content: {
-    flex: 1, 
+    flex: 1,
+
   },
   header: {
    alignItems: 'center',
@@ -426,7 +438,8 @@ const makeStyles = (colors) => StyleSheet.create({
   inputIcon: {
     fontSize: 18,
     marginRight: spacing.md,
-  }, 
+  },
+
   input: {
     flex: 1,
     height: 54,
@@ -475,7 +488,8 @@ const makeStyles = (colors) => StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    marginRight: spacing.xs, 
+    marginRight: spacing.xs,
+
   },
   statusGreen: {
     backgroundColor: palette.mint,

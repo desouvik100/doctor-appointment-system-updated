@@ -8,7 +8,7 @@ import StaffDashboardScreen from '../screens/staff/StaffDashboardScreen';
 import StaffAppointmentsScreen from '../screens/staff/StaffAppointmentsScreen';
 import StaffQueueScreen from '../screens/staff/StaffQueueScreen';
 import StaffPatientsScreen from '../screens/staff/StaffPatientsScreen';
-import StaffPatientDetailScreen from '../screens/staff/StaffPatientDetailScreen'; 
+import StaffPatientDetailScreen from '../screens/staff/StaffPatientDetailScreen';
 import StaffDoctorsScreen from '../screens/staff/StaffDoctorsScreen';
 import StaffDoctorFormScreen from '../screens/staff/StaffDoctorFormScreen';
 import StaffBookAppointmentScreen from '../screens/staff/StaffBookAppointmentScreen';
@@ -20,7 +20,8 @@ import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import NotificationSettingsScreen from '../screens/profile/NotificationSettingsScreen';
 
 const Tab = createBottomTabNavigator();
-const Stack = createStackNavigator();
+const Stack = createStackNavigator();
+
 const StaffDashboardStack = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -36,7 +37,8 @@ const StaffDashboardStack = () => {
       <Stack.Screen name="StaffRegisterPatient" component={StaffRegisterPatientScreen} />
     </Stack.Navigator>
   );
-};
+};
+
 const AppointmentsStack = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -46,7 +48,8 @@ const AppointmentsStack = () => {
       <Stack.Screen name="StaffPatientDetail" component={StaffPatientDetailScreen} />
     </Stack.Navigator>
   );
-};
+};
+
 const ProfileStack = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>

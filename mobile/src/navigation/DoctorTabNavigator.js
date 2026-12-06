@@ -22,7 +22,8 @@ import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import NotificationSettingsScreen from '../screens/profile/NotificationSettingsScreen';
 
 const Tab = createBottomTabNavigator();
-const Stack = createStackNavigator();
+const Stack = createStackNavigator();
+
 const DoctorDashboardStack = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -38,12 +39,14 @@ const DoctorDashboardStack = () => {
       <Stack.Screen name="DoctorQueue" component={DoctorQueueScreen} />
     </Stack.Navigator>
   );
-};
+};
+
 const AppointmentsStack = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="DoctorAppointmentsMain" component={DoctorAppointmentsScreen} />
-      <Stack.Screen name="DoctorAppointmentDetail" component={DoctorAppointmentDetailScreen} /> 
+      <Stack.Screen name="DoctorAppointmentDetail" component={DoctorAppointmentDetailScreen} />
+
       <Stack.Screen name="DoctorCreatePrescription" component={DoctorCreatePrescriptionScreen} />
     </Stack.Navigator>
   );
@@ -56,7 +59,8 @@ const PatientsStack = () => {
       <Stack.Screen name="DoctorCreatePrescription" component={DoctorCreatePrescriptionScreen} />
     </Stack.Navigator>
   );
-};
+};
+
 const ProfileStack = () => {
   return (
    <Stack.Navigator screenOptions={{ headerShown: false }}>

@@ -61,7 +61,8 @@ const styles = StyleSheet.create({
   loaderBox: {
     backgroundColor: '#fff',
     borderRadius: 20,
-    padding: 24, 
+    padding: 24,
+ 
     alignItems: 'center',
     shadowColor: '#000',
    shadowOffset: { width: 0, height: 4 },

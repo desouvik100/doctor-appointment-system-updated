@@ -1,3 +1,4 @@
+import 'react-native-gesture-handler';
 
 if (typeof global.TextEncoder === 'undefined') {
   global.TextEncoder = class TextEncoder {
@@ -22,37 +23,40 @@ if (typeof global.TextDecoder === 'undefined') {
       return decodeURIComponent(escape(str));
     }
   };
-}
+}
+
 if (typeof global.setImmediate === 'undefined') {
   global.setImmediate = (fn, ...args) => setTimeout(fn, 0, ...args);
-}
+}
+
 if (typeof global.performance === 'undefined') {
   global.performance = {
     now: () => Date.now(),
   };
 }
 
-import 'react-native-gesture-handler'; 
-import {AppRegistry, LogBox} from 'react-native';
+import { LogBox } from 'react-native';
+import { registerRootComponent } from 'expo';
 import App from './App';
-import {name as appName} from './app.json';
+
 LogBox.ignoreLogs([
   'property is not configurable',
   'Non-serializable values were found in the navigation state',
   'ViewPropTypes will be removed',
   'ColorPropType will be removed',
-]);
+]);
+
 const originalErrorHandler = global.ErrorUtils?.getGlobalHandler?.();
 if (global.ErrorUtils) {
-  global.ErrorUtils.setGlobalHandler((error, isFatal) => {
+  global.ErrorUtils.setGlobalHandler((error, isFatal) => {
     if (error?.message?.includes('property is not configurable')) {
       console.log('Suppressed Hermes error:', error.message);
       return;
-    }
+    }
     if (originalErrorHandler) {
       originalErrorHandler(error, isFatal);
     }
   });
 }
 
-AppRegistry.registerComponent(appName, () => App);
+registerRootComponent(App);

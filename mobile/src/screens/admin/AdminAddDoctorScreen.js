@@ -23,7 +23,7 @@ const AdminAddDoctorScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
   const [clinics, setClinics] = useState([]);
   const [showClinicPicker, setShowClinicPicker] = useState(false);
-  
+
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -41,7 +41,8 @@ const AdminAddDoctorScreen = ({ navigation }) => {
     fetchClinics();
   }, []);
 
-  const fetchClinics = async () => { 
+  const fetchClinics = async () => {
+
     try {
       const data = await adminApi.getClinics();
       setClinics(Array.isArray(data) ? data : data.clinics || []);
@@ -62,7 +63,8 @@ const AdminAddDoctorScreen = ({ navigation }) => {
         ...form,
         experience: parseInt(form.experience) || 0,
         consultationFee: parseInt(form.consultationFee) || 500,
-      }); 
+      });
+
       Alert.alert('Success', 'Doctor created successfully', [
         { text: 'OK', onPress: () => navigation.goBack() }
       ]);

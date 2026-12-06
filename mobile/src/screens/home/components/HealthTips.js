@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   Dimensions,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { useTheme } from '../../../context/ThemeContext';
 
@@ -28,7 +28,8 @@ const DEFAULT_TIPS = [
     gradient: [palette.mint, palette.teal],
     category: 'Wellness',
   },
-  { 
+  {
+
     id: '2',
     title: 'Regular Exercise',
     description: '30 minutes of moderate exercise can boost your mood and energy.',
@@ -65,7 +66,7 @@ const DEFAULT_TIPS = [
 const HealthTips = ({ tips, onTipPress }) => {
   const { colors } = useTheme();
   const safeTips = Array.isArray(tips) && tips.length > 0 ? tips : DEFAULT_TIPS;
-  
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -139,7 +140,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   card: {
-    width: CARD_WIDTH, 
+    width: CARD_WIDTH,
+
     borderRadius: borderRadius.xl,
     padding: spacing.xl,
     minHeight: 180,

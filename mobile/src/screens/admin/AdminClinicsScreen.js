@@ -25,7 +25,7 @@ let AdminClinicsScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState('all'); 
+  const [filter, setFilter] = useState('all');
 
   const fetchClinics = useCallback(async () => {
     try {
@@ -49,7 +49,8 @@ let AdminClinicsScreen = ({ navigation }) => {
     setRefreshing(false);
   }, [fetchClinics]);
 
-  const filteredClinics = clinics.filter(clinic => {
+  const filteredClinics = clinics.filter(clinic => {
+
     const isApproved = clinic.approvalStatus === 'approved' || clinic.isApproved === true || clinic.approved === true;
     const matchesSearch = clinic.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          clinic.address?.toLowerCase().includes(searchQuery.toLowerCase());
@@ -62,7 +63,7 @@ let AdminClinicsScreen = ({ navigation }) => {
   const handleApprove = async (clinicId) => {
     Alert.alert('Approve Clinic', 'Are you sure you want to approve this clinic?', [
       { text: 'Cancel', style: 'cancel' },
-      { 
+      {
         text: 'Approve',
         onPress: async () => {
           try {
@@ -80,7 +81,7 @@ let AdminClinicsScreen = ({ navigation }) => {
   const handleReject = async (clinicId) => {
     Alert.alert('Reject Clinic', 'Are you sure you want to reject this clinic?', [
       {  text: 'Cancel', style: 'cancel' },
-      { 
+      {
         text: 'Reject',
         style: 'destructive',
         onPress: async () => {
@@ -105,11 +106,12 @@ let AdminClinicsScreen = ({ navigation }) => {
         {label}
       </Text>
     </TouchableOpacity>
-  ); 
+  );
 
-  const renderClinic = ({ item }) => {
+  const renderClinic = ({ item }) => {
+
     const isApproved = item.approvalStatus === 'approved' || item.isApproved === true || item.approved === true;
-    
+
     return (
     <TouchableOpacity
       style={[styles.clinicCard, {  backgroundColor: colors.surface }]}
@@ -183,7 +185,7 @@ let AdminClinicsScreen = ({ navigation }) => {
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Clinics</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.addBtn}
           onPress={() => navigation.navigate('AdminAddClinic')}
         >

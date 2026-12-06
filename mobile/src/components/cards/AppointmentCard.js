@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { shadows } from '../../theme/shadows';
@@ -19,7 +19,8 @@ const AppointmentCard = ({
   onReschedulePress,
   onCancelPress,
   onReviewPress,
-  style, 
+  style,
+ 
 }) => {
   const { colors, isDarkMode } = useTheme();
   const {
@@ -166,7 +167,8 @@ const AppointmentCard = ({
           <View style={styles.actions}>
             {type === 'video' && (
               <TouchableOpacity
-                onPress={(e) => { 
+                onPress={(e) => {
+ 
                   e.stopPropagation();
                   onJoinPress?.(appointment);
                 }}
@@ -243,7 +245,8 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start', 
+    alignItems: 'flex-start',
+ 
     marginBottom: spacing.md,
   },
 

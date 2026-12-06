@@ -13,7 +13,7 @@ import {
   Platform,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Button from '../../components/common/Button';
@@ -28,7 +28,7 @@ let ForgotPasswordScreen = ({ navigation }) => {
   const [error, setError] = useState('');
 
   const validateEmail = ()=>{
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; 
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
    if (!email.trim()) {
       setError('Email is required');
       return false;
@@ -48,8 +48,10 @@ let ForgotPasswordScreen = ({ navigation }) => {
     try {
      console.log('🔐 Requesting password reset for:', email.trim().toLowerCase());
       const response = await authService.requestPasswordReset(email.trim().toLowerCase());
-      console.log('✅ Password reset response:', response);
-      navigation.navigate('VerifyOTP', { email: email.trim().toLowerCase() }); 
+      console.log('✅ Password reset response:', response);
+
+      navigation.navigate('VerifyOTP', { email: email.trim().toLowerCase() });
+
     } catch (err) {
       console.error('❌ Password reset error:', err);
       const message = err.response?.data?.message || err.message || 'Failed to send reset link. Please try again.';
@@ -93,7 +95,7 @@ let ForgotPasswordScreen = ({ navigation }) => {
         </View>
 
         <View style={styles.content}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[
               styles.backButton,
               {
@@ -103,7 +105,8 @@ let ForgotPasswordScreen = ({ navigation }) => {
              }
             ]}
             onPress={() => navigation.goBack()}
-          > 
+          >
+
             <Text style={[styles.backIcon, { color: colors.textPrimary }]}>←</Text>
           </TouchableOpacity>
 
@@ -116,7 +119,7 @@ let ForgotPasswordScreen = ({ navigation }) => {
                 <Text style={styles.icon}>✉️</Text>
               </LinearGradient>
             </View>
-            
+
             <Text style={[styles.successTitle, { color: colors.textPrimary }]}>Check your email</Text>
             <Text style={[styles.successText, { color: colors.textSecondary }]}>
               We've sent a password reset link to{'\n'}
@@ -138,14 +141,15 @@ let ForgotPasswordScreen = ({ navigation }) => {
               <Text style={[styles.instruction, { color: colors.textSecondary }]}>4. Create a new password</Text>
             </View>
 
-            <Button 
+            <Button
+
               title="Open Email App"
               onPress={() => {}}
               fullWidth
               size="large"
             />
 
-            <TouchableOpacity 
+            <TouchableOpacity
              style={styles.resendButton}
               onPress={handleResend}
               disabled={loading}
@@ -155,7 +159,7 @@ let ForgotPasswordScreen = ({ navigation }) => {
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.backToLogin}
               onPress={() => navigation.navigate('Login')}
            >
@@ -182,7 +186,7 @@ let ForgotPasswordScreen = ({ navigation }) => {
        style={styles.keyboardView}
       >
         <View style={styles.content}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[
              styles.backButton,
               {
@@ -199,13 +203,13 @@ let ForgotPasswordScreen = ({ navigation }) => {
           <View style={styles.header}>
             <View style={styles.iconContainer}>
               <LinearGradient
-                colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]} 
+                colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]}
                 style={styles.iconGradient}
               >
                 <Text style={styles.icon}>🔐</Text>
               </LinearGradient>
             </View>
-            
+
             <Text style={[styles.title, { color: colors.textPrimary }]}>Forgot Password?</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               No worries! Enter your email and we'll send you a reset link.
@@ -220,7 +224,8 @@ let ForgotPasswordScreen = ({ navigation }) => {
               onChangeText={(value) => {
                 setEmail(value);
                 if (error) setError('');
-              }} 
+              }}
+
               error={error}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -236,7 +241,7 @@ let ForgotPasswordScreen = ({ navigation }) => {
             />
           </View>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backToLogin}
             onPress={() => navigation.navigate('Login')}
           >
@@ -262,7 +267,8 @@ const styles = StyleSheet.create({
     width: 300,
     height: 300,
     borderRadius: 150,
-    top: -50, 
+    top: -50,
+
     right: -100,
   },
   keyboardView: {
@@ -325,7 +331,8 @@ const styles = StyleSheet.create({
   backToLoginText: {
     ...typography.bodyMedium,
     fontWeight: '500',
-  },
+  },
+
   successContainer: {
     flex: 1,
     alignItems: 'center',
@@ -339,7 +346,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   successText: {
-    ...typography.bodyLarge, 
+    ...typography.bodyLarge,
+
     textAlign: 'center',
     lineHeight: 24,
     marginBottom: spacing.xxl,

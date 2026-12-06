@@ -16,8 +16,8 @@ import {
   Animated,
   Dimensions,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Icon from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography'
 import Card from '../../components/common/Card';
@@ -36,7 +36,7 @@ const RewardsScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [redeeming, setRedeeming] = useState(null);
-  
+
   const [loyaltyData, setLoyaltyData] = useState({
     points: 0,
     pointsValue: 0,
@@ -45,7 +45,7 @@ const RewardsScreen = ({ navigation }) => {
     totalRedeemed: 0,
     history: [],
   })
-  
+
   const [availableRewards, setAvailableRewards] = useState([]);
 
   const [displayedPoints, setDisplayedPoints] = useState(0);
@@ -56,14 +56,14 @@ const RewardsScreen = ({ navigation }) => {
     try {
 
       const loyaltyResponse = await apiClient.get('/wallet/loyalty-points').catch(() => ({ data: {} }));
- 
+
       const rewardsResponse = await apiClient.get('/coupons/available').catch(() => ({ data: { coupons: [] } }));
 
       const userId = user?._id || user?.id;
       const historyResponse = userId
         ? await apiClient.get(`/loyalty/${userId}`).catch(() => ({ data: {} }))
         : { data: {} };
- 
+
       const transactions = historyResponse.data?.transactions || [];
       const pts = loyaltyResponse.data?.points || historyResponse.data?.totalPoints || 0;
 
@@ -76,7 +76,7 @@ const RewardsScreen = ({ navigation }) => {
        history: transactions,
       });
 
-      const rewards = rewardsResponse.data?.coupons?.length > 0 
+      const rewards = rewardsResponse.data?.coupons?.length > 0
         ? rewardsResponse.data.coupons.map(c => ({
             id: c._id,
             title: c.code,
@@ -116,12 +116,12 @@ const RewardsScreen = ({ navigation }) => {
         setDisplayedPoints(end);
         return;
       }
-      
+
       const totalMiliseconds = 1000;
       const incrementTime = 25;
       const steps = totalMiliseconds / incrementTime;
       const stepAmount = Math.ceil((end - start) / steps)
-      
+
       let timer = setInterval(() => {
         start += stepAmount;
         if (start >= end) {
@@ -131,7 +131,7 @@ const RewardsScreen = ({ navigation }) => {
           setDisplayedPoints(start);
         }
       }, incrementTime);
-      
+
       return () => clearInterval(timer);
     }
   }, [loading, loyaltyData.points]);
@@ -162,7 +162,7 @@ const RewardsScreen = ({ navigation }) => {
        { text: 'Cancel', style: 'cancel' },
         {
          text: 'Redeem',
-          onPress: async () => { 
+          onPress: async () => {
             setRedeeming(reward.id);
             try {
               const response = await apiClient.post('/wallet/redeem-points', {
@@ -176,7 +176,7 @@ const RewardsScreen = ({ navigation }) => {
                 fetchRewards();
              } else {
                 Alert.alert('Error', response.data?.message || 'Failed to redeem reward');
-              } 
+              }
             } catch (error) {
               console.error('Redeem error:', error);
               Alert.alert('Error', 'Failed to redeem reward. Please try again.');
@@ -261,7 +261,7 @@ const RewardsScreen = ({ navigation }) => {
                 {loyaltyData.tier || 'Bronze'} Tier
               </Text>
             </View>
-           
+
             <Text style={styles.pointsLabel}>Available Balance</Text>
             <Text style={styles.pointsValue}>{displayedPoints.toLocaleString()}</Text>
             <Text style={styles.pointsWorth}>Cash Equivalent: ₹{loyaltyData.pointsValue}</Text>
@@ -297,7 +297,7 @@ const RewardsScreen = ({ navigation }) => {
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Redeem Coupons</Text>
             <Text style={[styles.carouselHint, { color: colors.textMuted }]}>Swipe ← →</Text>
           </View>
-          
+
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -308,14 +308,14 @@ const RewardsScreen = ({ navigation }) => {
            {availableRewards.map((reward) => {
               const canRedeem = loyaltyData.points >= reward.points;
               const isRedeeming = redeeming === reward.id;
-              
+
               return (
-                <View 
-                  key={reward.id}  
+                <View
+                  key={reward.id}
                   style={[
                    styles.rewardCarouselCard,
-                    { 
-                      backgroundColor: colors.surface, 
+                    {
+                      backgroundColor: colors.surface,
                       borderColor: canRedeem ? colors.primary + '30' : colors.surfaceBorder,
                       borderWidth: canRedeem ? 1.5 : 1,
                     }
@@ -343,7 +343,7 @@ const RewardsScreen = ({ navigation }) => {
                     <TouchableOpacity
                       style={[
                         styles.redeemBtn,
-                        { 
+                        {
                           backgroundColor: canRedeem ? colors.primary : (isDarkMode ? '#282F3D' : palette.line)
                         }
                      ]}
@@ -401,15 +401,15 @@ const RewardsScreen = ({ navigation }) => {
                    <View style={styles.timelineLeftNode}>
                       <View style={[
                        styles.timelineCircle,
-                        { 
+                        {
                           backgroundColor: isPositive ? `${colors.success}12` : `${colors.error}12`,
                          borderColor: isPositive ? colors.success : colors.error,
                         }
                       ]}>
-                        <Icon 
-                          name={isPositive ? 'arrow-up-outline' : 'gift-outline'} 
-                          size={14} 
-                          color={isPositive ? colors.success : colors.error} 
+                        <Icon
+                          name={isPositive ? 'arrow-up-outline' : 'gift-outline'}
+                          size={14}
+                          color={isPositive ? colors.success : colors.error}
                         />
                       </View>
                       {index < loyaltyData.history.slice(0, 8).length - 1 && (
@@ -503,16 +503,16 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   },
   progressFill: { height: '100%', backgroundColor: '#fff', borderRadius: 4 },
   progressText: { ...typography.labelSmall, color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginTop: spacing.sm, fontWeight: '600' },
-  
+
   statsRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xl },
   statCard: { flex: 1, padding: spacing.lg, alignItems: 'center', borderRadius: borderRadius.xl, borderWidth: 1, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)', ...shadows.sm },
   statIcon: { fontSize: 24, marginBottom: spacing.xs },
   statValue: { ...typography.headlineSmall, fontWeight: '800' },
   statLabel: { ...typography.labelSmall, fontSize: 11, marginTop: 2 },
-  
+
   section: { marginBottom: spacing.xxl },
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
-  sectionTitle: { ...typography.headlineSmall, fontWeight: '850' },
+  sectionTitle: { ...typography.headlineSmall, fontWeight: '800' },
   carouselHint: { ...typography.labelSmall, fontWeight: '700' },
 
   carouselContainer: { paddingLeft: 2, paddingRight: spacing.xl, paddingVertical: 4 },
@@ -532,7 +532,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   couponEmoji: { fontSize: 26, marginBottom: spacing.xs },
   couponTitle: { ...typography.bodyLarge, fontWeight: '800' },
   couponDesc: { ...typography.bodySmall, fontSize: 11.5, marginTop: 2, lineHeight: 16 },
-  
+
   couponDivider: {
     width: 20,
     alignItems: 'center',
@@ -587,7 +587,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   },
   earnIcon: { fontSize: 24, marginRight: spacing.md },
   earnInfo: { flex: 1 },
-  earnTitle: { ...typography.bodyLarge, fontWeight: '750' },
+  earnTitle: { ...typography.bodyLarge, fontWeight: '700' },
   earnDesc: { ...typography.bodySmall, fontSize: 12, marginTop: 2 },
   earnPoints: { ...typography.labelMedium, fontWeight: '800' },
 
@@ -606,7 +606,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   timelineVerticalLine: { width: 1.5, flex: 1, marginVertical: 4 },
   timelineContentRight: { flex: 1, paddingLeft: spacing.md, paddingBottom: spacing.md },
   historyCard: { padding: spacing.md, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)', ...shadows.sm },
-  historyHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, 
+  historyHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   historyTitle: { ...typography.bodyMedium, fontWeight: '700' },
   historyPoints: { fontSize: 15, fontWeight: '800' },
   historyDate: { ...typography.labelSmall, fontSize: 10.5, marginTop: 4 },

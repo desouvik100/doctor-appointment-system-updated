@@ -26,7 +26,7 @@ const AdminStaffScreen = ({ navigation })=>{
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState('pending'); 
+  const [filter, setFilter] = useState('pending');
 
   const fetchStaff = useCallback(async () => {
     try {
@@ -87,7 +87,8 @@ const AdminStaffScreen = ({ navigation })=>{
             await adminApi.rejectStaff(staffId, 'Rejected by admin');
             Alert.alert('Success', 'Staff rejected');
             fetchStaff();
-         } catch (error) { 
+         } catch (error) {
+
             Alert.alert('Error', error.message || 'Failed to reject staff');
          }
         },
@@ -106,9 +107,10 @@ const AdminStaffScreen = ({ navigation })=>{
     </TouchableOpacity>
   );
 
-  const renderStaff = ({ item }) => {
+  const renderStaff = ({ item }) => {
+
     const isApproved = item.approvalStatus === 'approved' || item.isApproved === true || item.approved === true;
-    
+
     return (
     <View style={[styles.staffCard, {  backgroundColor: colors.surface }]}>
       <View style={styles.staffHeader}>
@@ -122,7 +124,7 @@ const AdminStaffScreen = ({ navigation })=>{
         </View>
         <View style={[styles.statusBadge, {  backgroundColor: isApproved ? '#10B98120' : '#F59E0B20' }]}>
           <Text style={[styles.statusText, {  color: isApproved ? palette.positive : '#F59E0B' }]}>
-            {isApproved ? 'Approved' : 'Pending'} 
+            {isApproved ? 'Approved' : 'Pending'}
           </Text>
         </View>
       </View>
@@ -204,7 +206,7 @@ const AdminStaffScreen = ({ navigation })=>{
   );
 };
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: {  flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {  flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },

@@ -87,7 +87,7 @@ export const typography = {
     letterSpacing: 0.5,
   },
 
- 
+
   button: {
     fontFamily: nativeFont,
     fontWeight: '600',

@@ -16,7 +16,7 @@ import {
   Modal,
   Animated,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -54,7 +54,8 @@ const WalletScreen = ({ navigation, route }) => {
        getTransactions(),
       ]);
       setBalance(balRes?.balance || 0);
-      setTransactions(txnRes?.transactions || []);
+      setTransactions(txnRes?.transactions || []);
+
       Animated.parallel([
         fadeIn(balanceOpacity, 400),
         Animated.spring(balanceScale, {
@@ -63,9 +64,10 @@ const WalletScreen = ({ navigation, route }) => {
           friction: 7,
           useNativeDriver: true,
         }),
-     ]).start();
+     ]).start();
+
       stagger(statsAnimations, fadeIn, 100).start();
-      
+
     } catch {
       setBalance(0);
       setTransactions([]);
@@ -75,7 +77,8 @@ const WalletScreen = ({ navigation, route }) => {
     }
   }, []);
 
-  useEffect(() => { fetchWallet(); }, [fetchWallet]);
+  useEffect(() => { fetchWallet(); }, [fetchWallet]);
+
   useFocusEffect(
     useCallback(() => {
       fetchWallet();
@@ -99,7 +102,7 @@ const WalletScreen = ({ navigation, route }) => {
             await addMoney(amount, 'upi');
             setAddMoneyVisible(false);
             setAddAmount('');
-            await fetchWallet(); 
+            await fetchWallet();
             Alert.alert('Success', `₹${amount} added to your wallet`);
           } catch (err) {
     // Temporary workaround until backend is fixed
@@ -149,7 +152,6 @@ const WalletScreen = ({ navigation, route }) => {
           />
        }
       >
-  // Previous approach didn't handle edge cases properly
         <Animated.View style={{ opacity: balanceOpacity, transform: [{ scale: balanceScale }] }}>
           <LinearGradient colors={colors.gradientPrimary} style={styles.balanceCard}>
            <Text style={styles.balanceLabel}>Available Balance</Text>
@@ -162,17 +164,16 @@ const WalletScreen = ({ navigation, route }) => {
         </Animated.View>
         <View style={styles.statsRow}>
           {[
-  // TODO: Optimize this loop for large datasets
             { icon: '💸', value: transactions.filter(t => t.type === 'debit').reduce((s, t) => s + Number(t.amount), 0), label: 'Total Spent' },
             { icon: '💰', value: transactions.filter(t => t.type === 'credit').reduce((s, t) => s + Number(t.amount), 0), label: 'Total Added' },
             { icon: '🎁', value: transactions.filter(t => t.type === 'credit' && t.description?.toLowerCase().includes('cashback')).reduce((s, t) => s + Number(t.amount), 0), label: 'Cashback' },
           ].map((stat, index) => (
-            <Animated.View 
+            <Animated.View
               key={index}
               style={[
-                styles.statCard, 
-                { 
-                  backgroundColor: colors.surface, 
+                styles.statCard,
+                {
+                  backgroundColor: colors.surface,
                   borderColor: colors.surfaceBorder,
                   borderWidth: isDarkMode ? 1 : 0,
                   opacity: statsAnimations[index],
@@ -233,7 +234,8 @@ const WalletScreen = ({ navigation, route }) => {
               <TextInput
                 style={[styles.amountField, { color: colors.textPrimary }]}
                 placeholder="0"
-                placeholderTextColor={colors.textMuted} 
+                placeholderTextColor={colors.textMuted}
+
                 keyboardType="numeric"
                 value={addAmount}
                 onChangeText={setAddAmount}
@@ -303,7 +305,8 @@ const makeStyles = (colors) => StyleSheet.create({
   modalTitle: { ...typography.headlineMedium, marginBottom: spacing.xs },
   modalSubtitle: { ...typography.bodyMedium, marginBottom: spacing.xl },
   amountInput: { flexDirection: 'row', alignItems: 'center', borderRadius: borderRadius.lg, borderWidth: 1, paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
-  rupeeSign: { ...typography.headlineMedium, marginRight: spacing.sm }, 
+  rupeeSign: { ...typography.headlineMedium, marginRight: spacing.sm },
+
   amountField: { flex: 1, ...typography.displaySmall, paddingVertical: spacing.md },
   quickAmounts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.xl },
   quickAmtBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.full, borderWidth: 1 },

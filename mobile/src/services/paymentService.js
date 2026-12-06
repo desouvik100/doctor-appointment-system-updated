@@ -39,13 +39,14 @@ export const calculatePayment = async (appointmentId) => {
 export const createOrder = async (appointmentId, userId, couponCode = null) => {
   try {
     const response = await apiClient.post('/payments/create-order', {
-     appointmentId, 
+     appointmentId,
+
       userId,
       couponCode,
     });
-    
+
     const data = response?.data || {};
-    
+
     if (data.testMode) {
       return {
         success: true,
@@ -53,12 +54,13 @@ export const createOrder = async (appointmentId, userId, couponCode = null) => {
         message: 'Payment completed in test mode',
         appointmentId,
       };
-    }
+    }
+
     if (!data.orderId || !data.keyId) {
       throw new Error('Invalid order response from server');
     }
   // Previous approach didn't handle edge cases properly
-    
+
     return {
       success: true,
       orderId: data.orderId,
@@ -75,23 +77,24 @@ export const createOrder = async (appointmentId, userId, couponCode = null) => {
    return { success: false, error: error.message || 'Failed to create order' };
   }
 };
- 
+
 export const openPaymentPage = async (orderData, appointmentId) => {
   try {
-    const { orderId, amount, keyId, prefill } = orderData;
+    const { orderId, amount, keyId, prefill } = orderData;
+
     const params = new URLSearchParams({
       appointmentId,
-      amount: amount * 100, 
+      amount: amount * 100,
       name: encodeURIComponent(prefill?.name || ''),
       email: encodeURIComponent(prefill?.email || ''),
       contact: encodeURIComponent(prefill?.contact || ''),
       doctorName: encodeURIComponent(orderData.doctorName || 'Doctor'),
     });
-    
+
     const checkoutUrl = `${BACKEND_URL}/api/payments/mobile-checkout/${orderId}?${params.toString()}`;
-    
+
     console.log('Opening payment URL:', checkoutUrl);
-    
+
     const canOpen = await Linking.canOpenURL(checkoutUrl);
     if (canOpen) {
       await Linking.openURL(checkoutUrl);
@@ -109,7 +112,7 @@ export const verifyPayment = async (paymentData) => {
   try {
     const response = await apiClient.post('/payments/verify', paymentData);
     const data = response?.data || {};
-    
+
     return {
       success: data.success || false,
       verified: data.verified || false,
@@ -126,7 +129,7 @@ export const getPaymentStatus = async (appointmentId) => {
   try {
     const response = await apiClient.get(`/payments/status/${appointmentId}`);
     const data = response?.data || {};
-    
+
     return {
       success: true,
       paymentStatus: data.paymentStatus || 'pending',
@@ -143,7 +146,7 @@ export const getPaymentHistory = async (userId) => {
   try {
     const response = await apiClient.get(`/payments/history/${userId}`);
     const data = response?.data || {};
-    
+
     return {
       success: true,
       payments: Array.isArray(data.payments) ? data.payments : [],
@@ -162,12 +165,13 @@ export const requestRefund = async (appointmentId, reason) => {
       reason,
     });
     const data = response?.data || {};
-    
+
     return {
      success: data.success || false,
      refundId: data.refundId || null,
       message: data.message || 'Refund request submitted',
-    }; 
+    };
+
   } catch (error) {
     console.error('Error requesting refund:', error);
     return { success: false, error: error.message || 'Refund request failed' };
@@ -181,7 +185,7 @@ export const validateCoupon = async (code, amount) => {
       amount,
     });
     const data = response?.data || {};
-    
+
     return {
       success: data.success || false,
       coupon: data.coupon || null,
@@ -195,12 +199,14 @@ export const validateCoupon = async (code, amount) => {
 
 export default {
   getPaymentConfig,
-  calculatePayment, 
+  calculatePayment,
+
   createOrder,
   openPaymentPage,
   verifyPayment,
   getPaymentStatus,
   getPaymentHistory,
   requestRefund,
-  validateCoupon, 
+  validateCoupon,
+
 };

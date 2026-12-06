@@ -57,7 +57,8 @@ let AdminCouponsScreen = ({ navigation }) => {
       fetchCoupons();
     } catch (error) {
       Alert.alert('Error', error.message || 'Failed to create coupon');
-    } 
+    }
+
   };
 
   const handleDeleteCoupon = async (couponId) => {
@@ -85,7 +86,8 @@ let AdminCouponsScreen = ({ navigation }) => {
           <Text style={[styles.statusText, { color: item.isActive ? palette.positive : palette.critical }]}>
             {item.isActive ? 'Active' : 'Inactive'}
           </Text>
-        </View> 
+        </View>
+
       </View>
       <View style={styles.couponDetails}>
         <Text style={[styles.discountText, { color: colors.textPrimary }]}>
@@ -134,14 +136,16 @@ let AdminCouponsScreen = ({ navigation }) => {
 
       <FlatList
         data={coupons}
-        renderItem={renderCoupon} 
+        renderItem={renderCoupon}
+
         keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>🎫</Text>
-            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No coupons found</Text> 
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No coupons found</Text>
+
          </View>
         }
       />

@@ -26,11 +26,12 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchAppointment = useCallback(async () => {
-    try {
-      const data = await staffApi.getAppointmentBilling(appointmentId).catch(() => null); 
+    try {
+
+      const data = await staffApi.getAppointmentBilling(appointmentId).catch(() => null);
+
       setAppointment(data?.appointment || data);
     } catch (error) {
-    // FIXME: proper error handling needed
       console.log('Error fetching appointment:', error.message);
     } finally {
       setLoading(false);
@@ -105,7 +106,8 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
   }
 
   if (!appointment) {
-    return ( 
+    return (
+
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -119,13 +121,14 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
           <Text style={[styles.emptyText, {  color: colors.textSecondary }]}>Appointment not found</Text>
         </View>
      </View>
-    ); 
+    );
+
   }
 
   return (
    <View style={[styles.container, {  backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
@@ -133,7 +136,8 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
        <Text style={[styles.headerTitle, {  color: colors.textPrimary }]}>Appointment Details</Text>
         <View style={styles.headerRight} />
       </View>
- 
+
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.coral} />}
@@ -144,7 +148,8 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
             {appointment.status?.toUpperCase() || 'PENDING'}
           </Text>
         </View>
-        <View style={[styles.card, { backgroundColor: colors.surface }]}> 
+        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+
           <View style={styles.cardHeader}>
             <Text style={styles.cardIcon}>📅</Text>
             <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Schedule</Text>
@@ -169,7 +174,6 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
           </Text>
         </View>
 
-  // Old implementation - keeping for reference
 
         <View style={[styles.card, { backgroundColor: colors.surface }]}>
           <View style={styles.cardHeader}>
@@ -183,7 +187,8 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
             {appointment.doctor?.specialization || 'General'} • ₹{appointment.doctor?.consultationFee || 'N/A'}
           </Text>
         </View>
-        {appointment.notes && ( 
+        {appointment.notes && (
+
           <View style={[styles.card, {  backgroundColor: colors.surface }]}>
             <View style={styles.cardHeader}>
               <Text style={styles.cardIcon}>📝</Text>
@@ -208,7 +213,7 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
                 )}
               </TouchableOpacity>
             )}
-            
+
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: palette.info }]}
               onPress={handleReschedule}
@@ -216,7 +221,7 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
               <Text style={styles.actionIcon}>📅</Text>
               <Text style={styles.actionText}>Reschedule</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: palette.critical }]}
               onPress={handleCancel}
@@ -237,11 +242,9 @@ const styles = StyleSheet.create({
   header: {  flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: {  width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: {  fontSize: 24 },
-  // @deprecated - use new API
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
   headerRight: {  width: 40 },
   scrollContent: {  paddingHorizontal: spacing.xl, paddingBottom: 100 },
-    // console.log('todo: remove this')
   statusBadge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.full, marginBottom: spacing.lg },
   statusDot: {  width: 8, height: 8, borderRadius: 4, marginRight: spacing.sm },
   statusText: { ...typography.labelMedium, fontWeight: '600' },

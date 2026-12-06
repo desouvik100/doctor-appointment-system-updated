@@ -8,7 +8,9 @@ const { sendNewDoctorRegistrationAlert } = require('../services/adminEmailServic
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
 const { verifyClinicAccess, verifyDoctorAccess } = require('../middleware/clinicIsolation');
 const cacheService = require('../services/cacheService');
-let router = express.Router();
+let router = express.Router();
+
+
 router.get('/me', verifyToken, async (req, res) => {
   try {
     const doctorId = req.user.id || req.user.userId;
@@ -26,7 +28,8 @@ router.get('/me', verifyToken, async (req, res) => {
     console.error('Get doctor profile error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.put('/me', verifyToken, async (req, res) => {
   try {
     const doctorId = req.user.id || req.user.userId;
@@ -64,7 +67,8 @@ router.put('/me', verifyToken, async (req, res) => {
     console.error('Update doctor profile error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/earnings', verifyToken, async (req, res) => {
   try {
    const doctorId = req.user.id || req.user.userId;
@@ -95,7 +99,8 @@ router.get('/earnings', verifyToken, async (req, res) => {
     console.error('Get doctor earnings error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/stats', verifyToken, async (req, res) => {
   try {
     const doctorId = req.user.id || req.user.userId;
@@ -151,7 +156,8 @@ router.get('/stats', verifyToken, async (req, res) => {
     console.error('Get doctor stats error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/patients', verifyToken, async (req, res) => {
   try {
     const doctorId = req.user.id || req.user.userId;
@@ -178,7 +184,8 @@ router.get('/patients', verifyToken, async (req, res) => {
     console.error('Get doctor patients error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/appointments', verifyToken, async (req, res) => {
   try {
     const doctorId = req.user.id || req.user.userId;
@@ -219,7 +226,8 @@ router.get('/appointments', verifyToken, async (req, res) => {
     console.error('Get doctor appointments error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 const logDoctorOperation = async (req, action, doctor, details = {}) => {
   try {
     await aiSecurityService.analyzeActivity({
@@ -242,19 +250,20 @@ const logDoctorOperation = async (req, action, doctor, details = {}) => {
 router.get('/summary', async (req, res) => {
   try {
     const totalDoctors = await Doctor.countDocuments({ isActive: true });
-    const availableDoctors = await Doctor.countDocuments({ 
-      isActive: true, 
-      availability: 'Available' 
-    });
+    const availableDoctors = await Doctor.countDocuments({
+      isActive: true,
+      availability: 'Available'
+    });
+
     const bySpecialization = await Doctor.aggregate([
       { $match: { isActive: true } },
-      { $group: { 
-        _id: '$specialization', 
-        count: { $sum: 1 } 
+      { $group: {
+        _id: '$specialization',
+        count: { $sum: 1 }
       }},
       { $sort: { count: -1 } }
     ]);
-    
+
    res.json({
       totalDoctors,
       availableDoctors,
@@ -271,17 +280,17 @@ router.get('/summary', async (req, res) => {
 
 router.get('/', async (req, res) => {
   try {
-    const { 
-      specialization, 
-      city, 
-      minFee, 
-     maxFee, 
-      minRating, 
+    const {
+      specialization,
+      city,
+      minFee,
+     maxFee,
+      minRating,
      availability,
       search,
       sortBy = 'name',
      sortOrder = 'asc'
-    } = req.query;
+    } = req.query;
     const cacheKey = `doctors:list:v2:${JSON.stringify(req.query)}`;
     const cached = await cacheService.get(cacheKey);
     if (cached) {
@@ -290,7 +299,9 @@ router.get('/', async (req, res) => {
 
     const query = { isActive: true };
     if (specialization) query.specialization = specialization;
-    if (availability) query.availability = availability;
+    if (availability) {
+      query.availability = availability === 'today' ? 'Available' : availability;
+    }
     if (minRating) query.rating = { $gte: parseFloat(minRating) };
     if (minFee || maxFee) {
       query.consultationFee = {};
@@ -306,12 +317,13 @@ router.get('/', async (req, res) => {
 
    let doctors = await Doctor.find(query)
       .populate('clinicId', 'name address city phone')
-      .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 });
+      .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 });
+
     if (city) {
       doctors = doctors.filter(d => d.clinicId?.city?.toLowerCase().includes(city.toLowerCase()));
     }
     await cacheService.set(cacheKey, doctors, 30);
-    
+
     res.json(doctors);
   } catch (error) {
     console.error('Error fetching doctors:', error);
@@ -326,7 +338,8 @@ router.get('/nearby', async (req, res) => {
       return res.status(400).json({ message: 'City is required' });
     }
 
-    const Clinic = require('../models/Clinic');
+    const Clinic = require('../models/Clinic');
+
     const clinics = await Clinic.find({
       $or: [
         { city: { $regex: city, $options: 'i' } },
@@ -363,7 +376,8 @@ router.get('/nearby', async (req, res) => {
     console.error('Error fetching nearby doctors:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/specializations/list', async (req, res) => {
   try {
    const specializations = await Doctor.distinct('specialization', { isActive: true });
@@ -374,26 +388,30 @@ router.get('/specializations/list', async (req, res) => {
 });
 router.get('/online-status', async (req, res) => {
   try {
-    const { doctorIds } = req.query;
+    const { doctorIds } = req.query;
+
     if (!doctorIds || doctorIds.trim() === '') {
       return res.json({ success: true, status: {} });
-    }
+    }
+
    const offlineThreshold = new Date(Date.now() - 2 * 60 * 1000);
 
     let query = { isActive: true };
-    const ids = doctorIds.split(',').filter(id => {
+    const ids = doctorIds.split(',').filter(id => {
+
       return id && /^[0-9a-fA-F]{24}$/.test(id.trim());
     });
-    
+
    if (ids.length === 0) {
       return res.json({ success: true, status: {} });
     }
-    
+
     query._id = { $in: ids };
-    
+
     const doctors = await Doctor.find(query)
       .select('_id name isOnline lastActiveAt')
-      .lean();
+      .lean();
+
     const statusMap = {};
     doctors.forEach(doc => {
       const isReallyOnline = doc.isOnline && doc.lastActiveAt && new Date(doc.lastActiveAt) > offlineThreshold;
@@ -402,41 +420,46 @@ router.get('/online-status', async (req, res) => {
         lastActiveAt: doc.lastActiveAt
       };
     });
-    
+
     res.json({ success: true, status: statusMap });
   } catch (error) {
     console.error('Error fetching online status:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch status' });
   }
-});
+});
+
 router.get('/:id', async (req, res) => {
   try {
+    if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid doctor ID format' });
+    }
     const doctor = await Doctor.findById(req.params.id)
       .populate('clinicId', 'name address city phone');
-    
+
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
-    
+
     res.json(doctor);
   } catch (error) {
     console.error('Error fetching doctor:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/clinic/:clinicId', async (req, res) => {
   try {
-    const doctors = await Doctor.find({ 
-      clinicId: req.params.clinicId, 
-      isActive: true 
+    const doctors = await Doctor.find({
+      clinicId: req.params.clinicId,
+      isActive: true
     }).sort({ name: 1 });
-    
+
     res.json(doctors);
   } catch (error) {
     console.error('Error fetching doctors by clinic:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
 router.post('/', require('../middleware/rateLimiter').registrationLimiter, async (req, res) => {
   try {
     const {
@@ -466,10 +489,12 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
       }
     }
 
-    let finalClinicId = clinicId;
+    let finalClinicId = clinicId;
+
     if (!clinicId && clinicName) {
       let clinic = await Clinic.findOne({ name: { $regex: new RegExp(`^${clinicName}$`, 'i') } });
-      if (!clinic) {
+      if (!clinic) {
+
         clinic = new Clinic({
          name: clinicName,
           address: 'Address to be updated',
@@ -481,7 +506,7 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
         console.log('✅ Created new clinic:', clinic._id);
       }
      finalClinicId = clinic._id;
-    }
+    }
     if (finalClinicId) {
       const clinic = await Clinic.findById(finalClinicId);
       if (!clinic) {
@@ -489,7 +514,8 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
      }
     } else {
       return res.status(400).json({ message: 'No clinic assigned. Please contact admin to assign you to a clinic first.' });
-    }
+    }
+
     let hashedPassword = null;
     if (password) {
       hashedPassword = await bcrypt.hash(password, 12);
@@ -506,7 +532,8 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
       experience: experience || 0,
      qualification: qualification || 'MBBS',
       password: hashedPassword,
-     approvalStatus: 'pending', 
+     approvalStatus: 'pending',
+
       termsAccepted: true,
       termsAcceptedAt: new Date(),
       privacyPolicyAccepted: true,
@@ -514,11 +541,12 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
     });
 
     await doctor.save();
-    
+
    const populatedDoctor = await Doctor.findById(doctor._id)
       .populate('clinicId', 'name address city phone');
-    
-    console.log('✅ Doctor created with pending status:', doctor.name);
+
+    console.log('✅ Doctor created with pending status:', doctor.name);
+
     sendNewDoctorRegistrationAlert({
       name: doctor.name,
      email: doctor.email,
@@ -528,7 +556,7 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
       consultationFee: doctor.consultationFee,
       location: populatedDoctor.clinicId?.city || 'N/A'
     }).catch(err => console.error('Failed to send doctor registration alert:', err));
-    
+
     res.status(201).json({
       ...populatedDoctor.toObject(),
       message: 'Doctor registration submitted. Awaiting admin approval.'
@@ -537,7 +565,8 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
     console.error('Error creating doctor:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.put('/:id', verifyToken, async (req, res) => {
   try {
     const {
@@ -554,7 +583,8 @@ router.put('/:id', verifyToken, async (req, res) => {
       languages,
       education,
       awards
-    } = req.body;
+    } = req.body;
+
     const requestingUser = req.user;
     if (
       requestingUser.role !== 'admin' &&
@@ -586,8 +616,9 @@ router.put('/:id', verifyToken, async (req, res) => {
 
     if (!doctor) {
      return res.status(404).json({ message: 'Doctor not found' });
-    }
-    await logDoctorOperation(req, 'update_profile', doctor, { fields: Object.keys(updateData) });
+    }
+
+    await logDoctorOperation(req, 'update_profile', doctor, { fields: Object.keys(updateData) });
     await cacheService.del(`doctors:list:v2:*`);
 
     res.json(doctor);
@@ -595,11 +626,13 @@ router.put('/:id', verifyToken, async (req, res) => {
     console.error('Error updating doctor:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.delete('/:id', verifyTokenWithRole(['admin', 'doctor']), async (req, res) => {
-  try {
+  try {
+
     const doctorToDelete = await Doctor.findById(req.params.id);
-    
+
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
       { isActive: false },
@@ -616,7 +649,11 @@ router.delete('/:id', verifyTokenWithRole(['admin', 'doctor']), async (req, res)
     console.error('Error deleting doctor:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
+
+
+
 router.get('/admin/pending', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const pendingDoctors = await Doctor.find({ approvalStatus: 'pending' })
@@ -628,18 +665,20 @@ router.get('/admin/pending', verifyTokenWithRole(['admin']), async (req, res) =>
     console.error('Error fetching pending doctors:', error);
    res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.put('/:id/approve', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const doctor = await Doctor.findById(req.params.id);
-    
+
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
    }
 
     doctor.approvalStatus = 'approved';
     doctor.approvedAt = new Date();
-    await doctor.save();
+    await doctor.save();
+
     try {
       const auditService = require('../services/auditService');
       await auditService.doctorApproved(doctor, req.user || { name: 'Admin', role: 'admin' }, req);
@@ -656,19 +695,21 @@ router.put('/:id/approve', verifyTokenWithRole(['admin']), async (req, res) => {
     console.error('Error approving doctor:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.put('/:id/reject', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { reason } = req.body;
     const doctor = await Doctor.findById(req.params.id);
-    
+
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
 
     doctor.approvalStatus = 'rejected';
    doctor.rejectionReason = reason || 'No reason provided';
-    await doctor.save();
+    await doctor.save();
+
     try {
       const auditService = require('../services/auditService');
       await auditService.doctorRejected(doctor, req.user || { name: 'Admin', role: 'admin' }, reason, req);
@@ -682,10 +723,11 @@ router.put('/:id/reject', verifyTokenWithRole(['admin']), async (req, res) => {
     console.error('Error rejecting doctor:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/admin/check-emails', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
-    const doctorsWithoutEmail = await Doctor.find({ 
+    const doctorsWithoutEmail = await Doctor.find({
       $or: [
        { email: { $exists: false } },
         { email: null },
@@ -713,11 +755,12 @@ router.get('/admin/check-emails', verifyTokenWithRole(['admin']), async (req, re
     console.error('Error checking doctor emails:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.put('/:id/email', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { email } = req.body;
-    
+
     if (!email) {
       return res.status(400).json({ message: 'Email is required' });
     }
@@ -744,72 +787,75 @@ router.put('/:id/email', verifyTokenWithRole(['admin']), async (req, res) => {
     console.error('Error updating doctor email:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
-});
+});
+
 router.get('/:id/schedule', async (req, res) => {
   try {
     const doctor = await Doctor.findById(req.params.id)
       .select('name weeklySchedule specialDates consultationSettings consultationFee');
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    
+
     res.json({ success: true, schedule: doctor });
   } catch (error) {
     console.error('Error fetching schedule:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch schedule' });
   }
-});
+});
+
 router.put('/:id/schedule', verifyToken, async (req, res) => {
   try {
     const { weeklySchedule, consultationSettings, consultationDuration } = req.body;
-    
+
     const updateData = {};
     if (weeklySchedule) updateData.weeklySchedule = weeklySchedule;
     if (consultationSettings) updateData.consultationSettings = consultationSettings;
    if (consultationDuration) updateData.consultationDuration = consultationDuration;
-    
+
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
       { $set: updateData },
       { new: true }
     ).select('name weeklySchedule consultationSettings consultationDuration');
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    
+
     res.json({ success: true, message: 'Schedule updated successfully', doctor });
   } catch (error) {
     console.error('Error updating schedule:', error);
     res.status(500).json({ success: false, message: 'Failed to update schedule' });
   }
-});
+});
+
 router.put('/:id/consultation-duration', verifyToken, async (req, res) => {
   try {
     const { consultationDuration } = req.body;
-    
+
    if (!consultationDuration || consultationDuration < 10 || consultationDuration > 120) {
-     return res.status(400).json({ 
-        success: false, 
-       message: 'Consultation duration must be between 10 and 120 minutes' 
+     return res.status(400).json({
+        success: false,
+       message: 'Consultation duration must be between 10 and 120 minutes'
       });
     }
-    
+
    const doctor = await Doctor.findByIdAndUpdate(
      req.params.id,
       { $set: { consultationDuration } },
       { new: true }
    ).select('name consultationDuration');
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    
-   res.json({ 
-      success: true, 
-      message: `Consultation duration updated to ${consultationDuration} minutes`, 
-      doctor 
+
+   res.json({
+      success: true,
+      message: `Consultation duration updated to ${consultationDuration} minutes`,
+      doctor
     });
   } catch (error) {
     console.error('Error updating consultation duration:', error);
@@ -819,11 +865,11 @@ router.put('/:id/consultation-duration', verifyToken, async (req, res) => {
 router.post('/:id/special-dates', verifyToken, async (req, res) => {
   try {
     const { date, isAvailable, reason, slots } = req.body;
-    
+
     if (!date) {
       return res.status(400).json({ success: false, message: 'Date is required' });
     }
-    
+
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
       {
@@ -838,11 +884,11 @@ router.post('/:id/special-dates', verifyToken, async (req, res) => {
       },
       { new: true }
     ).select('specialDates');
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    
+
     res.json({ success: true, message: 'Special date added', specialDates: doctor.specialDates });
   } catch (error) {
     console.error('Error adding special date:', error);
@@ -856,33 +902,60 @@ router.delete('/:id/special-dates/:dateId', verifyToken, async (req, res) => {
       { $pull: { specialDates: { _id: req.params.dateId } } },
       { new: true }
     ).select('specialDates');
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    
+
    res.json({ success: true, message: 'Special date removed', specialDates: doctor.specialDates });
   } catch (error) {
     console.error('Error removing special date:', error);
     res.status(500).json({ success: false, message: 'Failed to remove special date' });
   }
-});
+});
+
 router.get('/:id/available-slots', async (req, res) => {
   try {
-    const { date } = req.query;
+    const { date, consultationType } = req.query;
     if (!date) {
       return res.status(400).json({ success: false, message: 'Date is required' });
-   }
+    }
+    if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID format' });
+    }
 
     const doctor = await Doctor.findById(req.params.id)
-      .select('weeklySchedule specialDates consultationSettings consultationFee');
+      .select('weeklySchedule specialDates blockedDays bookingControls consultationSettings consultationFee');
 
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    const requestedDate = new Date(date);
-    const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][requestedDate.getDay()];
+    const isoDateMatch = typeof date === 'string' && date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const requestedDate = isoDateMatch
+      ? new Date(Number(isoDateMatch[1]), Number(isoDateMatch[2]) - 1, Number(isoDateMatch[3]))
+      : new Date(date);
+    requestedDate.setHours(0, 0, 0, 0);
+
+    if (Number.isNaN(requestedDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid date format' });
+    }
+
+    const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][requestedDate.getDay()];
+
+    const blockedDay = (doctor.blockedDays || []).find(bd => {
+      const bdDate = new Date(bd.date || bd);
+      return !Number.isNaN(bdDate.getTime()) && bdDate.toDateString() === requestedDate.toDateString();
+    });
+    if (blockedDay) {
+      return res.json({
+        success: true,
+        available: false,
+        reason: blockedDay.reason || 'Doctor unavailable on this date',
+        slots: []
+      });
+    }
+
     const specialDate = doctor.specialDates?.find(sd => {
       const sdDate = new Date(sd.date);
       return sdDate.toDateString() === requestedDate.toDateString();
@@ -906,14 +979,15 @@ router.get('/:id/available-slots', async (req, res) => {
       daySchedule = doctor.weeklySchedule?.[dayOfWeek];
     }
 
-    if (!daySchedule?.isAvailable) {
+    if (daySchedule && daySchedule.isAvailable === false) {
       return res.json({
         success: true,
         available: false,
         reason: `Doctor not available on ${dayOfWeek}s`,
         slots: []
       });
-    }
+    }
+
     const Appointment = require('../models/Appointment');
     const startOfDay = new Date(requestedDate);
     startOfDay.setHours(0, 0, 0, 0);
@@ -923,41 +997,107 @@ router.get('/:id/available-slots', async (req, res) => {
     const bookedAppointments = await Appointment.find({
       doctorId: req.params.id,
       date: { $gte: startOfDay, $lte: endOfDay },
-      status: { $nin: ['cancelled'] }
+      status: { $in: ['pending', 'confirmed', 'in_progress'] }
     }).select('time');
 
-    const bookedTimes = new Set(bookedAppointments.map(a => a.time));
-    const slots = [];
-    const slotDuration = doctor.consultationSettings?.slotDuration || 15;
-    const bufferTime = doctor.consultationSettings?.bufferTime || 5;
+    const normalizeTime24 = (raw) => {
+      if (!raw || typeof raw !== 'string') return '';
+      const trimmed = raw.trim();
+      const ampmMatch = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (ampmMatch) {
+        let h = Number(ampmMatch[1]);
+        const m = ampmMatch[2];
+        const p = ampmMatch[3].toUpperCase();
+        if (p === 'AM') h = h === 12 ? 0 : h;
+        else h = h === 12 ? 12 : h + 12;
+        return `${String(h).padStart(2, '0')}:${m}`;
+      }
+      const h24 = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+      return h24 ? `${String(Number(h24[1])).padStart(2, '0')}:${h24[2]}` : trimmed;
+    };
 
-    (daySchedule.slots || []).forEach(slot => {
-      if (!slot.startTime || !slot.endTime) return;
+    const bookedTimes = new Set(bookedAppointments.map(a => normalizeTime24(a.time)).filter(Boolean));
+    const settings = doctor.consultationSettings || {};
+    const defaultDuration = settings.slotDuration || 15;
+    const bufferTime = settings.bufferTime ?? 5;
 
-      const [startHour, startMin] = slot.startTime.split(':').map(Number);
-      const [endHour, endMin] = slot.endTime.split(':').map(Number);
+    const now = new Date();
+    const isToday = requestedDate.toDateString() === now.toDateString();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-      let currentTime = startHour * 60 + startMin;
-      const endTime = endHour * 60 + endMin;
+    const slotMap = new Map();
+    const pushWindowSlots = (startTimeStr, endTimeStr, duration, slotType) => {
+      if (!startTimeStr || !endTimeStr) return;
+      const [startHour, startMin] = startTimeStr.split(':').map(Number);
+      const [endHour, endMin] = endTimeStr.split(':').map(Number);
+      if (Number.isNaN(startHour) || Number.isNaN(endHour)) return;
 
-     while (currentTime + slotDuration <= endTime) {
+      let currentTime = startHour * 60 + (startMin || 0);
+      const endTime = endHour * 60 + (endMin || 0);
+      const step = Math.max(5, Number(duration) || defaultDuration);
+
+      while (currentTime + step <= endTime) {
         const hour = Math.floor(currentTime / 60);
         const min = currentTime % 60;
-        const timeStr = `${hour.toString().padStart(2, '0')}:${min.toString().padStart(2, '0')}`;
+        const timeStr = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        const isPast = isToday && currentTime <= nowMinutes + 5;
+        const isBooked = bookedTimes.has(timeStr);
 
-        slots.push({
-          time: timeStr,
-          type: slot.type || 'both',
-          available: !bookedTimes.has(timeStr)
-        });
+        if (slotMap.has(timeStr)) {
+          const existing = slotMap.get(timeStr);
+          if (existing.type !== slotType) {
+            existing.type = 'both';
+          }
+          existing.available = existing.available && !isPast && !isBooked;
+        } else {
+          slotMap.set(timeStr, {
+            time: timeStr,
+            type: slotType,
+            available: !isPast && !isBooked
+          });
+        }
 
-        currentTime += slotDuration + bufferTime;
+        currentTime += step + Number(bufferTime || 0);
       }
-    });
+    };
+
+    const clinicEnabled = settings.inClinicConsultationEnabled !== false && !doctor.bookingControls?.clinicBookingPaused;
+    const virtualEnabled = settings.virtualConsultationEnabled !== false && !doctor.bookingControls?.onlineBookingPaused;
+
+    if (daySchedule?.slots && daySchedule.slots.length > 0) {
+      daySchedule.slots.forEach(slot => {
+        pushWindowSlots(slot.startTime, slot.endTime, defaultDuration, slot.type || 'both');
+      });
+    } else {
+      if (clinicEnabled) {
+        pushWindowSlots(
+          settings.inClinicStartTime || '09:00',
+          settings.inClinicEndTime || '19:00',
+          settings.inClinicSlotDuration || 30,
+          'in-clinic'
+        );
+      }
+      if (virtualEnabled) {
+        pushWindowSlots(
+          settings.virtualStartTime || '08:00',
+          settings.virtualEndTime || '20:00',
+          settings.virtualSlotDuration || 20,
+          'virtual'
+        );
+      }
+    }
+
+    let slots = Array.from(slotMap.values()).sort((a, b) => a.time.localeCompare(b.time));
+    if (consultationType === 'online' || consultationType === 'virtual') {
+      slots = slots.filter(s => ['virtual', 'online', 'both'].includes(s.type));
+    } else if (consultationType === 'in_person' || consultationType === 'in-clinic' || consultationType === 'clinic') {
+      slots = slots.filter(s => ['in-clinic', 'clinic', 'both'].includes(s.type));
+    }
+
     res.json({
       success: true,
-      available: true,
-     isSpecialDate,
+      available: slots.length > 0 || clinicEnabled || virtualEnabled,
+      isSpecialDate,
       dayOfWeek,
       slots,
       consultationFee: doctor.consultationFee,
@@ -968,39 +1108,42 @@ router.get('/:id/available-slots', async (req, res) => {
     console.error('Error fetching available slots:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch available slots' });
   }
-});
+});
+
 router.get('/:id/calendar', async (req, res) => {
   try {
     const { month, year } = req.query;
     const currentDate = new Date();
     const targetMonth = parseInt(month) || currentDate.getMonth();
     const targetYear = parseInt(year) || currentDate.getFullYear();
-    
+
     const doctor = await Doctor.findById(req.params.id)
       .select('weeklySchedule specialDates consultationSettings');
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
-    }
+    }
+
     const firstDay = new Date(targetYear, targetMonth, 1);
    const lastDay = new Date(targetYear, targetMonth + 1, 0);
     const calendarDays = [];
-    
+
     for (let d = new Date(firstDay); d <= lastDay; d.setDate(d.getDate() + 1)) {
       const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][d.getDay()];
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = d.toISOString().split('T')[0];
+
       const specialDate = doctor.specialDates?.find(sd => {
         const sdDate = new Date(sd.date);
         return sdDate.toDateString() === d.toDateString();
       });
-      
+
       let dayInfo = {
         date: dateStr,
         dayOfWeek,
         isToday: d.toDateString() === currentDate.toDateString(),
         isPast: d < currentDate && d.toDateString() !== currentDate.toDateString()
       };
-      
+
       if (specialDate) {
         dayInfo.isSpecialDate = true;
         dayInfo.isAvailable = specialDate.isAvailable;
@@ -1012,10 +1155,10 @@ router.get('/:id/calendar', async (req, res) => {
        dayInfo.isAvailable = weeklyDay?.isAvailable || false;
         dayInfo.slots = weeklyDay?.slots || [];
       }
-      
+
      calendarDays.push(dayInfo);
     }
-    
+
     res.json({
       success: true,
       month: targetMonth,
@@ -1027,44 +1170,47 @@ router.get('/:id/calendar', async (req, res) => {
     console.error('Error fetching calendar:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch calendar' });
   }
-});
+});
+
+
 router.post('/:id/heartbeat', verifyToken, async (req, res) => {
   try {
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
-      { 
-        isOnline: true, 
+      {
+        isOnline: true,
         lastActiveAt: new Date(),
         onlineStatusUpdatedAt: new Date()
      },
       { new: true }
     );
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    
+
     res.json({ success: true, isOnline: true });
   } catch (error) {
     console.error('Error updating heartbeat:', error);
     res.status(500).json({ success: false, message: 'Failed to update status' });
   }
-});
+});
+
 router.post('/:id/go-offline', verifyToken, async (req, res) => {
   try {
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
-      { 
+      {
         isOnline: false,
         onlineStatusUpdatedAt: new Date()
       },
       { new: true }
     );
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    
+
     res.json({ success: true, isOnline: false });
   } catch (error) {
     console.error('Error setting offline:', error);
@@ -1076,15 +1222,16 @@ router.get('/:id/online-status', async (req, res) => {
     const doctor = await Doctor.findById(req.params.id)
       .select('isOnline lastActiveAt name')
       .lean();
-    
+
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
-    }
+    }
+
     const offlineThreshold = new Date(Date.now() - 2 * 60 * 1000);
     const isReallyOnline = doctor.isOnline && doctor.lastActiveAt && new Date(doctor.lastActiveAt) > offlineThreshold;
-    
-    res.json({ 
-      success: true, 
+
+    res.json({
+      success: true,
       isOnline: isReallyOnline,
       lastActiveAt: doctor.lastActiveAt
    });
@@ -1092,7 +1239,8 @@ router.get('/:id/online-status', async (req, res) => {
     console.error('Error fetching online status:', error);
    res.status(500).json({ success: false, message: 'Failed to fetch status' });
   }
-});
+});
+
 
 router.get('/:id/patients', async (req, res) => {
   try {
@@ -1101,25 +1249,27 @@ router.get('/:id/patients', async (req, res) => {
     const User = require('../models/User');
     const appointments = await Appointment.find({ doctorId: doctorId })
       .select('userId')
-      .lean();
+      .lean();
+
    const patientIds = [...new Set(appointments.map(a => a.userId?.toString()).filter(Boolean))];
-    
+
     if (patientIds.length === 0) {
       return res.json({ success: true, patients: [], total: 0 });
-    }
+    }
+
     const patients = await User.find({ _id: { $in: patientIds } })
       .select('name email phone profilePhoto bloodType dateOfBirth gender createdAt')
       .lean();
     const patientsWithStats = await Promise.all(patients.map(async (patient) => {
-      const appointmentCount = await Appointment.countDocuments({ 
-        doctorId: doctorId, 
-        userId: patient._id 
+      const appointmentCount = await Appointment.countDocuments({
+        doctorId: doctorId,
+        userId: patient._id
       });
-      const lastAppointment = await Appointment.findOne({ 
-        doctorId: doctorId, 
-        userId: patient._id 
+      const lastAppointment = await Appointment.findOne({
+        doctorId: doctorId,
+        userId: patient._id
       }).sort({ date: -1 }).select('date status').lean();
-      
+
       return {
         ...patient,
         appointmentCount,
@@ -1127,11 +1277,11 @@ router.get('/:id/patients', async (req, res) => {
         lastVisitStatus: lastAppointment?.status
       };
     }));
-    
-    res.json({ 
-      success: true, 
-      patients: patientsWithStats, 
-      total: patientsWithStats.length 
+
+    res.json({
+      success: true,
+      patients: patientsWithStats,
+      total: patientsWithStats.length
     });
   } catch (error) {
     console.error('Error fetching doctor patients:', error);

@@ -4,7 +4,7 @@ import { palette } from '../theme/palette';
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, StatusBar } from 'react-native';
 import Svg, { Path, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const SplashScreen = ({ onFinish }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -14,32 +14,39 @@ const SplashScreen = ({ onFinish }) => {
   const glowAnim = useRef(new Animated.Value(0.3)).current;
   const textFade = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
+  useEffect(() => {
+
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
       Animated.spring(scaleAnim, { toValue: 1, tension: 50, friction: 8, useNativeDriver: true }),
-    ]).start();
+    ]).start();
+
     Animated.loop(
       Animated.timing(ecgAnim, { toValue: 1, duration: 2000, easing: Easing.linear, useNativeDriver: true })
-    ).start();
+    ).start();
+
     Animated.loop(
       Animated.sequence([
         Animated.timing(heartScale, { toValue: 1.2, duration: 150, useNativeDriver: true }),
         Animated.timing(heartScale, { toValue: 1, duration: 150, useNativeDriver: true }),
         Animated.timing(heartScale, { toValue: 1.15, duration: 100, useNativeDriver: true }),
-        Animated.timing(heartScale, { toValue: 1, duration: 100, useNativeDriver: true }), 
+        Animated.timing(heartScale, { toValue: 1, duration: 100, useNativeDriver: true }),
+
         Animated.delay(600),
       ])
-    ).start();
+    ).start();
+
     Animated.loop(
       Animated.sequence([
         Animated.timing(glowAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
         Animated.timing(glowAnim, { toValue: 0.3, duration: 800, useNativeDriver: true }),
       ])
-   ).start();
+   ).start();
+
     setTimeout(() => {
       Animated.timing(textFade, { toValue: 1, duration: 500, useNativeDriver: true }).start();
-    }, 500);
+    }, 500);
+
     const timer = setTimeout(() => {
       Animated.timing(fadeAnim, { toValue: 0, duration: 400, useNativeDriver: true }).start(() => {
         onFinish && onFinish();

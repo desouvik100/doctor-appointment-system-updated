@@ -8,7 +8,8 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList, 
+  FlatList,
+
   TouchableOpacity,
   StatusBar,
   RefreshControl,
@@ -51,7 +52,8 @@ const DoctorPatientsScreen = ({ navigation })=>{
   );
 
   const renderPatient = ({ item }) => (
-    <Card style={[styles.patientCard, { backgroundColor: colors.surface }]}> 
+    <Card style={[styles.patientCard, { backgroundColor: colors.surface }]}>
+
       <View style={styles.patientHeader}>
         <View style={[styles.avatar, { backgroundColor: '#6C5CE720' }]}>
          <Text style={styles.avatarText}>
@@ -83,7 +85,7 @@ const DoctorPatientsScreen = ({ navigation })=>{
         </View>
       </View>
 
-      <TouchableOpacity 
+      <TouchableOpacity
        style={[styles.viewBtn, { backgroundColor: '#6C5CE720' }]}
         onPress={() => navigation.navigate('DoctorPatientDetail', { patientId: item._id })}
       >
@@ -122,7 +124,8 @@ const DoctorPatientsScreen = ({ navigation })=>{
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary} 
+            tintColor={colors.primary}
+
           />
         }
        ListEmptyComponent={
@@ -164,7 +167,8 @@ const styles = StyleSheet.create({
    borderRadius: borderRadius.lg,
     paddingHorizontal: spacing.lg,
     borderWidth: 1,
-  }, 
+  },
+
   searchIcon: {
     fontSize: 16,
     marginRight: spacing.sm,
@@ -219,7 +223,8 @@ const styles = StyleSheet.create({
   },
   statItem: {},
   statValue: {
-    ...typography.bodyMedium, 
+    ...typography.bodyMedium,
+
     fontWeight: '600',
   },
   statLabel: {

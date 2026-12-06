@@ -54,7 +54,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
 
   const handleShare = async () => {
     if (!prescription) return;
-    
+
    try {
       const medicines = prescription.medicines?.map(m => `• ${m.name} ${m.dosage || ''}`).join('\n') || '';
       await Share.share({
@@ -68,10 +68,10 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
 
   const handleSendEmail = async () => {
     if (!prescription) return;
-    
+
    setSendingEmail(true);
     try {
-      await apiClient.post(`/prescriptions/${prescriptionId}/send-email`, { 
+      await apiClient.post(`/prescriptions/${prescriptionId}/send-email`, {
         email: user?.email,
       });
       Alert.alert('Success', 'Prescription sent to your email');
@@ -84,13 +84,14 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
 
   const handleSendWhatsApp = async () => {
     if (!prescription) return;
-    
+
     setSendingWhatsApp(true);
     try {
       const response = await apiClient.post(`/prescriptions/${prescriptionId}/send-whatsapp`, {
         phone: user?.phone,
       });
-       
+
+
      if (response.data.whatsappUrl) {
        await Linking.openURL(response.data.whatsappUrl);
       }
@@ -104,10 +105,11 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
   const handleOrderMedicines = () => {
     navigation.navigate('Medicine', { prescription });
   };
- 
+
+
   const formatDate = (dateStr) => {
     if (!dateStr) return 'N/A';
-   return new Date(dateStr).toLocaleDateString('en-IN', { 
+   return new Date(dateStr).toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -148,7 +150,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Text style={styles.backIcon}>←</Text>
@@ -266,11 +268,12 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
          </Card>
         )}
         <View style={styles.actions}>
-          <TouchableOpacity 
-            style={styles.actionBtn} 
+          <TouchableOpacity
+            style={styles.actionBtn}
             onPress={handleSendEmail}
             disabled={sendingEmail}
-          > 
+          >
+
             {sendingEmail ? (
               <ActivityIndicator size="small" color={colors.textSecondary} />
            ) : (
@@ -280,9 +283,9 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
               </>
             )}
          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={styles.actionBtn} 
+
+          <TouchableOpacity
+            style={styles.actionBtn}
             onPress={handleSendWhatsApp}
             disabled={sendingWhatsApp}
           >
@@ -295,7 +298,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
               </>
             )}
           </TouchableOpacity>
-          
+
           <TouchableOpacity style={[styles.actionBtn, styles.orderBtn]} onPress={handleOrderMedicines}>
             <Text style={styles.actionIcon}>🛒</Text>
             <Text style={styles.orderText}>Order</Text>
@@ -333,7 +336,8 @@ const makeStyles = (colors) => StyleSheet.create({
   medicineCard: { padding: spacing.lg, marginBottom: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary + '40', borderRadius: borderRadius.lg },
   medicineHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
   medicineNumber: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  medicineNumberText: { ...typography.labelLarge, color: colors.textInverse, fontWeight: '700' }, 
+  medicineNumberText: { ...typography.labelLarge, color: colors.textInverse, fontWeight: '700' },
+
   medicineInfo: {  flex: 1 },
   medicineName: { ...typography.bodyLarge, color: colors.textPrimary, fontWeight: '700', fontSize: 17 },
   medicineDosage: { ...typography.bodyMedium, color: colors.primary, marginTop: 2 },

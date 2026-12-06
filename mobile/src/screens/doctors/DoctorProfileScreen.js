@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
- 
+
 
 import React, { useState, useEffect, useCallback } from 'react';
   // let debugMode = false; // set to true for verbose logging
@@ -17,18 +17,19 @@ import {
   TextInput,
   Modal,
   Alert,
+  Linking,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient'
-import Animated, { 
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, {
   FadeInDown,
   FadeInRight,
-  useSharedValue, 
-  useAnimatedStyle, 
+  useSharedValue,
+  useAnimatedStyle,
   runOnJS,
   withSpring,
   withTiming
 } from 'react-native-reanimated';
-import { launchImageLibrary } from 'react-native-image-picker';
+import * as ImagePicker from 'expo-image-picker';
 import shadows from '../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Avatar from '../../components/common/Avatar'
@@ -65,26 +66,26 @@ const DoctorProfileScreen = ({ navigation, route }) => {
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewsAnalytics, setReviewsAnalytics] = useState(null);
 
-  const [reviewSort, setReviewSort] = useState('newest'); 
-  const [filterVisitType, setFilterVisitType] = useState(null); 
-  const [filterVerified, setFilterVerified] = useState(false); 
-  const [filterRating, setFilterRating] = useState(null); 
+  const [reviewSort, setReviewSort] = useState('newest');
+  const [filterVisitType, setFilterVisitType] = useState(null);
+  const [filterVerified, setFilterVerified] = useState(false);
+  const [filterRating, setFilterRating] = useState(null);
 
-  const [votedReviews, setVotedReviews] = useState({}); 
-  const [activeReplyBox, setActiveReplyBox] = useState(null); 
+  const [votedReviews, setVotedReviews] = useState({});
+  const [activeReplyBox, setActiveReplyBox] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [replySubmitting, setReplySubmitting] = useState(false);
 
   const [isReviewModalVisible, setIsReviewModalVisible] = useState(false);
   const [reviewAppointmentId, setReviewAppointmentId] = useState(null);
-  const [newReviewRating, setNewReviewRating] = useState(5); 
+  const [newReviewRating, setNewReviewRating] = useState(5);
   const [newReviewTitle, setNewReviewTitle] = useState('');
   const [newReviewComment, setNewReviewComment] = useState('')
   const [newReviewVisitType, setNewReviewVisitType] = useState('in-clinic');
   const [newReviewAnonymous, setNewReviewAnonymous] = useState(false);
-  const [selectedPhoto, setSelectedPhoto] = useState(null); 
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [submittingReview, setSubmittingReview] = useState(false);
- 
+
   const tabContentOpacity = useSharedValue(1);
 
   const formatDate = (date) => {
@@ -108,24 +109,26 @@ const DoctorProfileScreen = ({ navigation, route }) => {
   useEffect(() => {
     const fetchProfile = async () => {
       const id = doctorId || doctor?._id || doctor?.id;
-      if (!id || !isValidMongoId(id)) return;  
-  // debugger; // remove before commit
+      if (!id || !isValidMongoId(id)) return;
       try {
-        setLoading(true);
+        if (!doctor) {
+          setLoading(true);
+        }
         const data = await doctorService.getDoctorById(id);
-        const resolved = data.doctor || data.data || data;
-        setDoctorData(resolved);
+        const resolved = data?.doctor || data?.data || data;
+        if (resolved && (resolved._id || resolved.id || resolved.name)) {
+          setDoctorData(resolved);
+        }
       } catch (err) {
-    // Temporary workaround until backend is fixed
         console.error('Failed to fetch doctor profile:', err);
       } finally {
         setLoading(false);
       }
-   };
+    };
 
     const checkFavorite = async () => {
       const id = doctorId || doctor?._id || doctor?.id;
-      if (!id || !isValidMongoId(id)) return;  
+      if (!id || !isValidMongoId(id)) return;
       try {
         const fav = await doctorService.isFavorite(id);
         setIsFavorite(fav);
@@ -134,46 +137,45 @@ const DoctorProfileScreen = ({ navigation, route }) => {
       }
     };
 
-    if (!doctor) {
-      fetchProfile()
-    }
+    fetchProfile();
     checkFavorite();
   }, [doctorId, doctor])
 
   useEffect(() => {
     const fetchSlots = async () => {
-      const id = doctorId || doctor?._id || doctor?.id || doctorData?._id || doctorData?.id; 
-      if (!id || !isValidMongoId(id)) return;  
+      const id = doctorId || doctor?._id || doctor?.id || doctorData?._id || doctorData?.id;
+      if (!id || !isValidMongoId(id)) return;
       try {
         setSlotsLoading(true);
-       const today = new Date();
+        const today = new Date();
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
 
         const todayStr = formatDate(today);
         const tomorrowStr = formatDate(tomorrow);
+        const fallbackDoc = doctorData || doctor;
 
         const [todayRes, tomorrowRes] = await Promise.all([
-          doctorService.getAvailableSlots(id, todayStr).catch(() => null),
-          doctorService.getAvailableSlots(id, tomorrowStr).catch(() => null),
+          doctorService.getAvailableSlots(id, todayStr, fallbackDoc).catch(() => null),
+          doctorService.getAvailableSlots(id, tomorrowStr, fallbackDoc).catch(() => null),
         ]);
 
-        if (todayRes && todayRes.success && todayRes.slots) {
-          setAvailableSlotsToday(todayRes.slots)
+        if (todayRes && todayRes.success && Array.isArray(todayRes.slots)) {
+          setAvailableSlotsToday(todayRes.slots);
         } else {
           setAvailableSlotsToday([]);
         }
 
-        if (tomorrowRes && tomorrowRes.success && tomorrowRes.slots) {
+        if (tomorrowRes && tomorrowRes.success && Array.isArray(tomorrowRes.slots)) {
           setAvailableSlotsTomorrow(tomorrowRes.slots);
         } else {
-          setAvailableSlotsTomorrow([])
+          setAvailableSlotsTomorrow([]);
         }
       } catch (err) {
         console.error('Failed to fetch available slots:', err);
       } finally {
-        setSlotsLoading(false)
-     }
+        setSlotsLoading(false);
+      }
     };
 
     if (!loading) {
@@ -192,7 +194,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
   const fetchReviews = async (page = 1, append = false) => {
     const id = doctorId || doctor?._id || doctor?.id || doctorData?._id || doctorData?.id;
-    if (!id || !isValidMongoId(id)) return;  
+    if (!id || !isValidMongoId(id)) return;
     try {
       setReviewsLoading(true);
       const params = {
@@ -205,7 +207,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
       if (filterRating) params.rating = String(filterRating);
 
       const res = await reviewService.getDoctorReviews(id, params);
-      if (res && res.success) { 
+      if (res && res.success) {
         setReviewsList(prev => append ? [...prev, ...res.reviews] : res.reviews);
         setReviewsTotal(res.total);
         setReviewsTotalPages(res.totalPages);
@@ -251,7 +253,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
   const activeDoctor = doctorData || doctor || {};
 
-  const doctorDetails = { 
+  const doctorDetails = {
    bio: activeDoctor.bio || 'Professional clinical summary is currently pending credentials verification.',
     education: activeDoctor.education || [],
    languages: activeDoctor.languages || ['English'],
@@ -300,24 +302,45 @@ const DoctorProfileScreen = ({ navigation, route }) => {
     });
   };
 
-  const handleSlotPress = (dateOffset, slotTime) => {
+  const handleSlotPress = (dateOffset, slotItem) => {
+    const slotTime = typeof slotItem === 'string' ? slotItem : slotItem?.time;
+    const slotType = typeof slotItem === 'object' ? slotItem?.type : null;
     const today = new Date();
     const targetDate = new Date(today);
     if (dateOffset === 'tomorrow') {
       targetDate.setDate(targetDate.getDate() + 1);
     }
     const dateStr = formatDate(targetDate);
-    const docId = doctorDetails._id || doctorDetails.id || doctorId || doctor?._id || doctor?.id
+    const docId = doctorDetails._id || doctorDetails.id || doctorId || doctor?._id || doctor?.id;
     const clId = doctorDetails.clinicId?._id || doctorDetails.clinicId || null;
-    
-    navigation.navigate('AppointmentType', {  
+
+    const autoMode =
+      slotType === 'in-clinic' || slotType === 'clinic'
+        ? 'in_person'
+        : slotType === 'virtual' || slotType === 'online'
+          ? 'online'
+          : null;
+
+    if (autoMode) {
+      navigation.navigate('SlotSelection', {
+        doctor: doctorDetails,
+        doctorId: docId,
+        clinicId: clId,
+        consultationType: autoMode,
+        preselectedDate: dateStr,
+        preselectedTime: slotTime,
+      });
+      return;
+    }
+
+    navigation.navigate('AppointmentType', {
       doctor: doctorDetails,
       doctorId: docId,
       clinicId: clId,
       preselectedDate: dateStr,
       preselectedTime: slotTime,
-    })
-  }
+    });
+  };
 
   const handleVoteHelpful = async (reviewId, voteType) => {
    if (votedReviews[reviewId]) return;
@@ -373,14 +396,14 @@ const DoctorProfileScreen = ({ navigation, route }) => {
      const res = await appointmentService.getAppointments({ status: 'completed' });
       const completed = res.appointments || res.data || [];
       const doctorIdVal = doctorDetails._id || doctorDetails.id || doctorId || doctor?._id || doctor?.id
-      
+
       const forThisDoctor = completed.filter(app => {
         const appDocId = app.doctorId?._id || app.doctorId || '';
         return appDocId && appDocId.toString() === doctorIdVal.toString();
       });
 
       if (forThisDoctor.length === 0) {
-        Alert.alert( 
+        Alert.alert(
           'Eligibility Required',
           'Only verified patients with completed appointments can review this clinician. We could not find any completed appointments for you with this doctor.'
         );
@@ -415,23 +438,33 @@ const DoctorProfileScreen = ({ navigation, route }) => {
     } catch (err) {
       console.error('Error checking eligibility:', err);
       Alert.alert('Error', 'Failed to verify review eligibility. Please check your network connection.');
-    } finally { 
+    } finally {
       setReviewsLoading(false);
     }
   };
 
-  const handlePickPhoto = () => {
-    launchImageLibrary({ mediaType: 'photo', quality: 0.7, includeBase64: true }, (response) => {
-      if (response.didCancel) return;
-      if (response.errorCode) {
-        console.error('ImagePicker Error:', response.errorMessage)
-        Alert.alert('Photo Error', 'Failed to pick image.');
+  const handlePickPhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permission Required', 'Media library permission is required to select a photo.');
         return;
       }
+
+      const response = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.7,
+        base64: true,
+      });
+
+      if (response.canceled) return;
       if (response.assets && response.assets.length > 0) {
-        setSelectedPhoto(response.assets[0])
+        setSelectedPhoto(response.assets[0]);
       }
-    })
+    } catch (error) {
+      console.error('ImagePicker Error:', error);
+      Alert.alert('Photo Error', 'Failed to pick image.');
+    }
   };
 
   const handleReviewFormSubmit = async () => {
@@ -441,7 +474,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
     }
     try {
       setSubmittingReview(true);
-      const payload = { 
+      const payload = {
         appointmentId: reviewAppointmentId,
         rating: newReviewRating,
         title: newReviewTitle,
@@ -455,7 +488,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
       if (res && res.success) {
         Alert.alert('Success', 'Thank you for your feedback! Your review has been submitted.');
         setIsReviewModalVisible(false);
-        fetchReviews(1, false); 
+        fetchReviews(1, false);
       } else {
         Alert.alert('Error', res.message || 'Failed to submit review.');
       }
@@ -467,7 +500,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
     }
   };
 
-  const displayName = doctorDetails.name 
+  const displayName = doctorDetails.name
     ? (doctorDetails.name.startsWith('Dr.') ? doctorDetails.name : `Dr. ${doctorDetails.name}`)
     : 'Doctor Details';
 
@@ -506,7 +539,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
             <Text style={[styles.avgRatingText, { color: colors.textPrimary }]}>{averageRating}</Text>
             <Rating rating={averageRating} size={14} />
             <Text style={[styles.totalReviewsSubText, {  color: colors.textMuted }]}>{totalReviews} reviews</Text>
-          </View> 
+          </View>
           <View style={styles.distributionBars}>
             {[5, 4, 3, 2, 1].map(stars => {
               const pct = distribution[stars] || 0;
@@ -523,7 +556,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           </View>
         </View>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           onPress={checkReviewEligibility}
           style={[styles.writeReviewSecondaryBtn, { borderColor: colors.primary }]}
         >
@@ -548,12 +581,12 @@ const DoctorProfileScreen = ({ navigation, route }) => {
          ].map(opt => {
             const active = reviewSort === opt.id;
             return (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={opt.id}
                 onPress={() => setReviewSort(opt.id)}
                 style={[
-                  styles.filterPill, 
-                  { 
+                  styles.filterPill,
+                  {
                     backgroundColor: active ? colors.primary : (isDarkMode ? '#242D3D' : '#ECEFF1'),
                     borderColor: active ? colors.primary : 'transparent',
                     borderWidth: 1,
@@ -577,12 +610,12 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           ].map(opt => {
             const active = filterVisitType === opt.id;
             return (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={opt.id || 'all'}
                 onPress={() => setFilterVisitType(opt.id)}
                 style={[
-                  styles.filterPill, 
-                  { 
+                  styles.filterPill,
+                  {
                     backgroundColor: active ? colors.primary : (isDarkMode ? '#242D3D' : '#ECEFF1'),
                     borderColor: active ? colors.primary : 'transparent',
                     borderWidth: 1,
@@ -609,12 +642,12 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           ].map(opt => {
             const active = filterRating === opt.id;
             return (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={opt.id || 'all-stars'}
                 onPress={() => setFilterRating(opt.id)}
                 style={[
-                  styles.filterPill, 
-                  { 
+                  styles.filterPill,
+                  {
                     backgroundColor: active ? colors.primary : (isDarkMode ? '#242D3D' : '#ECEFF1'),
                     borderColor: active ? colors.primary : 'transparent',
                     borderWidth: 1,
@@ -631,7 +664,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
         <View style={styles.verifiedFilterToggleRow}>
           <Text style={[styles.verifiedFilterLabel, {  color: colors.textPrimary }]}>Show verified reviews only</Text>
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => setFilterVerified(!filterVerified)}
             style={[
              styles.toggleSwitchFrame,
@@ -643,18 +676,18 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         </View>
       </View>
     );
-  }; 
+  };
 
   const renderReplyNode = (reply, depth = 1) => {
     const isDoctor = reply.userType === 'Doctor';
     const isClinic = reply.userType === 'ClinicStaff';
 
     return (
-      <View 
-        key={reply._id} 
+      <View
+        key={reply._id}
         style={[
-          styles.replyNodeContainer, 
-         { 
+          styles.replyNodeContainer,
+         {
             marginLeft: depth > 1 ? 16 : 0,
             borderLeftColor: colors.divider || 'rgba(0, 0, 0, 0.06)',
            borderLeftWidth: depth > 1 ? 1.5 : 0,
@@ -663,11 +696,11 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         ]}
       >
         <View style={[
-          styles.replyHeaderRow, 
+          styles.replyHeaderRow,
           (isDoctor || isClinic) && [
             styles.staffReplyHighlight,
-            { 
-              backgroundColor: isDoctor 
+            {
+              backgroundColor: isDoctor
                 ? (isDarkMode ? 'rgba(0, 212, 170, 0.08)' : 'rgba(0, 212, 170, 0.04)')
                 : (isDarkMode ? 'rgba(108, 92, 231, 0.08)' : 'rgba(108, 92, 231, 0.04)'),
               borderColor: isDoctor ? colors.primary : (colors.secondary || palette.iris),
@@ -697,7 +730,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           </Text>
 
           {depth < 3 && (
-            <TouchableOpacity 
+            <TouchableOpacity
              onPress={() => {
                 setActiveReplyBox({ reviewId: reply.reviewId, parentId: reply._id });
                 setReplyText('');
@@ -726,14 +759,14 @@ const DoctorProfileScreen = ({ navigation, route }) => {
       </View>
 
      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.backButton, {  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.7)', borderColor: colors.surfaceBorder, borderWidth: 1 }]}
          onPress={() => navigation.goBack()}
         >
           <Text style={[styles.backIcon, { color: colors.textPrimary }]}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, {  color: colors.textPrimary }]}>Clinician Profile</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.favoriteButton, {  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.7)', borderColor: colors.surfaceBorder, borderWidth: 1 }]}
           onPress={handleFavoritePress}
         >
@@ -748,17 +781,17 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
         <Animated.View entering={FadeInDown.delay(50)} style={styles.profileCardContainer}>
           <View style={[
-            styles.profileCard, 
-            { 
+            styles.profileCard,
+            {
               backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
               ...shadows.sm,
             }
           ]}>
             <View style={styles.profileHeader}>
-              <Avatar 
-                name={displayName} 
-                size="large" 
+              <Avatar
+                name={displayName}
+                size="large"
                 imageUrl={doctorDetails.profilePhoto || doctorDetails.photo || null}
               />
               <View style={styles.profileInfo}>
@@ -769,23 +802,35 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   {doctorDetails.specializations[0] || 'General Physician'}
                </Text>
 
-                {doctorDetails.isVerified ? (
+                {doctorDetails.isVerified || doctorDetails.approvalStatus === 'approved' ? (
                   <View style={styles.verificationRow}>
-                    <View style={[styles.badgeItem, {  backgroundColor: isDarkMode ? 'rgba(16,185,129,0.12)' : 'rgba(16,185,129,0.08)' }]}>
-                      <Text style={styles.verifiedText}>✓ Verified Doctor</Text>
+                    <View style={[styles.badgeItem, { backgroundColor: isDarkMode ? 'rgba(16,185,129,0.14)' : 'rgba(16,185,129,0.10)' }]}>
+                      <Text style={styles.verifiedText}>
+                        {doctorDetails.isVerified ? '✓ Verified Doctor' : '✓ Approved Clinician'}
+                      </Text>
                     </View>
-                    <View style={[styles.badgeItem, { backgroundColor: isDarkMode ? 'rgba(16,185,129,0.12)' : 'rgba(16,185,129,0.08)' }]}>
-                     <Text style={styles.verifiedText}>✓ Credentials Checked</Text>
-                    </View>
-                   <View style={[styles.badgeItem, {  backgroundColor: isDarkMode ? 'rgba(16,185,129,0.12)' : 'rgba(16,185,129,0.08)' }]}>
-                      <Text style={styles.verifiedText}>✓ Verified Clinic</Text>
-                    </View>
+                    {doctorDetails.qualification ? (
+                      <View style={[styles.badgeItem, { backgroundColor: isDarkMode ? 'rgba(108,92,231,0.18)' : 'rgba(108,92,231,0.10)' }]}>
+                        <Text style={[styles.verifiedText, { color: colors.secondary || '#6C5CE7' }]}>
+                          🎓 {doctorDetails.qualification}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {doctorDetails.isOnline && (
+                      <View style={[styles.badgeItem, { backgroundColor: isDarkMode ? 'rgba(16,185,129,0.18)' : 'rgba(16,185,129,0.12)' }]}>
+                        <Text style={styles.verifiedText}>● Online Now</Text>
+                      </View>
+                    )}
                   </View>
                 ) : (
                   <View style={styles.verificationRow}>
-                    <View style={[styles.badgeItem, {  backgroundColor: isDarkMode ? 'rgba(245,158,11,0.12)' : 'rgba(245,158,11,0.08)' }]}>
-                      <Text style={[styles.verifiedText, { color: '#F59E0B' }]}>⌛ Verification Pending</Text>
-                    </View>
+                    {doctorDetails.qualification ? (
+                      <View style={[styles.badgeItem, { backgroundColor: isDarkMode ? 'rgba(108,92,231,0.18)' : 'rgba(108,92,231,0.10)' }]}>
+                        <Text style={[styles.verifiedText, { color: colors.secondary || '#6C5CE7' }]}>
+                          🎓 {doctorDetails.qualification}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 )}
 
@@ -794,17 +839,22 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                     <>
                       <Rating rating={doctorDetails.rating} size={13} />
                       <Text style={[styles.ratingText, { color: colors.textPrimary }]}>
-                       {Number(doctorDetails.rating).toFixed(1)}
-                     </Text>
+                        {Number(doctorDetails.rating).toFixed(1)}
+                      </Text>
                     </>
                   ) : (
-                    <Text style={[styles.ratingText, {  color: colors.textMuted }]}>New Clinician</Text>
+                    <Text style={[styles.ratingText, { color: colors.textMuted }]}>New Clinician</Text>
                   )}
-                  {doctorDetails.experience && doctorDetails.experience > 0 && (
-                    <Text style={[styles.experienceText, {  color: colors.textMuted }]}>
+                  {doctorDetails.experience && doctorDetails.experience > 0 ? (
+                    <Text style={[styles.experienceText, { color: colors.textMuted }]}>
                       • {doctorDetails.experience} yrs exp
                     </Text>
-                  )}
+                  ) : null}
+                  {doctorDetails.clinicName ? (
+                    <Text style={[styles.experienceText, { color: colors.textMuted }]} numberOfLines={1}>
+                      • {doctorDetails.clinicName}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             </View>
@@ -812,24 +862,74 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(100)} style={styles.modesContainer}>
-          <View style={[styles.modeChip, {  backgroundColor: isDarkMode ? '#171E2D' : palette.wash }]}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            disabled={!inClinicAvailable}
+            onPress={() => {
+              const docId = doctorDetails._id || doctorDetails.id || doctorId || doctor?._id || doctor?.id;
+              const clId = doctorDetails.clinicId?._id || doctorDetails.clinicId || null;
+              navigation.navigate('SlotSelection', {
+                doctor: doctorDetails,
+                doctorId: docId,
+                clinicId: clId,
+                consultationType: 'in_person',
+              });
+            }}
+            style={[
+              styles.modeChip,
+              {
+                backgroundColor: isDarkMode ? '#182032' : '#FFFFFF',
+                borderColor: inClinicAvailable ? colors.primary + '40' : colors.surfaceBorder,
+                borderWidth: 1,
+                opacity: inClinicAvailable ? 1 : 0.6,
+                ...shadows.sm,
+              },
+            ]}
+          >
             <Text style={styles.modeEmoji}>🏥</Text>
-            <View>
-              <Text style={[styles.modeTitle, {  color: colors.textPrimary }]}>In-Clinic Visit</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.modeTitle, { color: colors.textPrimary }]}>In-Clinic Visit</Text>
               <Text style={inClinicAvailable ? styles.modeStatusActive : styles.modeStatusInactive}>
-               {inClinicAvailable ? 'Available' : 'Not Active'}
+                {inClinicAvailable
+                  ? `₹${doctorDetails.fee} · Book →`
+                  : 'Not Active'}
               </Text>
             </View>
-         </View>
-          <View style={[styles.modeChip, {  backgroundColor: isDarkMode ? '#171E2D' : palette.wash }]}>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            disabled={!virtualAvailable}
+            onPress={() => {
+              const docId = doctorDetails._id || doctorDetails.id || doctorId || doctor?._id || doctor?.id;
+              const clId = doctorDetails.clinicId?._id || doctorDetails.clinicId || null;
+              navigation.navigate('SlotSelection', {
+                doctor: doctorDetails,
+                doctorId: docId,
+                clinicId: clId,
+                consultationType: 'online',
+              });
+            }}
+            style={[
+              styles.modeChip,
+              {
+                backgroundColor: isDarkMode ? '#182032' : '#FFFFFF',
+                borderColor: virtualAvailable ? (colors.secondary || '#6C5CE7') + '40' : colors.surfaceBorder,
+                borderWidth: 1,
+                opacity: virtualAvailable ? 1 : 0.6,
+                ...shadows.sm,
+              },
+            ]}
+          >
             <Text style={styles.modeEmoji}>🎥</Text>
-            <View>
-              <Text style={[styles.modeTitle, {  color: colors.textPrimary }]}>Video Consult</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.modeTitle, { color: colors.textPrimary }]}>Video Consult</Text>
               <Text style={virtualAvailable ? styles.modeStatusActive : styles.modeStatusInactive}>
-               {virtualAvailable ? 'Active Now' : 'Not Active'}
-             </Text>
+                {virtualAvailable
+                  ? `₹${doctorDetails.consultationSettings?.virtualConsultationFee || doctorDetails.fee} · Book →`
+                  : 'Not Active'}
+              </Text>
             </View>
-          </View>
+          </TouchableOpacity>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(150)} style={styles.availabilitySection}>
@@ -845,45 +945,45 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                 <Text style={[styles.timelineDayLabel, {  color: colors.textPrimary }]}>Today</Text>
                 {availableSlotsToday.filter(s => s.available).length > 0 ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotsRow}>
-                    {availableSlotsToday.filter(s => s.available).slice(0, 4).map((slot, index) => (
-                     <TouchableOpacity 
-                        key={`today-${index}`} 
-                       onPress={() => handleSlotPress('today', slot.time)} 
-                        style={[styles.slotPill, { backgroundColor: colors.primary + '15' }]}
+                    {availableSlotsToday.filter(s => s.available).slice(0, 6).map((slot, index) => (
+                      <TouchableOpacity
+                        key={`today-${index}`}
+                        onPress={() => handleSlotPress('today', slot)}
+                        style={[styles.slotPill, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '45', borderWidth: 1 }]}
                       >
                         <Text style={[styles.slotPillText, { color: colors.primary }]}>{formatSlotTime(slot.time)}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
                 ) : (
-                  <Text style={[styles.noSlotsText, {  color: colors.textMuted }]}>No slots today</Text>
+                  <Text style={[styles.noSlotsText, { color: colors.textMuted }]}>No open slots today</Text>
                 )}
               </View>
-              
+
               <View style={styles.timelineDivider} />
 
               <View style={styles.timelineDay}>
-                <Text style={[styles.timelineDayLabel, {  color: colors.textPrimary }]}>Tomorrow</Text>
+                <Text style={[styles.timelineDayLabel, { color: colors.textPrimary }]}>Tomorrow</Text>
                 {availableSlotsTomorrow.filter(s => s.available).length > 0 ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotsRow}>
-                   {availableSlotsTomorrow.filter(s => s.available).slice(0, 4).map((slot, index) => (
-                      <TouchableOpacity 
-                        key={`tomorrow-${index}`} 
-                        onPress={() => handleSlotPress('tomorrow', slot.time)} 
-                        style={[styles.slotPill, { backgroundColor: colors.primary + '15' }]}
+                    {availableSlotsTomorrow.filter(s => s.available).slice(0, 6).map((slot, index) => (
+                      <TouchableOpacity
+                        key={`tomorrow-${index}`}
+                        onPress={() => handleSlotPress('tomorrow', slot)}
+                        style={[styles.slotPill, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '45', borderWidth: 1 }]}
                       >
                         <Text style={[styles.slotPillText, { color: colors.primary }]}>{formatSlotTime(slot.time)}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
                 ) : (
-                  <Text style={[styles.noSlotsText, { color: colors.textMuted }]}>No slots tomorrow</Text>
+                  <Text style={[styles.noSlotsText, { color: colors.textMuted }]}>No open slots tomorrow</Text>
                 )}
               </View>
             </View>
           )}
-          <Text style={[styles.timelineHint, {  color: colors.textMuted }]}>
-           💡 Tapping a slot pill will pre-fill it directly in the booking calendar.
+          <Text style={[styles.timelineHint, { color: colors.textMuted }]}>
+            💡 Tap a time pill above to book that slot directly.
           </Text>
         </Animated.View>
 
@@ -892,13 +992,13 @@ const DoctorProfileScreen = ({ navigation, route }) => {
             <Text style={[styles.sectionTitleLabel, {  color: colors.textPrimary }]}>Doctor Highlights</Text>
             <View style={styles.highlightsContainer}>
               {highlightItems.map((item, index) => (
-                <View 
-                  key={index} 
+                <View
+                  key={index}
                   style={[
-                    styles.highlightBox, 
-                    { 
-                      backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
-                      borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' 
+                    styles.highlightBox,
+                    {
+                      backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
+                      borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'
                    }
                   ]}
                 >
@@ -911,62 +1011,42 @@ const DoctorProfileScreen = ({ navigation, route }) => {
        )}
 
         <Animated.View entering={FadeInDown.delay(220)} style={styles.mediaSection}>
-          <Text style={[styles.sectionTitleLabel, { color: colors.textPrimary }]}>Media & Trust Assets</Text>
-         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mediaScroll}>
-
-            <TouchableOpacity 
-              activeOpacity={0.9} 
-              style={[
-                styles.videoIntroCard, 
-                {  
-                  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
-                  borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'  
-               }
-             ]}
-              onPress={() => Alert.alert('Video Player', 'Playing doctor introduction video (1:15 min)...')}
-            >
-              <LinearGradient
-                colors={['rgba(79, 70, 229, 0.9)', 'rgba(0, 212, 170, 0.8)']}
-                style={styles.videoGradient}
-             >
-                <View style={styles.playButtonCircle}>
-                  <Text style={styles.playButtonIcon}>▶</Text>
-                </View>
-                <Text style={styles.videoDuration}>1:15</Text>
-              </LinearGradient>
-              <View style={styles.videoMeta}>
-                <Text style={[styles.videoTitle, { color: colors.textPrimary }]}>Introduction Video</Text>
-                <Text style={[styles.videoSub, {  color: colors.textMuted }]}>Watch Dr. Sarah's overview</Text>
+          <Text style={[styles.sectionTitleLabel, { color: colors.textPrimary }]}>Practice Hours & Fees</Text>
+          <View style={[
+            styles.infoCard,
+            {
+              backgroundColor: isDarkMode ? '#182032' : '#FFFFFF',
+              borderColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
+              ...shadows.sm,
+            },
+          ]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
+              <View>
+                <Text style={[styles.videoTitle, { color: colors.textPrimary }]}>🏥 In-Clinic Schedule</Text>
+                <Text style={[styles.videoSub, { color: colors.textMuted, fontSize: 11.5, marginTop: 2 }]}>
+                  {doctorDetails.consultationSettings?.inClinicStartTime || '09:00'} – {doctorDetails.consultationSettings?.inClinicEndTime || '19:00'} · {doctorDetails.consultationSettings?.inClinicSlotDuration || 30} min slot
+                </Text>
               </View>
-            </TouchableOpacity>
-
-            <View style={[styles.clinicPhotoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
-              <Image 
-                source={{  uri: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&q=80&w=300' }} 
-                style={styles.clinicImage}
-              />
-             <View style={styles.videoMeta}>
-                <Text style={[styles.videoTitle, {  color: colors.textPrimary }]}>Reception Area</Text>
-                <Text style={[styles.videoSub, { color: colors.textMuted }]}>Modern clinic entrance</Text>
-              </View>
+              <Text style={[styles.videoTitle, { color: colors.primary, fontSize: 13 }]}>₹{doctorDetails.fee}</Text>
             </View>
-
-            <View style={[styles.clinicPhotoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
-              <Image 
-                source={{  uri: 'https://images.unsplash.com/photo-1583364481905-d41f4b551289?auto=format&fit=crop&q=80&w=300' }} 
-                style={styles.clinicImage}
-              />
-              <View style={styles.videoMeta}>
-                <Text style={[styles.videoTitle, { color: colors.textPrimary }]}>Consultation Room</Text>
-                <Text style={[styles.videoSub, {  color: colors.textMuted }]}>Fully equipped chamber</Text>
+            <View style={{ height: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', marginVertical: 6 }} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+              <View>
+                <Text style={[styles.videoTitle, { color: colors.textPrimary }]}>🎥 Video Consultation</Text>
+                <Text style={[styles.videoSub, { color: colors.textMuted, fontSize: 11.5, marginTop: 2 }]}>
+                  {doctorDetails.consultationSettings?.virtualStartTime || '08:00'} – {doctorDetails.consultationSettings?.virtualEndTime || '20:00'} · {doctorDetails.consultationSettings?.virtualSlotDuration || 20} min slot
+                </Text>
               </View>
-            </View> 
-          </ScrollView>
+              <Text style={[styles.videoTitle, { color: colors.secondary || '#6C5CE7', fontSize: 13 }]}>
+                ₹{doctorDetails.consultationSettings?.virtualConsultationFee || doctorDetails.fee}
+              </Text>
+            </View>
+          </View>
         </Animated.View>
 
        <View style={[
-          styles.tabsContainer, 
-          {  
+          styles.tabsContainer,
+          {
             backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
             borderWidth: 1,
@@ -1074,7 +1154,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   </View>
                  <View style={styles.tagsContainer}>
                     {doctorDetails.languages.map((lang, i) => (
-                      <View key={i} style={[styles.tagPill, { backgroundColor: colors.primary + '12' }]}> 
+                      <View key={i} style={[styles.tagPill, { backgroundColor: colors.primary + '12' }]}>
                         <Text style={[styles.tagPillText, { color: colors.primary }]}>{lang}</Text>
                       </View>
                    ))}
@@ -1082,32 +1162,46 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                 </View>
               )}
 
-              {doctorDetails.clinicName && doctorDetails.clinicAddress && (
-                <View style={[styles.infoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+              {doctorDetails.clinicName && (
+                <View style={[styles.infoCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                   <View style={styles.cardHeaderRow}>
                     <Text style={styles.cardHeaderIcon}>📍</Text>
-                    <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Clinic Locations</Text>
+                    <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Clinic Location & Contact</Text>
                   </View>
-                  <Text style={[styles.clinicNameText, {  color: colors.textPrimary }]}>{doctorDetails.clinicName}</Text>
-                  <Text style={[styles.clinicAddrText, {  color: colors.textSecondary }]}>{doctorDetails.clinicAddress}</Text>
+                  <Text style={[styles.clinicNameText, { color: colors.textPrimary }]}>{doctorDetails.clinicName}</Text>
+                  <Text style={[styles.clinicAddrText, { color: colors.textSecondary }]}>
+                    {[doctorDetails.clinicAddress, doctorDetails.clinicId?.city].filter(Boolean).join(', ') || 'Clinic address available on booking'}
+                  </Text>
                   {doctorDetails.clinicDistance && (
-                    <Text style={[styles.clinicDistText, {  color: colors.primary }]}>🚀 Proximity: {doctorDetails.clinicDistance}</Text>
+                    <Text style={[styles.clinicDistText, { color: colors.primary }]}>🚀 Proximity: {doctorDetails.clinicDistance}</Text>
                   )}
 
-                  <LinearGradient
-                    colors={isDarkMode ? ['#171B26', '#222A3F'] : [palette.line, '#CFD8DC']}
-                   style={styles.mapPreview}
-                  >
-                    <Text style={styles.mapIcon}>🗺️</Text>
-                    <Text style={[styles.mapText, {  color: colors.textSecondary }]}>Interactive clinic directions mapping</Text>
-                  </LinearGradient>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        const q = encodeURIComponent([doctorDetails.clinicName, doctorDetails.clinicAddress, doctorDetails.clinicId?.city].filter(Boolean).join(', '));
+                        Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${q}`);
+                      }}
+                      style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.primary + '15', alignItems: 'center' }}
+                    >
+                      <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>🗺️ Open in Maps</Text>
+                    </TouchableOpacity>
+                    {(doctorDetails.clinicId?.phone || doctorDetails.phone) ? (
+                      <TouchableOpacity
+                        onPress={() => Linking.openURL(`tel:${doctorDetails.clinicId?.phone || doctorDetails.phone}`)}
+                        style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: isDarkMode ? '#242D3D' : '#ECEFF1', alignItems: 'center' }}
+                      >
+                        <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 12 }}>📞 Call Clinic</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 </View>
               )}
             </View>
           ) : (
-            
+
             <View style={styles.tabContentContainer}>
-             
+
               {reviewsLoading && reviewsList.length === 0 && (
                 <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 20 }} />
              )}
@@ -1139,7 +1233,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                         </View>
                         <Rating rating={rev.rating} size={11} />
                       </View>
-                      
+
                       {rev.title && (
                         <Text style={[styles.reviewTitleText, {  color: colors.textPrimary }]}>{rev.title}</Text>
                       )}
@@ -1147,15 +1241,15 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
                       {rev.photo && (
                         <Image source={{ uri: rev.photo }} style={styles.reviewImageAttached} />
-                      )} 
+                      )}
 
                       <View style={styles.voteActionsRow}>
-                        <TouchableOpacity 
-                          onPress={() => handleVoteHelpful(rev._id, 'helpful')} 
+                        <TouchableOpacity
+                          onPress={() => handleVoteHelpful(rev._id, 'helpful')}
                           disabled={!!votedReviews[rev._id]}
                           style={[
-                            styles.votePill, 
-                            { 
+                            styles.votePill,
+                            {
                               borderColor: votedReviews[rev._id] === 'helpful' ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'),
                               backgroundColor: votedReviews[rev._id] === 'helpful' ? colors.primary + '15' : 'transparent'
                             }
@@ -1165,12 +1259,12 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                             👍 Helpful ({rev.helpfulCount || 0})
                           </Text>
                         </TouchableOpacity>
-                        <TouchableOpacity 
-                          onPress={() => handleVoteHelpful(rev._id, 'unhelpful')} 
+                        <TouchableOpacity
+                          onPress={() => handleVoteHelpful(rev._id, 'unhelpful')}
                           disabled={!!votedReviews[rev._id]}
                           style={[
-                            styles.votePill, 
-                            { 
+                            styles.votePill,
+                            {
                               borderColor: votedReviews[rev._id] === 'unhelpful' ? palette.critical : (isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'),
                               backgroundColor: votedReviews[rev._id] === 'unhelpful' ? 'rgba(239,68,68,0.1)' : 'transparent'
                             }
@@ -1183,7 +1277,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                       </View>
 
                       <View style={styles.commentActionsRow}>
-                        <TouchableOpacity 
+                        <TouchableOpacity
                           onPress={() => {
                             setActiveReplyBox({  reviewId: rev._id, parentId: null });
                             setReplyText('');
@@ -1208,16 +1302,16 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                             multiline
                           />
                           <View style={styles.replyBtnRow}>
-                            <TouchableOpacity 
+                            <TouchableOpacity
                               onPress={() => {
                                 setActiveReplyBox(null);
                                 setReplyText('');
                               }}
                               style={styles.cancelReplyBtn}
-                            > 
+                            >
                               <Text style={[styles.cancelReplyText, {  color: colors.textSecondary }]}>Cancel</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity 
+                            <TouchableOpacity
                               onPress={() => handleReplySubmit(rev._id, activeReplyBox.parentId)}
                              disabled={replySubmitting}
                               style={[styles.submitReplyBtn, { backgroundColor: colors.primary }]}
@@ -1242,8 +1336,8 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   ))}
 
                   {reviewsPage < reviewsTotalPages && (
-                   <TouchableOpacity 
-                      onPress={handleLoadMoreReviews} 
+                   <TouchableOpacity
+                      onPress={handleLoadMoreReviews}
                       disabled={reviewsLoading}
                       style={[styles.loadMoreBtn, { borderColor: colors.primary }]}
                    >
@@ -1256,7 +1350,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   )}
                 </>
               ) : (
-                
+
                 !reviewsLoading && (
                   <View style={[styles.emptyReviewsContainer, {  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                     <View style={[styles.emptyReviewsIconWrap, {  backgroundColor: colors.primary + '15' }]}>
@@ -1266,7 +1360,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                     <Text style={[styles.emptyReviewsSubtitle, { color: colors.textMuted }]}>
                       Be the first verified patient to review this clinician. Feedback helps our community find the right care.
                     </Text>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       onPress={checkReviewEligibility}
                       style={[styles.writeReviewBtn, { backgroundColor: colors.primary }]}
                     >
@@ -1291,15 +1385,15 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           <View style={[styles.modalContentCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF' }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, {  color: colors.textPrimary }]}>Write a Review</Text>
-              <TouchableOpacity 
-                onPress={() => setIsReviewModalVisible(false)} 
+              <TouchableOpacity
+                onPress={() => setIsReviewModalVisible(false)}
                 style={styles.modalCloseBtn}
               >
                 <Text style={[styles.modalCloseText, {  color: colors.textSecondary }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <ScrollView 
+            <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.modalScrollContent}
             >
@@ -1308,13 +1402,13 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                 <Text style={[styles.inputLabel, {  color: colors.textMuted }]}>Rating</Text>
                 <View style={styles.ratingSelectorRow}>
                   {[1, 2, 3, 4, 5].map((starValue) => (
-                    <TouchableOpacity 
-                      key={starValue} 
+                    <TouchableOpacity
+                      key={starValue}
                       onPress={() => setNewReviewRating(starValue)}
                     >
-                      <Text 
+                      <Text
                         style={[
-                         styles.modalStar, 
+                         styles.modalStar,
                           {  color: starValue <= newReviewRating ? '#FFD700' : '#D1D5DB' }
                         ]}
                       >
@@ -1352,38 +1446,38 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               <View style={styles.inputGroup}>
                 <Text style={[styles.inputLabel, { color: colors.textMuted }]}>Visit Type</Text>
                 <View style={[styles.segmentedControl, { borderColor: colors.surfaceBorder }]}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                    onPress={() => setNewReviewVisitType('in-clinic')}
                     style={[
-                     styles.segmentBtn, 
-                      { 
-                        backgroundColor: newReviewVisitType === 'in-clinic' ? colors.primary : 'transparent' 
+                     styles.segmentBtn,
+                      {
+                        backgroundColor: newReviewVisitType === 'in-clinic' ? colors.primary : 'transparent'
                       }
                     ]}
                   >
-                    <Text 
+                    <Text
                       style={[
-                        styles.segmentText, 
+                        styles.segmentText,
                         {  color: newReviewVisitType === 'in-clinic' ? colors.textInverse : colors.textPrimary }
                       ]}
                     >
                       🏥 In Clinic
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setNewReviewVisitType('virtual')}
                     style={[
-                      styles.segmentBtn, 
-                      {  
-                        backgroundColor: newReviewVisitType === 'virtual' ? colors.primary : 'transparent' 
+                      styles.segmentBtn,
+                      {
+                        backgroundColor: newReviewVisitType === 'virtual' ? colors.primary : 'transparent'
                       }
                     ]}
                   >
-                    <Text 
+                    <Text
                       style={[
-                        styles.segmentText, 
+                        styles.segmentText,
                        {  color: newReviewVisitType === 'virtual' ? colors.textInverse : colors.textPrimary }
-                      ]} 
+                      ]}
                     >
                       🎥 Video Consult
                     </Text>
@@ -1393,7 +1487,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
               <View style={styles.verifiedFilterToggleRow}>
                 <Text style={[styles.verifiedFilterLabel, {  color: colors.textPrimary }]}>Submit Review Anonymously</Text>
-                <TouchableOpacity 
+                <TouchableOpacity
                   onPress={() => setNewReviewAnonymous(!newReviewAnonymous)}
                   style={[
                     styles.toggleSwitchFrame,
@@ -1407,8 +1501,8 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               <View style={styles.inputGroup}>
                 <Text style={[styles.inputLabel, { color: colors.textMuted }]}>Photo Attachment (Optional)</Text>
                 <View style={styles.photoUploadArea}>
-                  <TouchableOpacity 
-                    onPress={handlePickPhoto} 
+                  <TouchableOpacity
+                    onPress={handlePickPhoto}
                     style={[styles.pickPhotoBtn, { borderColor: colors.surfaceBorder }]}
                   >
                    <Text style={[styles.pickPhotoText, { color: colors.textSecondary }]}>📷 Upload Photo</Text>
@@ -1416,8 +1510,8 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   {selectedPhoto && (
                     <View style={styles.photoPreviewContainer}>
                       <Image source={{  uri: selectedPhoto.uri }} style={styles.photoPreviewImage} />
-                      <TouchableOpacity 
-                        onPress={() => setSelectedPhoto(null)} 
+                      <TouchableOpacity
+                        onPress={() => setSelectedPhoto(null)}
                         style={styles.deletePhotoBtn}
                       >
                         <Text style={styles.deletePhotoText}>✕</Text>
@@ -1427,7 +1521,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                 </View>
               </View>
 
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={handleReviewFormSubmit}
                 disabled={submittingReview}
                 style={[styles.submitReviewModalBtn, { backgroundColor: colors.primary }]}
@@ -1479,12 +1573,12 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 }
 
 const styles = StyleSheet.create({
-  container: { 
+  container: {
     flex: 1,
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center', 
+    justifyContent: 'center',
     alignItems: 'center',
   },
   loadingText: {
@@ -1495,7 +1589,7 @@ const styles = StyleSheet.create({
    ...StyleSheet.absoluteFillObject,
     zIndex: -1,
   },
-  header: { 
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1532,10 +1626,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: 150,
   },
-  profileCardContainer: { 
+  profileCardContainer: {
     marginBottom: spacing.md,
   },
-  profileCard: { 
+  profileCard: {
     borderRadius: borderRadius.xl,
     padding: spacing.lg,
     borderWidth: 1,
@@ -1552,17 +1646,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  doctorName: { 
+  doctorName: {
    fontSize: 17,
     fontWeight: 'bold',
     letterSpacing: -0.5,
   },
-  specialty: { 
+  specialty: {
     fontSize: 12,
     fontWeight: '700',
     marginTop: 2,
   },
-  verificationRow: { 
+  verificationRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 4,
@@ -1573,7 +1667,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: borderRadius.xs,
   },
-  verifiedText: { 
+  verifiedText: {
     fontSize: 9,
     fontWeight: '800',
     color: palette.positive,
@@ -1584,7 +1678,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     gap: 4,
   },
-  ratingText: { 
+  ratingText: {
     fontSize: 11,
     fontWeight: '800',
     marginLeft: 3,
@@ -1594,7 +1688,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  modesContainer: { 
+  modesContainer: {
    flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: spacing.md,
@@ -1611,7 +1705,7 @@ const styles = StyleSheet.create({
   modeEmoji: {
     fontSize: 18,
   },
-  modeTitle: { 
+  modeTitle: {
    fontSize: 11.5,
     fontWeight: '700',
   },
@@ -1623,45 +1717,45 @@ const styles = StyleSheet.create({
   },
   modeStatusInactive: {
     fontSize: 9.5,
-    fontWeight: '750',
-    color: palette.critical,
+    fontWeight: '700',
+    color: '#EF4444',
     marginTop: 2,
   },
 
-  availabilitySection: { 
+  availabilitySection: {
     marginBottom: spacing.md,
   },
-  sectionTitleLabel: { 
+  sectionTitleLabel: {
    fontSize: 12,
    fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
   },
-  slotsLoader: {  
+  slotsLoader: {
     height: 80,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  timelineContainer: { 
+  timelineContainer: {
     flexDirection: 'column',
     backgroundColor: 'rgba(0, 0, 0, 0.02)',
     borderRadius: borderRadius.lg,
     padding: spacing.md,
     gap: spacing.sm,
   },
-  timelineDay: { 
+  timelineDay: {
    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
   },
-  timelineDayLabel: { 
+  timelineDayLabel: {
     fontSize: 12,
     fontWeight: '800',
-    width: 70, 
+    width: 70,
   },
-  slotsRow: { 
+  slotsRow: {
     flexDirection: 'row',
     gap: 6,
   },
@@ -1670,11 +1764,11 @@ const styles = StyleSheet.create({
    paddingVertical: 6,
     borderRadius: borderRadius.full,
   },
-  slotPillText: { 
+  slotPillText: {
     fontSize: 10,
     fontWeight: '800',
   },
-  noSlotsText: { 
+  noSlotsText: {
     fontSize: 11,
    fontStyle: 'italic',
     paddingVertical: 4,
@@ -1684,16 +1778,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.08)',
     width: '100%',
   },
-  timelineHint: { 
+  timelineHint: {
     fontSize: 9.5,
     marginTop: 6,
     fontStyle: 'italic',
   },
 
-  highlightsWrapper: { 
+  highlightsWrapper: {
     marginBottom: spacing.md,
   },
-  highlightsContainer: { 
+  highlightsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
@@ -1707,7 +1801,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     height: 65,
   },
-  highlightTitle: { 
+  highlightTitle: {
     fontSize: 8.5,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -1715,21 +1809,21 @@ const styles = StyleSheet.create({
   highlightValue: {
    fontSize: 13.5,
     fontWeight: '800',
-    marginTop: 2, 
+    marginTop: 2,
   },
 
   mediaSection: {
     marginBottom: spacing.md,
   },
-  mediaScroll: { 
-    gap: spacing.md, 
+  mediaScroll: {
+    gap: spacing.md,
     paddingVertical: spacing.xs,
   },
-  videoIntroCard: { 
+  videoIntroCard: {
     width: 140,
     height: 155,
     borderRadius: borderRadius.lg,
-    borderWidth: 1, 
+    borderWidth: 1,
     overflow: 'hidden',
   },
   videoGradient: {
@@ -1815,7 +1909,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  inactiveTabContent: { 
+  inactiveTabContent: {
     width: '100%',
     height: '100%',
     justifyContent: 'center',
@@ -1827,7 +1921,7 @@ const styles = StyleSheet.create({
   },
 
   tabContentContainer: {
-    gap: spacing.md, 
+    gap: spacing.md,
   },
   infoCard: {
     borderRadius: borderRadius.xl,
@@ -1840,10 +1934,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },
-  cardHeaderIcon: { 
-    fontSize: 16, 
+  cardHeaderIcon: {
+    fontSize: 16,
   },
-  cardTitle: { 
+  cardTitle: {
     fontSize: 13,
     fontWeight: '800',
   },
@@ -1871,26 +1965,26 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  educationRow: { 
+  educationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: spacing.sm,
     gap: spacing.md,
   },
-  eduDot: { 
+  eduDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  eduTitle: { 
+  eduTitle: {
     fontSize: 11.5,
     fontWeight: '700',
   },
-  eduYear: { 
+  eduYear: {
     fontSize: 9,
     marginTop: 1,
   },
-  clinicNameText: { 
+  clinicNameText: {
     fontSize: 12.5,
    fontWeight: '800',
     marginBottom: 2,
@@ -1911,11 +2005,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-  }, 
+  },
   mapIcon: {
     fontSize: 18,
   },
-  mapText: { 
+  mapText: {
     fontSize: 10,
     fontWeight: '600',
   },
@@ -1931,7 +2025,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
-  reviewerMeta: { 
+  reviewerMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -1945,7 +2039,7 @@ const styles = StyleSheet.create({
    fontSize: 12,
     fontWeight: '800',
   },
-  verifiedReviewBadge: { 
+  verifiedReviewBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ECFDF5',
@@ -1953,22 +2047,22 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: borderRadius.xs,
     gap: 2,
-  }, 
+  },
   verifiedCheckIcon: {
     fontSize: 8,
     color: palette.positive,
     fontWeight: 'bold',
   },
-  verifiedReviewText: { 
+  verifiedReviewText: {
     fontSize: 8,
     color: palette.positive,
     fontWeight: '800',
   },
-  reviewDate: { 
+  reviewDate: {
     fontSize: 9,
     marginTop: 2,
   },
-  reviewCommentText: { 
+  reviewCommentText: {
     fontSize: 11.5,
     lineHeight: 18,
   },
@@ -1988,7 +2082,7 @@ const styles = StyleSheet.create({
 
   bottomBar: {
     position: 'absolute',
-    bottom: 0, 
+    bottom: 0,
     left: 0,
     right: 0,
     flexDirection: 'row',
@@ -2001,12 +2095,12 @@ const styles = StyleSheet.create({
   feeContainer: {
     marginRight: spacing.lg,
   },
-  feeLabel: { 
+  feeLabel: {
     fontSize: 8.5,
     fontWeight: '600',
     textTransform: 'uppercase',
   },
-  feeValue: { 
+  feeValue: {
     fontSize: 18,
     fontWeight: '900',
     marginTop: 2,
@@ -2016,31 +2110,31 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.md,
     overflow: 'hidden',
   },
-  bookCTAButtonGradient: { 
+  bookCTAButtonGradient: {
     paddingVertical: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bookCTAButtonText: { 
+  bookCTAButtonText: {
     fontSize: 12.5,
-   fontWeight: '800', 
+   fontWeight: '800',
   },
 
   replyNodeContainer: {
     marginTop: spacing.sm,
     gap: 2,
   },
-  replyHeaderRow: { 
+  replyHeaderRow: {
     borderRadius: borderRadius.md,
     padding: spacing.md,
     borderWidth: 1,
    borderColor: 'transparent',
     gap: 4,
   },
-  staffReplyHighlight: {  
+  staffReplyHighlight: {
     borderLeftWidth: 3,
   },
-  replyUserMeta: { 
+  replyUserMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -2055,7 +2149,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: borderRadius.xs,
   },
-  staffBadgeText: { 
+  staffBadgeText: {
     fontSize: 8,
     color: '#FFF',
     fontWeight: '800',
@@ -2063,7 +2157,7 @@ const styles = StyleSheet.create({
   replyDateText: {
     fontSize: 9,
   },
-  replyBodyText: { 
+  replyBodyText: {
     fontSize: 11,
     lineHeight: 16,
     marginTop: 2,
@@ -2073,32 +2167,32 @@ const styles = StyleSheet.create({
     marginTop: 4,
    paddingVertical: 2,
   },
-  replyActionText: { 
+  replyActionText: {
     fontSize: 10,
     fontWeight: '700',
   },
-  repliesThreadContainer: { 
+  repliesThreadContainer: {
     marginTop: spacing.md,
     borderTopColor: 'rgba(0,0,0,0.04)',
     borderTopWidth: 1,
     paddingTop: spacing.xs,
     gap: spacing.sm,
   },
-  replyInputWrapper: { 
+  replyInputWrapper: {
     borderRadius: borderRadius.md,
-    padding: spacing.md, 
+    padding: spacing.md,
     marginTop: spacing.sm,
     gap: spacing.xs,
   },
-  replyToLabel: { 
+  replyToLabel: {
     fontSize: 9.5,
     fontWeight: '700',
   },
-  replyInputRow: { 
+  replyInputRow: {
     flexDirection: 'column',
     gap: 6,
   },
-  replyTextInput: { 
+  replyTextInput: {
     fontSize: 12,
    paddingVertical: 6,
     minHeight: 36,
@@ -2109,7 +2203,7 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
-  cancelReplyBtn: { 
+  cancelReplyBtn: {
    paddingVertical: 4,
     paddingHorizontal: 8,
   },
@@ -2117,14 +2211,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  submitReplyBtn: { 
+  submitReplyBtn: {
     paddingVertical: 4,
     paddingHorizontal: 12,
     borderRadius: borderRadius.sm,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  submitReplyText: { 
+  submitReplyText: {
     fontSize: 11,
     color: '#FFF',
     fontWeight: '800',
@@ -2136,7 +2230,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
    marginBottom: spacing.md,
   },
-  analyticsTopRow: { 
+  analyticsTopRow: {
     flexDirection: 'row',
     gap: spacing.lg,
     alignItems: 'center',
@@ -2161,12 +2255,12 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
-  distBarRow: { 
+  distBarRow: {
    flexDirection: 'row',
-    alignItems: 'center', 
+    alignItems: 'center',
     gap: 8,
   },
-  distStarText: { 
+  distStarText: {
     fontSize: 10,
     fontWeight: '700',
     width: 24,
@@ -2177,7 +2271,7 @@ const styles = StyleSheet.create({
    borderRadius: 3,
     overflow: 'hidden',
   },
-  distBarFill: { 
+  distBarFill: {
     height: '100%',
     borderRadius: 3,
   },
@@ -2188,7 +2282,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 
-  filtersWrapper: { 
+  filtersWrapper: {
     marginBottom: spacing.md,
     gap: 6,
   },
@@ -2198,16 +2292,16 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  filterPillsRow: { 
+  filterPillsRow: {
     flexDirection: 'row',
     gap: 6,
   },
-  filterPill: { 
+  filterPill: {
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: borderRadius.full,
   },
-  filterPillText: { 
+  filterPillText: {
     fontSize: 10,
     fontWeight: '800',
   },
@@ -2243,7 +2337,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginTop: spacing.xs,
   },
-  loadMoreBtnText: { 
+  loadMoreBtnText: {
     fontSize: 12,
     fontWeight: '800',
   },
@@ -2266,11 +2360,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 4,
   },
-  votePillText: { 
+  votePillText: {
     fontSize: 9.5,
     fontWeight: '700',
   },
-  commentActionsRow: { 
+  commentActionsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -2307,7 +2401,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: spacing.md,
   },
-  emptyReviewsIconWrap: { 
+  emptyReviewsIconWrap: {
     width: 64,
     height: 64,
     borderRadius: 32,
@@ -2317,18 +2411,18 @@ const styles = StyleSheet.create({
   emptyReviewsIcon: {
     fontSize: 28,
   },
-  emptyReviewsTitle: { 
+  emptyReviewsTitle: {
     fontSize: 15,
     fontWeight: '800',
     textAlign: 'center',
   },
-  emptyReviewsSubtitle: { 
+  emptyReviewsSubtitle: {
     fontSize: 12,
     textAlign: 'center',
     lineHeight: 18,
    marginHorizontal: spacing.md,
   },
-  writeReviewBtn: { 
+  writeReviewBtn: {
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: borderRadius.md,
@@ -2340,7 +2434,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 
-  modalOverlay: { 
+  modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
@@ -2351,7 +2445,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     maxHeight: '90%',
   },
-  modalHeader: { 
+  modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -2361,42 +2455,42 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
   },
-  modalCloseBtn: { 
+  modalCloseBtn: {
     padding: 4,
   },
-  modalCloseText: { 
+  modalCloseText: {
     fontSize: 20,
     fontWeight: '800',
   },
-  modalScrollContent: { 
+  modalScrollContent: {
     gap: spacing.md,
     paddingBottom: 40,
   },
-  ratingSelectorRow: { 
+  ratingSelectorRow: {
     flexDirection: 'row',
     justifyContent: 'center',
    gap: 8,
     marginVertical: spacing.sm,
   },
-  modalStar: { 
+  modalStar: {
     fontSize: 32,
   },
-  inputGroup: { 
+  inputGroup: {
     gap: 6,
   },
-  inputLabel: { 
+  inputLabel: {
     fontSize: 11,
     fontWeight: '700',
-    textTransform: 'uppercase', 
+    textTransform: 'uppercase',
   },
-  modalInput: { 
+  modalInput: {
     borderWidth: 1,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 8,
     fontSize: 13,
   },
-  modalInputMulti: { 
+  modalInputMulti: {
     borderWidth: 1,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
@@ -2405,13 +2499,13 @@ const styles = StyleSheet.create({
     minHeight: 80,
     textAlignVertical: 'top',
   },
-  segmentedControl: { 
+  segmentedControl: {
     flexDirection: 'row',
     borderRadius: borderRadius.md,
     borderWidth: 1,
     overflow: 'hidden',
   },
-  segmentBtn: { 
+  segmentBtn: {
     flex: 1,
    paddingVertical: 10,
     alignItems: 'center',
@@ -2422,26 +2516,26 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   photoUploadArea: {
-    flexDirection: 'row', 
+    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
    marginVertical: spacing.xs,
   },
-  pickPhotoBtn: { 
+  pickPhotoBtn: {
     flexDirection: 'row',
-    alignItems: 'center', 
+    alignItems: 'center',
     gap: 6,
    borderWidth: 1,
     borderStyle: 'dashed',
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: borderRadius.md,
-  }, 
-  pickPhotoText: { 
+  },
+  pickPhotoText: {
     fontSize: 12,
     fontWeight: '700',
   },
-  photoPreviewContainer: { 
+  photoPreviewContainer: {
     position: 'relative',
     width: 60,
     height: 60,
@@ -2450,7 +2544,7 @@ const styles = StyleSheet.create({
   },
   photoPreviewImage: {
     width: '100%',
-    height: '100%', 
+    height: '100%',
   },
   deletePhotoBtn: {
     position: 'absolute',
@@ -2463,7 +2557,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  deletePhotoText: { 
+  deletePhotoText: {
     color: '#FFF',
     fontSize: 9,
     fontWeight: '900',
@@ -2475,7 +2569,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
    marginTop: spacing.sm,
   },
-  submitReviewModalBtnText: { 
+  submitReviewModalBtnText: {
     fontSize: 13,
     fontWeight: '800',
   },

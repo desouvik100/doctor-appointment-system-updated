@@ -5,7 +5,8 @@ export const debounce = (func, wait) => {
   return function executedFunction(...args) {
     const later = () => {
       clearTimeout(timeout);
-      func(...args); 
+      func(...args);
+ 
     };
     clearTimeout(timeout);
    timeout = setTimeout(later, wait);
@@ -54,7 +55,8 @@ export const isValidEmail = (email) => {
 };
 
 export const isValidPhone = (phone) => {
-  const phoneRegex = /^[6-9]\d{9}$/; 
+  const phoneRegex = /^[6-9]\d{9}$/;
+ 
   return phoneRegex.test(phone.replace(/\D/g, ''));
 };
 
@@ -82,7 +84,8 @@ export const isEmpty = (obj) => {
   if (Array.isArray(obj)) return obj.length === 0;
   if (typeof obj === 'object') return Object.keys(obj).length === 0;
   return false;
-}; 
+};
+ 
 
 export default {
   debounce,

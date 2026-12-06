@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
   // let debugMode = false; // set to true for verbose logging
 // import _ from 'lodash';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -42,7 +42,8 @@ const UpcomingAppointments = ({ appointments = [], onJoinCall, onReschedule, max
       <View style={styles.container}>
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Upcoming Appointments</Text>
-        </View> 
+        </View>
+
         <TouchableOpacity
           style={[
             styles.compactEmptyCard,
@@ -147,7 +148,7 @@ const UpcomingAppointments = ({ appointments = [], onJoinCall, onReschedule, max
               >
                <Text style={[styles.reschedBtnText, { color: colors.textPrimary }]}>Reschedule</Text>
               </TouchableOpacity>
-              
+
               {nextAppointment.type === 'video' ? (
                 <TouchableOpacity
                   style={styles.joinBtnWrapper}
@@ -200,12 +201,14 @@ const styles = StyleSheet.create({
   container: { marginBottom: spacing.xxxl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
   sectionTitle: { ...typography.headlineSmall, fontWeight: '700' },
-  seeAll: { ...typography.labelMedium },
+  seeAll: { ...typography.labelMedium },
+
   compactEmptyCard: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 16,
-    borderWidth: 1, 
+    borderWidth: 1,
+
     paddingHorizontal: spacing.md,
    paddingVertical: spacing.sm,
    height: 72,
@@ -239,17 +242,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs + 2,
     borderRadius: borderRadius.full,
     alignItems: 'center',
-    justifyContent: 'center', 
+    justifyContent: 'center',
+
   },
   compactBookText: {
     color: '#FFF',
     fontSize: 11,
     fontWeight: '700',
-  },
+  },
+
   featuredCard: {
-    borderRadius: 16, 
+    borderRadius: 16,
     padding: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: spacing.md,
+
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.04,
@@ -273,7 +279,8 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: borderRadius.full,
   },
-  typeText: { ...typography.labelSmall, fontWeight: '700', fontSize: 10 },
+  typeText: { ...typography.labelSmall, fontWeight: '700', fontSize: 10 },
+
   twoColumnGrid: {
     flexDirection: 'row',
     gap: spacing.md,
@@ -356,7 +363,8 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 11,
     fontWeight: '700',
-  },
+  },
+
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',

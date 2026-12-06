@@ -11,7 +11,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Button from '../../components/common/Button';
@@ -55,8 +55,10 @@ const VerifyOTPScreen = ({ navigation, route }) => {
     const otpCode = otp.join('');
     if (otpCode.length !== 6) {
       Alert.alert('Error', 'Please enter the complete 6-digit OTP');
-      return; 
-    }
+      return;
+    }
+
+
     navigation.navigate('ResetPassword', { email, otp: otpCode });
   };
 
@@ -89,12 +91,13 @@ const VerifyOTPScreen = ({ navigation, route }) => {
       <View style={styles.orbContainer}>
         <LinearGradient colors={bgColors} style={StyleSheet.absoluteFill} />
         <View style={styles.orb1}>
-          <LinearGradient colors={orb1Colors} style={{ flex: 1, borderRadius: 150 }} /> 
+          <LinearGradient colors={orb1Colors} style={{ flex: 1, borderRadius: 150 }} />
+
         </View>
       </View>
 
       <View style={styles.content}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[
             styles.backButton,
             {
@@ -103,7 +106,8 @@ const VerifyOTPScreen = ({ navigation, route }) => {
              borderWidth: isDarkMode ? 1 : 0,
            }
           ]}
-          onPress={() => navigation.goBack()} 
+          onPress={() => navigation.goBack()}
+
         >
           <Text style={[styles.backIcon, { color: colors.textPrimary }]}>←</Text>
         </TouchableOpacity>
@@ -117,7 +121,7 @@ const VerifyOTPScreen = ({ navigation, route }) => {
               <Text style={styles.icon}>🔢</Text>
            </LinearGradient>
           </View>
-          
+
           <Text style={[styles.title, { color: colors.textPrimary }]}>Enter OTP</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             We've sent a 6-digit code to{'\n'}
@@ -180,14 +184,16 @@ const VerifyOTPScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  }, 
+  },
+
   orbContainer: {
     ...StyleSheet.absoluteFillObject,
     overflow: 'hidden',
     zIndex: -1,
   },
   orb1: {
-    position: 'absolute', 
+    position: 'absolute',
+
     width: 300,
     height: 300,
     borderRadius: 150,

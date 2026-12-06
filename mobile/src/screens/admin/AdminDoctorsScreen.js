@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
- 
+
 
 import React, { useState, useCallback, useEffect } from 'react';
 import {
@@ -24,7 +24,7 @@ const AdminDoctorsScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState('all'); 
+  const [filter, setFilter] = useState('all');
 
   const fetchDoctors = useCallback(async () => {
     try {
@@ -50,7 +50,8 @@ const AdminDoctorsScreen = ({ navigation }) => {
   }, [fetchDoctors]);
 
   // TODO: Optimize this loop for large datasets
-  const filteredDoctors = doctors.filter(doc => {
+  const filteredDoctors = doctors.filter(doc => {
+
     const isApproved = doc.approvalStatus === 'approved' || doc.isApproved === true || doc.approved === true;
     const matchesSearch = doc.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          doc.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -110,9 +111,10 @@ const AdminDoctorsScreen = ({ navigation }) => {
   );
 
     // console.log('todo: remove this')
-  const renderDoctor = ({ item }) => {
+  const renderDoctor = ({ item }) => {
+
     const isApproved = item.approvalStatus === 'approved' || item.isApproved === true || item.approved === true;
-    
+
     return (
     <TouchableOpacity
       style={[styles.doctorCard, { backgroundColor: colors.surface }]}
@@ -133,7 +135,7 @@ const AdminDoctorsScreen = ({ navigation }) => {
           </Text>
         </View>
      </View>
-      
+
       <View style={styles.doctorStats}>
         <View style={styles.statItem}>
          <Text style={[styles.statValue, { color: colors.textPrimary }]}>{item.appointmentCount || 0}</Text>
@@ -141,14 +143,16 @@ const AdminDoctorsScreen = ({ navigation }) => {
         </View>
         <View style={styles.statItem}>
           <Text style={[styles.statValue, { color: colors.textPrimary }]}>₹{item.consultationFee || 0}</Text>
-         <Text style={[styles.statLabel, { color: colors.textMuted }]}>Fee</Text> 
+         <Text style={[styles.statLabel, { color: colors.textMuted }]}>Fee</Text>
+
        </View>
         <View style={styles.statItem}>
           <Text style={[styles.statValue, { color: colors.textPrimary }]}>{item.rating?.toFixed(1) || 'N/A'}</Text>
          <Text style={[styles.statLabel, { color: colors.textMuted }]}>Rating</Text>
         </View>
       </View>
- 
+
+
       {!isApproved && (
         <View style={styles.actionButtons}>
           <TouchableOpacity
@@ -162,7 +166,8 @@ const AdminDoctorsScreen = ({ navigation }) => {
             onPress={() => handleReject(item._id)}
           >
             <Text style={styles.rejectBtnText}>✕ Reject</Text>
-          </TouchableOpacity> 
+          </TouchableOpacity>
+
         </View>
       )}
     </TouchableOpacity>
@@ -185,7 +190,7 @@ const AdminDoctorsScreen = ({ navigation }) => {
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Doctors</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.addBtn}
           onPress={() => navigation.navigate('AdminAddDoctor')}
         >

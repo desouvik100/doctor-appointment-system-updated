@@ -36,7 +36,8 @@ const DoctorWalletScreen = ({ navigation })=>{
   const [withdrawing, setWithdrawing] = useState(false);
 
   const fetchWallet = useCallback(async () => {
-    if (!user?.id) return; 
+    if (!user?.id) return;
+
     try {
       const [walletData, txData] = await Promise.all([
         apiClient.get(`/wallet/doctor/${user.id}`).catch(() => ({ data: null })),
@@ -137,7 +138,7 @@ const DoctorWalletScreen = ({ navigation })=>{
               <Text style={styles.balanceItemValue}>₹{(wallet?.pendingBalance || 0).toLocaleString()}</Text>
             </View>
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.withdrawBtn}
             onPress={() => setWithdrawModal(true)}
           >
@@ -152,7 +153,8 @@ const DoctorWalletScreen = ({ navigation })=>{
           </View>
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <Text style={styles.statIcon}>📊</Text>
-            <Text style={[styles.statValue, { color: colors.textPrimary }]}>{wallet?.totalConsultations || 0}</Text> 
+            <Text style={[styles.statValue, { color: colors.textPrimary }]}>{wallet?.totalConsultations || 0}</Text>
+
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>Consultations</Text>
           </View>
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
@@ -163,7 +165,7 @@ const DoctorWalletScreen = ({ navigation })=>{
         </View>
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Recent Transactions</Text>
-          
+
          {transactions.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
               <Text style={styles.emptyIcon}>💳</Text>
@@ -194,7 +196,7 @@ const DoctorWalletScreen = ({ navigation })=>{
             <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
               Available: ₹{(wallet?.availableBalance || 0).toLocaleString()}
             </Text>
-            
+
             <TextInput
               style={[styles.amountInput, { backgroundColor: colors.background, color: colors.textPrimary }]}
               placeholder="Enter amount"
@@ -203,7 +205,7 @@ const DoctorWalletScreen = ({ navigation })=>{
              onChangeText={setWithdrawAmount}
               keyboardType="numeric"
             />
-            
+
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={[styles.modalBtn, styles.cancelModalBtn]}
@@ -211,8 +213,8 @@ const DoctorWalletScreen = ({ navigation })=>{
               >
                 <Text style={styles.cancelModalBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.modalBtn, styles.confirmBtn]} 
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.confirmBtn]}
                 onPress={handleWithdraw}
                 disabled={withdrawing}
               >

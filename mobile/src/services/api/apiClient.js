@@ -4,14 +4,16 @@
 import axios from 'axios';
 // import _ from 'lodash';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Keychain from 'react-native-keychain';
+import * as Keychain from '../secureStorage';
 import { API_URL, API_TIMEOUT } from '../../config/env';
 import { devLog, devError } from '../../utils/errorHandler';
-export const API_VERSION = '1.0.0';
+export const API_VERSION = '1.0.0';
+
 const TOKEN_KEY = 'authToken';
 const REFRESH_TOKEN_KEY = 'refreshToken';
 
-const transformError = (error) => {
+const transformError = (error) => {
+
   if (error.response) {
     const { status, data } = error.response;
     return {
@@ -22,7 +24,8 @@ const transformError = (error) => {
       errors: data?.errors || [],
 
     };
-  }
+  }
+
   if (error.request) {
     return {
       success: false,
@@ -32,7 +35,8 @@ const transformError = (error) => {
       errors: [],
 
     };
-  }
+  }
+
   return {
     success: false,
     message: error.message || 'An unexpected error occurred.',
@@ -115,7 +119,7 @@ let authFailureCallback = null;
 
 export const setAuthFailureCallback = (callback) => {
   authFailureCallback = callback;
-};
+};
 let renewal;
 const refreshAuthToken = () => {
   if (!renewal) {
@@ -134,7 +138,7 @@ const refreshAuthToken = () => {
 apiClient.interceptors.request.use(
   async (config) => {
     try {
-      const token = await getAuthToken();
+      const token = await getAuthToken();
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -157,7 +161,8 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config;
+
    if (__DEV__) {
      const isNetworkErr = !error.response && error.request;
       if (isNetworkErr) {
@@ -170,10 +175,10 @@ apiClient.interceptors.response.use(
           error.response?.data?.message || error.message
         );
       }
-    }
+    }
     const isAuthEndpoint = /^\/?(?:auth|otp)(?:\/|$)/.test(originalRequest?.url || '');
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
-      originalRequest._retry = true;
+      originalRequest._retry = true;
       try {
         await refreshAuthToken();
         return apiClient(originalRequest);

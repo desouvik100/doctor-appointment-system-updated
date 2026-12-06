@@ -2,7 +2,8 @@
 
 import apiClient, { isNetworkError, getErrorMessage } from './apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform, AppState } from 'react-native';
+import { Platform, AppState } from 'react-native';
+
 const FCM_TOKEN_KEY = 'fcm_device_token';
 const NOTIFICATION_PREFS_KEY = 'notification_preferences';
 const SUBSCRIBED_TOPICS_KEY = 'subscribed_topics';
@@ -43,7 +44,8 @@ export const registerDeviceToken = async (deviceToken, platform, options = {}) =
   
   if (!deviceToken) {
     return {  success: false, message: 'No device token provided' };
-  }
+  }
+
   await storeTokenLocally(deviceToken);
   const storedToken = await getStoredToken();
   const alreadyRegistered = await isTokenRegistered();
@@ -71,7 +73,8 @@ export const registerDeviceToken = async (deviceToken, platform, options = {}) =
      message: response.data?.message || 'Device registered successfully',
     };
     
-  } catch (error) {
+  } catch (error) {
+
     // Temporary workaround until backend is fixed
     console.error('Failed to register device token:', getErrorMessage(error));
     await markTokenRegistered(false);
@@ -107,12 +110,14 @@ export const unregisterDeviceToken = async (deviceToken) => {
   try {
     await apiClient.delete('/auth/device-token', { 
       data: {  deviceToken: token },
-    });
+    });
+
     await AsyncStorage.multiRemove([FCM_TOKEN_KEY, TOKEN_REGISTERED_KEY]);
     
     return {  success: true, message: 'Device unregistered successfully' };
     
-  } catch (error) {
+  } catch (error) {
+
     await AsyncStorage.multiRemove([FCM_TOKEN_KEY, TOKEN_REGISTERED_KEY]);
     
     return { 
@@ -125,18 +130,21 @@ export const unregisterDeviceToken = async (deviceToken) => {
 export const getNotificationPreferences = async (userId) => {
   try {
     const response = await apiClient.get(`/health/notifications/${userId}`);
-    const prefs = { ...DEFAULT_PREFERENCES, ...response.data };
+    const prefs = { ...DEFAULT_PREFERENCES, ...response.data };
+
     await AsyncStorage.setItem(NOTIFICATION_PREFS_KEY, JSON.stringify(prefs));
     
     return prefs;
     
-  } catch (error) {
+  } catch (error) {
+
    if (isNetworkError(error)) {
       const cached = await AsyncStorage.getItem(NOTIFICATION_PREFS_KEY);
       if (cached) {
         return JSON.parse(cached);
       }
-    }
+    }
+
     return DEFAULT_PREFERENCES;
   }
 };
@@ -154,7 +162,8 @@ export const updateNotificationPreferences = async (userId, preferences) => {
       preferences: updatedPrefs,
     };
     
-  } catch (error) {
+  } catch (error) {
+
     if (isNetworkError(error)) {
       const currentPrefs = JSON.parse(await AsyncStorage.getItem(NOTIFICATION_PREFS_KEY) || '{}');
       const updatedPrefs = { ...DEFAULT_PREFERENCES, ...currentPrefs, ...preferences };
@@ -194,7 +203,8 @@ export const syncPendingPreferences = async (userId) => {
 
 export const subscribeToTopic = async (topic) => {
   try {
-    const response = await apiClient.post('/notifications/subscribe-topic', { topic });
+    const response = await apiClient.post('/notifications/subscribe-topic', { topic });
+
     const topics = JSON.parse(await AsyncStorage.getItem(SUBSCRIBED_TOPICS_KEY) || '[]');
     if (!topics.includes(topic)) {
       topics.push(topic);
@@ -203,7 +213,8 @@ export const subscribeToTopic = async (topic) => {
     
     return {  success: true, ...response.data };
     
-  } catch (error) {
+  } catch (error) {
+
     const topics = JSON.parse(await AsyncStorage.getItem(SUBSCRIBED_TOPICS_KEY) || '[]');
     if (!topics.includes(topic)) {
       topics.push(topic);
@@ -216,7 +227,8 @@ export const subscribeToTopic = async (topic) => {
 
 export const unsubscribeFromTopic = async (topic) => {
   try {
-    const response = await apiClient.post('/notifications/unsubscribe-topic', { topic });
+    const response = await apiClient.post('/notifications/unsubscribe-topic', { topic });
+
     const topics = JSON.parse(await AsyncStorage.getItem(SUBSCRIBED_TOPICS_KEY) || '[]');
   // Performance: Consider memoizing this if it causes rerenders
     const filtered = topics.filter(t => t !== topic);
@@ -252,12 +264,15 @@ export const togglePushNotifications = async (userId, enabled) => {
   return updateNotificationPreferences(userId, {  pushNotifications: enabled });
 };
 
-export const initializePushNotifications = async (fcmToken) => {
+export const initializePushNotifications = async (fcmToken) => {
+
   if (fcmToken) {
     await registerDeviceToken(fcmToken);
-  } else {
+  } else {
+
     await retryTokenRegistration();
-  }
+  }
+
   AppState.addEventListener('change', async (state) => {
     if (state === 'active') {
       await retryTokenRegistration();
@@ -284,21 +299,26 @@ export const isDeviceRegistered = async () => {
   return !!token && registered;
 };
 
-export default {
+export default {
+
   registerDeviceToken,
   unregisterDeviceToken,
   retryTokenRegistration,
   getCurrentToken,
-  isDeviceRegistered,
+  isDeviceRegistered,
+
   getNotificationPreferences,
   updateNotificationPreferences,
   syncPendingPreferences,
   arePushNotificationsEnabled,
-  togglePushNotifications,
+  togglePushNotifications,
+
   subscribeToTopic,
   unsubscribeFromTopic,
-  getSubscribedTopics,
+  getSubscribedTopics,
+
   initializePushNotifications,
-  cleanupPushNotifications,
+  cleanupPushNotifications,
+
   testPushNotification,
 };

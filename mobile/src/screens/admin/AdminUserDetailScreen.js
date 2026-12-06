@@ -56,7 +56,8 @@ const AdminUserDetailScreen = ({ navigation, route })=>{
         } catch (error) {
           Alert.alert('Error', error.message);
         }
-      }}, 
+      }},
+
    ]);
   };
 

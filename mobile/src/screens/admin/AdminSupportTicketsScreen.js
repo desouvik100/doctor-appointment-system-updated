@@ -127,7 +127,8 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
             {item.status || 'Open'}
           </Text>
         </View>
-      </View> 
+      </View>
+
 
       <Text style={[styles.ticketMessage, { color: colors.textMuted }]} numberOfLines={2}>
         {item.message || item.description || 'No message'}
@@ -174,7 +175,7 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
@@ -183,7 +184,8 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
        <View style={styles.headerRight} />
       </View>
 
-      <View style={styles.statsRow}> 
+      <View style={styles.statsRow}>
+
         <View style={[styles.statCard, { backgroundColor: '#EF444420' }]}>
           <Text style={[styles.statValue, { color: palette.critical }]}>{stats.open || 0}</Text>
           <Text style={[styles.statLabel, { color: colors.textMuted }]}>Open</Text>
@@ -204,7 +206,8 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
         <FilterButton label="In Progress" value="in-progress" />
         <FilterButton label="Resolved" value="resolved" />
       </View>
- 
+
+
       <FlatList
         data={tickets}
         renderItem={renderTicket}
@@ -260,7 +263,8 @@ const styles = StyleSheet.create({
   headerRight: { width: 40 },
   statsRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.md, gap: spacing.sm },
   statCard: { flex: 1, padding: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
-  statValue: { ...typography.headlineSmall, fontWeight: '700' }, 
+  statValue: { ...typography.headlineSmall, fontWeight: '700' },
+
   statLabel: { ...typography.labelSmall, marginTop: 2 },
   filterContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.xs },
   filterBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)' },

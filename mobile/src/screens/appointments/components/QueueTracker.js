@@ -5,8 +5,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, ActivityIndicator, TouchableOpacity,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import { useTheme } from '../../../context/ThemeContext'; 
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../../../context/ThemeContext';
+
 import { useSocket, SOCKET_EVENTS } from '../../../context/SocketContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import apiClient from '../../../services/api/apiClient';
@@ -23,7 +24,7 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
     estimatedTime:  null,
     isYourTurn:     false,
     isAlmostTurn:   false,
-   doctorStatus:   null,   
+   doctorStatus:   null,
     currentToken:   null,
     totalInQueue:   null,
     recommendation: null,
@@ -31,7 +32,8 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
   });
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
-  const mountedRef = useRef(true);
+  const mountedRef = useRef(true);
+
   const fetchQueueStatus = useCallback(async () => {
     if (!appointmentId) return;
     try {
@@ -56,7 +58,8 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
       isYourTurn:     data.isYourTurn          ?? false,
       isAlmostTurn:   data.isAlmostTurn        ?? false,
       doctorStatus:   data.currentlySeeing ? 'in_progress' : 'waiting',
-      currentToken:   data.currentToken        ?? null, 
+      currentToken:   data.currentToken        ?? null,
+
       totalInQueue:   data.totalInQueue        ?? null,
      recommendation: data.recommendation      ?? null,
       serverTime:     data.serverTime          ?? null,
@@ -71,14 +74,17 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
   }, [fetchQueueStatus]);
 
   useEffect(() => {
-    if (!isConnected) return;
+    if (!isConnected) return;
+
     const queueRoom = clinicId && doctorId ? `queue:${clinicId}:${doctorId}` : null;
-    if (queueRoom) joinRoom(queueRoom);
+    if (queueRoom) joinRoom(queueRoom);
+
     const unsubPosition = subscribe(SOCKET_EVENTS.QUEUE_POSITION_CHANGED, (data) => {
       if (!mountedRef.current) return;
       if (data.appointmentId && data.appointmentId !== appointmentId) return;
       applyQueueData(data);
-   });
+   });
+
    const unsubTurn = subscribe(SOCKET_EVENTS.QUEUE_YOUR_TURN, (data) => {
       if (!mountedRef.current) return;
       if (data.appointmentId && data.appointmentId !== appointmentId) return;
@@ -102,10 +108,11 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
       unsubUpdated();
       if (queueRoom) leaveRoom(queueRoom);
     };
-  }, [isConnected, appointmentId, clinicId, doctorId, subscribe, joinRoom, leaveRoom, fetchQueueStatus]);
+  }, [isConnected, appointmentId, clinicId, doctorId, subscribe, joinRoom, leaveRoom, fetchQueueStatus]);
+
   const getGradient = () => {
     if (queueData.isYourTurn)   return [palette.positive, '#059669'];
-    if (queueData.isAlmostTurn) return ['#F59E0B', '#D97706']; 
+    if (queueData.isAlmostTurn) return ['#F59E0B', '#D97706'];
     return colors.gradientPrimary || [palette.mint, palette.teal];
   };
 
@@ -146,7 +153,8 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
           <Text style={[styles.liveText, { color: isConnected ? colors.success : colors.error }]}>
             {isConnected ? 'LIVE' : 'OFFLINE'}
           </Text>
-        </View> 
+        </View>
+
       </View>
       <View style={styles.content}>
         <LinearGradient colors={getGradient()} style={styles.positionCircle}>
@@ -202,7 +210,8 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
        </View>
       </View>
       {queueData.isYourTurn && (
-        <View style={[styles.alertBanner, { backgroundColor: `${colors.success}18` }]}> 
+        <View style={[styles.alertBanner, { backgroundColor: `${colors.success}18` }]}>
+
           <Text style={styles.alertIcon}>🔔</Text>
           <Text style={[styles.alertText, { color: colors.success }]}>
             Please proceed to the consultation room now

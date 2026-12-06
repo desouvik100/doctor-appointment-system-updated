@@ -1,7 +1,9 @@
 
 
 // Working on this module - WIP
-import apiClient from './apiClient';
+import apiClient from './apiClient';
+
+
 // import moment from 'moment';
 
 export const getClinicAppointments = async (clinicId, filters = {}) => {
@@ -34,7 +36,10 @@ export const cancelAppointment = async (appointmentId, reason) => {
     cancellationReason: reason 
   });
   return response.data;
-};
+};
+
+
+
 
 export const getClinicPatients = async (clinicId, filters = {}) => {
   const response = await apiClient.get(`/receptionists/patients/${clinicId}`, { 
@@ -53,7 +58,10 @@ export const searchPatients = async (query) => {
 export const getPatientDetails = async (patientId) => {
   const response = await apiClient.get(`/users/${patientId}`);
   return response.data;
-};
+};
+
+
+
 
 export const getDoctorQueue = async (doctorId) => {
   const today = new Date().toISOString().split('T')[0];
@@ -74,7 +82,10 @@ export const callNextPatient = async (doctorId) => {
 export const getQueuePosition = async (appointmentId) => {
   const response = await apiClient.get(`/queue/position/${appointmentId}`);
   return response.data;
-};
+};
+
+
+
  
 export const getClinicDoctors = async (clinicId) => {
   const response = await apiClient.get(`/receptionists/doctors/${clinicId}`);
@@ -101,19 +112,23 @@ export const getDoctorDetails = async (doctorId) => {
   return response.data;
 };
 
-export default {
+export default {
+
   getClinicAppointments,
   getTodayClinicAppointments,
   bookAppointment,
   updateAppointmentStatus,
-  cancelAppointment,
+  cancelAppointment,
+
   getClinicPatients,
   searchPatients,
-  getPatientDetails,
+  getPatientDetails,
+
   getDoctorQueue,
   checkInPatient,
   callNextPatient,
-  getQueuePosition,
+  getQueuePosition,
+
   getClinicDoctors,
   updateDoctorAvailability,
   getDoctorAvailableSlots,

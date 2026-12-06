@@ -1,7 +1,7 @@
 
 
 import React, { useState } from 'react'
-import Feather from 'react-native-vector-icons/Feather';
+import { Feather } from '@expo/vector-icons';
 import {
   View,
   TextInput,

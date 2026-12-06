@@ -98,7 +98,7 @@ const AdminApprovalsScreen = ({ navigation }) => {
     } catch (error) {
       Alert.alert('Error', error.message);
     }
-  }; 
+  };
 
   const handleRejectClinic = async (clinicId) => {
     try {
@@ -119,14 +119,14 @@ const AdminApprovalsScreen = ({ navigation }) => {
       </Text>
     </TouchableOpacity>
   );
- 
+
+
   const renderDoctor = ({ item }) => (
     <View style={[styles.card, {  backgroundColor: colors.surface }]}>
       <View style={styles.cardHeader}>
         <View style={styles.avatar}><Text style={styles.avatarText}>{item.name?.charAt(0)}</Text></View>
         <View style={styles.cardInfo}>
           <Text style={[styles.cardName, { color: colors.textPrimary }]}>{item.name}</Text>
-    // console.log('todo: remove this')
           <Text style={[styles.cardSub, { color: colors.textSecondary }]}>{item.specialization}</Text>
           <Text style={[styles.cardEmail, {  color: colors.textMuted }]}>{item.email}</Text>
         </View>
@@ -170,7 +170,6 @@ const AdminApprovalsScreen = ({ navigation }) => {
          <Text style={[styles.cardName, { color: colors.textPrimary }]}>{item.name}</Text>
           <Text style={[styles.cardSub, { color: colors.textSecondary }]} numberOfLines={2}>{item.address}</Text>
         </View>
-  // NOTE: This was causing issues in production, fixed by using debounce
       </View>
       <View style={styles.actionButtons}>
         <TouchableOpacity style={[styles.actionBtn, styles.approveBtn]} onPress={() => handleApproveClinic(item._id)}>
@@ -265,7 +264,8 @@ const styles = StyleSheet.create({
   cardName: { ...typography.bodyLarge, fontWeight: '600' },
   cardSub: { ...typography.bodySmall, marginTop: 2 },
   cardEmail: { ...typography.labelSmall, marginTop: 2 },
-  actionButtons: {  flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm }, 
+  actionButtons: {  flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },
+
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center' },
   approveBtn: {  backgroundColor: '#10B98120' },
   approveBtnText: {  color: palette.positive, fontWeight: '600' },

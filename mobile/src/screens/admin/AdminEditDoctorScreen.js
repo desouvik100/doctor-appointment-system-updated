@@ -25,7 +25,7 @@ const AdminEditDoctorScreen = ({ navigation, route })=>{
   const [saving, setSaving] = useState(false);
   const [clinics, setClinics] = useState([]);
   const [showClinicPicker, setShowClinicPicker] = useState(false);
-  
+
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -77,7 +77,8 @@ const AdminEditDoctorScreen = ({ navigation, route })=>{
   };
 
   const handleSubmit = async () => {
-   if (!form.name || !form.email) { 
+   if (!form.name || !form.email) {
+
       Alert.alert('Error', 'Name and email are required');
       return;
     }
@@ -119,7 +120,8 @@ const AdminEditDoctorScreen = ({ navigation, route })=>{
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={palette.amber} />
       </View>
-    ); 
+    );
+
   }
 
   return (

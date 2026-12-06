@@ -8,7 +8,8 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet, 
+  StyleSheet,
+
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -17,7 +18,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
@@ -69,7 +70,7 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
     setLoading(true);
     try {
       const clinicId = typeof user?.clinicId === 'object' ? user.clinicId._id : user?.clinicId;
-      
+
       const patientData = {
         name: formData.name.trim(),
         phone: formData.phone.trim(),
@@ -83,11 +84,13 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
         clinicId: clinicId,
         registeredBy: user?.id || user?._id,
         role: 'patient',
-      };
+      };
+
       let response;
       try {
         response = await apiClient.post('/emr/patients/register', patientData);
-      } catch (emrError) {
+      } catch (emrError) {
+
         response = await apiClient.post('/users/register-patient', patientData);
       }
 
@@ -113,7 +116,7 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
       <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
       <TextInput
         style={[
-          styles.input, 
+          styles.input,
           { backgroundColor: colors.surface, color: colors.textPrimary, borderColor: colors.surfaceBorder },
           multiline && styles.textArea
         ]}
@@ -134,7 +137,8 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.optionsScroll}>
         {options.map((option) => (
           <TouchableOpacity
-            key={option} 
+            key={option}
+
             style={[
               styles.optionChip,
               { backgroundColor: colors.surface, borderColor: colors.surfaceBorder },
@@ -158,8 +162,8 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
-     <ScrollView 
+
+     <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + spacing.lg }]}
         showsVerticalScrollIndicator={false}
      >
@@ -222,7 +226,8 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
             onSelect={(v) => updateField('bloodType', v)}
           />
 
-          <InputField 
+          <InputField
+
             label="Address"
             value={formData.address}
             onChangeText={(v) => updateField('address', v)}
@@ -262,21 +267,24 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
       </ScrollView>
     </View>
   );
-}; 
+};
+
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xl },
   backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { fontSize: 20 }, 
+  backIcon: { fontSize: 20 },
+
   headerTitle: { ...typography.headlineSmall, fontWeight: '700' },
   formCard: { borderRadius: borderRadius.xl, padding: spacing.xl, borderWidth: 1, marginBottom: spacing.xl },
   formHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xl },
   formIcon: { width: 50, height: 50, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   formEmoji: { fontSize: 24 },
   formTitle: { ...typography.headlineSmall, fontWeight: '600' },
-  inputGroup: { marginBottom: spacing.lg }, 
+  inputGroup: { marginBottom: spacing.lg },
+
   label: { ...typography.labelMedium, marginBottom: spacing.sm },
   input: { ...typography.bodyLarge, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: borderRadius.lg, borderWidth: 1 },
   textArea: { height: 80, textAlignVertical: 'top', paddingTop: spacing.md },

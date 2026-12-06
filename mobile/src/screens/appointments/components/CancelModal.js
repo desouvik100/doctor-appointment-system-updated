@@ -13,7 +13,8 @@ import {
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import Button from '../../../components/common/Button';
- 
+
+
 const CancelModal = ({ visible, onClose, onConfirm, refundAmount }) => {
   const { colors } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
@@ -55,7 +56,8 @@ const CancelModal = ({ visible, onClose, onConfirm, refundAmount }) => {
                     <View style={[styles.radio, selectedReason === reason.id && styles.radioActive]}>
                       {selectedReason === reason.id && <View style={styles.radioInner} />}
                     </View>
-                   <Text style={styles.reasonText}>{reason.label}</Text> 
+                   <Text style={styles.reasonText}>{reason.label}</Text>
+
                   </TouchableOpacity>
                 ))}
              </View>
@@ -75,7 +77,8 @@ const CancelModal = ({ visible, onClose, onConfirm, refundAmount }) => {
               <View style={styles.actions}>
                 <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
                   <Text style={styles.cancelBtnText}>Go Back</Text>
-                </TouchableOpacity> 
+                </TouchableOpacity>
+
                 <Button
                   title="Confirm Cancel"
                   onPress={handleConfirm}
@@ -103,7 +106,8 @@ const makeStyles = (colors) => StyleSheet.create({
   title: { ...typography.headlineMedium, color: colors.textPrimary, marginBottom: spacing.xs },
   subtitle: { ...typography.bodyMedium, color: colors.textSecondary, marginBottom: spacing.xl },
   reasonsList: {  marginBottom: spacing.xl },
-  reasonItem: { 
+  reasonItem: {
+
     flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderRadius: borderRadius.md,
     marginBottom: spacing.sm, backgroundColor: colors.surface,
   },
@@ -115,7 +119,7 @@ const makeStyles = (colors) => StyleSheet.create({
   radioActive: { borderColor: colors.primary },
   radioInner: {  width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   reasonText: { ...typography.bodyMedium, color: colors.textPrimary },
-  refundInfo: { 
+  refundInfo: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
    padding: spacing.md, borderRadius: borderRadius.md, marginBottom: spacing.md,
   },
@@ -124,7 +128,7 @@ const makeStyles = (colors) => StyleSheet.create({
   refundValue: { ...typography.headlineSmall, color: colors.success },
   refundNote: { ...typography.labelSmall, color: colors.textMuted, textAlign: 'center', marginBottom: spacing.xl },
   actions: {  flexDirection: 'row', gap: spacing.md },
-  cancelBtn: { 
+  cancelBtn: {
     flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center',
     borderWidth: 1, borderColor: colors.surfaceBorder,
   },

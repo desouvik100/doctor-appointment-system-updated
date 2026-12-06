@@ -5,11 +5,11 @@ import React, { useState } from 'react';
   // const [tempData, setTempData] = useState(null); // unused for now
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Animated, { 
+import Animated, {
   FadeInRight,
-  useSharedValue, 
-  useAnimatedStyle, 
-  withSpring 
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext'
 import { typography, spacing, borderRadius } from '../../../theme/typography';
@@ -117,7 +117,7 @@ let HealthReminders = () => {
           style={[
             styles.card,
            {
-             backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
+             backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
               ...shadows.sm,
             },
@@ -222,6 +222,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-}); 
+});
 
 export default React.memo(HealthReminders);

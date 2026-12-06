@@ -7,10 +7,10 @@ import React, { useState, useEffect } from 'react';
 // import { debounce } from '../utils/helpers';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native'
 import { useNavigation } from '@react-navigation/native';
-import Animated, { 
+import Animated, {
   FadeInRight,
-  useSharedValue, 
-  useAnimatedStyle, 
+  useSharedValue,
+  useAnimatedStyle,
   withSpring,
   withRepeat,
   withTiming
@@ -71,10 +71,8 @@ const AvailableDoctorCard = ({ doc, index }) => {
   }));
 
   return (
-    <Animated.View
-      entering={FadeInRight.delay(index * 90)}
-      style={[animatedStyle]}
-    >
+    <Animated.View entering={FadeInRight.delay(index * 90)}>
+      <Animated.View style={[animatedStyle]}>
       <TouchableOpacity
         activeOpacity={0.95}
         onPressIn={handlePressIn}
@@ -92,7 +90,7 @@ const AvailableDoctorCard = ({ doc, index }) => {
         style={[
           styles.card,
           {
-            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
+            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
             ...shadows.sm,
           },
@@ -138,6 +136,7 @@ const AvailableDoctorCard = ({ doc, index }) => {
           </View>
         </View>
       </TouchableOpacity>
+      </Animated.View>
     </Animated.View>
   );
 };
@@ -145,9 +144,9 @@ const AvailableDoctorCard = ({ doc, index }) => {
 const AvailableNow = () => {
   const { colors } = useTheme();
   const [availableDocs, setAvailableDocs] = useState([]);
- 
+
   useEffect(() => {
-    searchDoctors({ availability: 'today' })
+    searchDoctors({ limit: 25 })
       .then(res => {
         const list = res?.doctors || res?.data || res || [];
         setAvailableDocs(Array.isArray(list) ? list.filter(doc => doc?.isOnline === true).slice(0, 5) : []);
@@ -186,7 +185,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   sectionHeader: {
-    marginBottom: spacing.md, 
+    marginBottom: spacing.md,
   },
   sectionTitle: {
     ...typography.headlineSmall,
@@ -235,7 +234,7 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
   },
-  innerDot: { 
+  innerDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
@@ -253,10 +252,10 @@ const styles = StyleSheet.create({
   },
   onlineBadgeText: {
     fontSize: 7.5,
-    fontWeight: '850',
+    fontWeight: '800',
     textTransform: 'uppercase',
   },
-  expLabel: { 
+  expLabel: {
     fontSize: 8.5,
     fontWeight: '600',
   },
@@ -305,7 +304,7 @@ const styles = StyleSheet.create({
   },
   feeVal: {
     fontSize: 12.5,
-    fontWeight: '850',
+    fontWeight: '800',
   },
   feeSub: {
     fontSize: 8,

@@ -4,22 +4,22 @@ import { formatDoctorFee } from '../../../utils/doctorFee';
 
 // NearbyDoctors - last updated by dev team
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView, 
-  TouchableOpacity, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
   ActivityIndicator,
   Platform,
   PermissionsAndroid
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Geolocation from '@react-native-community/geolocation';
-import Animated, { 
+import { getCurrentLocation } from '../../../services/locationService';
+import Animated, {
   FadeInRight,
-  useSharedValue, 
-  useAnimatedStyle, 
+  useSharedValue,
+  useAnimatedStyle,
   withSpring,
   withRepeat,
   withTiming,
@@ -74,22 +74,20 @@ const DoctorCard = ({ doc, index }) => {
   const scale = useSharedValue(1);
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.96); 
+    scale.value = withSpring(0.96);
   };
 
   const handlePressOut = () => {
     scale.value = withSpring(1)
   }
 
-  const animatedStyle = useAnimatedStyle(() => ({ 
+  const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
   return (
-    <Animated.View
-      entering={FadeInRight.delay(index * 120)}
-      style={[animatedStyle]}
-    >
+    <Animated.View entering={FadeInRight.delay(index * 120)}>
+      <Animated.View style={[animatedStyle]}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPressIn={handlePressIn}
@@ -132,6 +130,7 @@ const DoctorCard = ({ doc, index }) => {
           </View>
         </View>
       </TouchableOpacity>
+      </Animated.View>
     </Animated.View>
   );
 };
@@ -161,33 +160,13 @@ const NearbyDoctors = () => {
       }
     }
 
-    if (Platform.OS === 'android') {
-     try {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
-       );
-        if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-          Geolocation.getCurrentPosition(
-            (pos) => {
-              retrieveDoctors(pos.coords.latitude, pos.coords.longitude);
-            },
-            clearNearby,
-            { timeout: 15000, maximumAge: 10000 }
-         );
-       } else {
-          clearNearby();
-        }
-      } catch {
-        clearNearby();
-      }
-    } else { 
-     Geolocation.getCurrentPosition(
-       (pos) => retrieveDoctors(pos.coords.latitude, pos.coords.longitude),
-        clearNearby,
-        { timeout: 15000, maximumAge: 10000 }
-      );
+    try {
+      const pos = await getCurrentLocation({ timeout: 15000, maximumAge: 10000 });
+      await retrieveDoctors(pos.coords.latitude, pos.coords.longitude);
+    } catch {
+      clearNearby();
     }
-  }, []); 
+  }, []);
 
   useEffect(() => {
     fetchNearby()
@@ -215,7 +194,7 @@ const NearbyDoctors = () => {
         <View style={[styles.emptyState, { backgroundColor: colors.surfaceLight }]}>
           <Text style={styles.emptyIcon}>📍</Text>
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Doctors Nearby</Text>
-          <Text style={[styles.emptySub, { color: colors.textMuted }]}>Try refreshing or adjusting your filters</Text> 
+          <Text style={[styles.emptySub, { color: colors.textMuted }]}>Try refreshing or adjusting your filters</Text>
         </View>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>

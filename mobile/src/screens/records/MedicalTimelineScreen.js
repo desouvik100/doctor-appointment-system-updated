@@ -36,32 +36,34 @@ const MedicalTimelineScreen = ({ navigation })=>{
   const filters = [
     {  id: 'all', label: 'All' },
     { id: 'appointments', label: 'Visits' },
-    {  id: 'prescriptions', label: 'Prescriptions' }, 
+    {  id: 'prescriptions', label: 'Prescriptions' },
+
     {  id: 'reports', label: 'Reports' },
     { id: 'vitals', label: 'Vitals' },
   ];
 
   const fetchTimeline = useCallback(async (pageNum = 1, filter = activeFilter) => {
    if (!user?._id) return;
-     
+
+
    try {
-      const response = await apiClient.get(`/health/timeline/${user._id}`, { 
+      const response = await apiClient.get(`/health/timeline/${user._id}`, {
         params: { filter, page: pageNum, limit: 20 }
       });
-      
+
       const {  events: newEvents, pagination } = response.data;
-      
+
       if (pageNum === 1) {
         setEvents(newEvents || []);
      } else {
         setEvents(prev => [...prev, ...(newEvents || [])]);
       }
-      
+
       setHasMore(pagination?.page < pagination?.pages);
       setPage(pageNum);
     } catch (err) {
     // Temporary workaround until backend is fixed
-      console.error('Error fetching timeline:', err);
+      console.error('Error fetching timeline:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -134,14 +136,15 @@ const MedicalTimelineScreen = ({ navigation })=>{
   };
 
   const getTypeColor = (type) => {
-    const colorMap = { 
-      appointment: palette.positive, 
-      prescription: '#F59E0B', 
-      report: palette.info, 
+    const colorMap = {
+      appointment: palette.positive,
+      prescription: '#F59E0B',
+      report: palette.info,
       vitals: palette.critical,
       lab: '#8B5CF6',
       imaging: '#EC4899',
-    }; 
+    };
+
     return colorMap[type] || colors.primary;
   };
 
@@ -151,7 +154,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
         <View style={[styles.dot, {  backgroundColor: getTypeColor(item.type) }]} />
         {index < events.length - 1 && <View style={styles.line} />}
       </View>
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.eventCardWrapper}
         onPress={() => handleEventPress(item)}
         activeOpacity={0.7}
@@ -183,7 +186,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
    const statusColors = {
       completed: palette.positive,
       confirmed: palette.info,
-      pending: '#F59E0B', 
+      pending: '#F59E0B',
      cancelled: palette.critical,
     };
     return statusColors[status?.toLowerCase()] || colors.textMuted;
@@ -209,9 +212,10 @@ const MedicalTimelineScreen = ({ navigation })=>{
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-      
+
      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}> 
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Medical Timeline</Text>
@@ -221,7 +225,6 @@ const MedicalTimelineScreen = ({ navigation })=>{
      </View>
 
       <View style={styles.filtersContainer}>
-  // TODO: Optimize this loop for large datasets
         {filters.map(f => (
           <TouchableOpacity
             key={f.id}
@@ -239,9 +242,9 @@ const MedicalTimelineScreen = ({ navigation })=>{
         keyExtractor={(item, index) => item._id || item.referenceId || `event-${index}`}
         contentContainerStyle={styles.listContent}
         refreshControl={
-         <RefreshControl 
-            refreshing={refreshing} 
-            onRefresh={onRefresh} 
+         <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
            tintColor={colors.primary}
            colors={[colors.primary]}
           />
@@ -268,7 +271,8 @@ const makeStyles = (colors) => StyleSheet.create({
   backBtn: { width: 44, height: 44, borderRadius: borderRadius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   backIcon: {  fontSize: 20, color: colors.textPrimary },
   headerTitle: { ...typography.headlineMedium, color: colors.textPrimary },
-  addIcon: {  fontSize: 28, color: colors.primary }, 
+  addIcon: {  fontSize: 28, color: colors.primary },
+
   filtersContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
   filterChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceBorder },
   filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },

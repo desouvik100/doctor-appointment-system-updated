@@ -14,7 +14,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -53,36 +53,38 @@ const StaffEMRScreen = ({ navigation }) => {
       return;
     }
 
-    try {
+    try {
+
       const subResponse = await apiClient.get(`/emr/subscription/${clinicId}`).catch(() => ({ data: {} }));
       if (subResponse.data.success && subResponse.data.subscription) {
         setSubscription(subResponse.data.subscription);
-        
+
         const expiryDate = new Date(subResponse.data.subscription.expiryDate);
         const today = new Date();
         const daysRemaining = Math.max(0, Math.ceil((expiryDate - today) / (1000 * 60 * 60 * 24)));
         setStats(prev => ({ ...prev, daysRemaining }));
-      }
+      }
+
       const patientsResponse = await apiClient.get(`/emr/patients/clinic/${clinicId}`).catch(() => ({ data: { patients: [] } }));
       if (patientsResponse.data.success) {
         setPatients(patientsResponse.data.patients || []);
         setStats(prev => ({ ...prev, totalPatients: patientsResponse.data.patients?.length || 0 }));
-      }
+      }
+
       const today = new Date().toISOString().split('T')[0];
       const appointmentsResponse = await apiClient.get(`/appointments/clinic/${clinicId}`, {
         params: { date: today }
       }).catch(() => ({ data: [] }));
-      
-      const appointments = Array.isArray(appointmentsResponse.data) 
-        ? appointmentsResponse.data 
+
+      const appointments = Array.isArray(appointmentsResponse.data)
+        ? appointmentsResponse.data
         : appointmentsResponse.data?.appointments || [];
-      
-  // TODO: Optimize this loop for large datasets
+
      const todayVisits = appointments.filter(a => a.status === 'completed').length;
-      const pendingCheckIns = appointments.filter(a => 
+      const pendingCheckIns = appointments.filter(a =>
         (a.status === 'confirmed' || a.status === 'scheduled') && !a.checkedIn
       ).length;
-      
+
       setStats(prev => ({ ...prev, todayVisits, pendingCheckIns }));
     } catch (error) {
       console.log('EMR fetch error:', error.message);
@@ -100,7 +102,7 @@ const StaffEMRScreen = ({ navigation }) => {
     await fetchEMRData();
     setRefreshing(false);
   }, [fetchEMRData]);
-  const filteredPatients = patients.filter(p => 
+  const filteredPatients = patients.filter(p =>
     p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     p.phone?.includes(searchQuery) ||
     p.email?.toLowerCase().includes(searchQuery.toLowerCase())
@@ -160,38 +162,38 @@ const StaffEMRScreen = ({ navigation }) => {
           </LinearGradient>
         )}
         <View style={styles.statsGrid}>
-          <StatCard 
-            icon="👥" 
-            value={stats.totalPatients} 
-            label="Total Patients" 
+          <StatCard
+            icon="👥"
+            value={stats.totalPatients}
+            label="Total Patients"
             gradient={[palette.info, '#1D4ED8']}
             onPress={() => navigation.navigate('StaffPatients')}
           />
-          <StatCard 
-            icon="📅" 
-            value={stats.todayVisits} 
-           label="Today's Visits" 
+          <StatCard
+            icon="📅"
+            value={stats.todayVisits}
+           label="Today's Visits"
             gradient={[palette.positive, '#059669']}
             onPress={() => navigation.navigate('Appointments')}
           />
-          <StatCard 
-            icon="⏳" 
-            value={stats.pendingCheckIns} 
-            label="Pending Check-ins" 
+          <StatCard
+            icon="⏳"
+            value={stats.pendingCheckIns}
+            label="Pending Check-ins"
             gradient={['#F59E0B', '#D97706']}
             onPress={() => navigation.navigate('StaffQueue')}
           />
-          <StatCard 
-            icon="📄" 
-            value={stats.daysRemaining} 
-            label="Days Left" 
+          <StatCard
+            icon="📄"
+            value={stats.daysRemaining}
+            label="Days Left"
             gradient={['#8B5CF6', '#6D28D9']}
           />
         </View>
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Quick Actions</Text>
           <View style={styles.actionsGrid}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.actionCard, { backgroundColor: colors.surface }]}
               onPress={() => navigation.navigate('StaffPatients')}
             >
@@ -200,7 +202,7 @@ const StaffEMRScreen = ({ navigation }) => {
               </LinearGradient>
               <Text style={[styles.actionLabel, { color: colors.textPrimary }]}>Register Patient</Text>
             </TouchableOpacity>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.actionCard, { backgroundColor: colors.surface }]}
               onPress={() => navigation.navigate('StaffQueue')}
             >
@@ -209,16 +211,17 @@ const StaffEMRScreen = ({ navigation }) => {
               </LinearGradient>
               <Text style={[styles.actionLabel, { color: colors.textPrimary }]}>Check-in Patient</Text>
             </TouchableOpacity>
-           <TouchableOpacity 
+           <TouchableOpacity
              style={[styles.actionCard, { backgroundColor: colors.surface }]}
              onPress={() => navigation.navigate('StaffBookAppointment')}
             >
               <LinearGradient colors={['#F59E0B', '#D97706']} style={styles.actionIcon}>
-               <Text style={styles.actionEmoji}>📅</Text> 
+               <Text style={styles.actionEmoji}>📅</Text>
+
               </LinearGradient>
               <Text style={[styles.actionLabel, { color: colors.textPrimary }]}>Book Appointment</Text>
             </TouchableOpacity>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.actionCard, { backgroundColor: colors.surface }]}
              onPress={() => navigation.navigate('Appointments')}
             >
@@ -255,7 +258,7 @@ const StaffEMRScreen = ({ navigation }) => {
             </Card>
           ) : (
            filteredPatients.slice(0, 10).map((patient, index) => (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={patient._id || index}
                style={[styles.patientItem, { backgroundColor: colors.surface }]}
                 onPress={() => navigation.navigate('StaffPatientDetail', { patientId: patient._id })}
@@ -272,7 +275,7 @@ const StaffEMRScreen = ({ navigation }) => {
             ))
           )}
           {filteredPatients.length > 10 && (
-            <TouchableOpacity 
+            <TouchableOpacity
              style={[styles.viewAllBtn, { borderColor: colors.primary }]}
              onPress={() => navigation.navigate('StaffPatients')}
             >
@@ -287,13 +290,14 @@ const StaffEMRScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { marginTop: spacing.md, ...typography.bodyMedium }, 
+  loadingText: { marginTop: spacing.md, ...typography.bodyMedium },
+
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
   backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 20 },
   headerTitle: { ...typography.headlineSmall, fontWeight: '700' },
-  
+
   subBanner: { padding: spacing.lg, borderRadius: borderRadius.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
   subBannerLeft: { flexDirection: 'row', alignItems: 'center' },
   subBannerIcon: { fontSize: 24, marginRight: spacing.md },
@@ -308,7 +312,8 @@ const styles = StyleSheet.create({
   statIcon: { fontSize: 24 },
   statValue: { ...typography.headlineMedium, fontWeight: '700' },
   statLabel: { ...typography.labelSmall, textAlign: 'center' },
-  section: { marginBottom: spacing.xxl }, 
+  section: { marginBottom: spacing.xxl },
+
   sectionTitle: { ...typography.headlineSmall, fontWeight: '600', marginBottom: spacing.md },
   actionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   actionCard: { width: '47%', padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },
@@ -329,7 +334,8 @@ const styles = StyleSheet.create({
   patientName: { ...typography.bodyMedium, fontWeight: '600' },
   patientPhone: { ...typography.labelSmall },
   patientArrow: { fontSize: 24 },
-  viewAllBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.lg, borderWidth: 1, alignItems: 'center', marginTop: spacing.sm }, 
+  viewAllBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.lg, borderWidth: 1, alignItems: 'center', marginTop: spacing.sm },
+
   viewAllText: { ...typography.labelMedium, fontWeight: '600' },
 });
 export default StaffEMRScreen;

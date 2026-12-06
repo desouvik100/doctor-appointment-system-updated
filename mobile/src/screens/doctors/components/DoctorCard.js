@@ -4,7 +4,7 @@ import { palette } from '../../../theme/palette';
 // DoctorCard - last updated by dev team
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import shadows from '../../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { useTheme } from '../../../context/ThemeContext';
@@ -35,7 +35,8 @@ const DoctorCard = ({
   const displayHospital = hospital || clinic || 'HealthSync Medical Center';
   const displayRating = rating || 4.8;
   const displayReviews = reviewCount || reviews || 24;
-  const displayExp = experience || '8'; 
+  const displayExp = experience || '8';
+
   const displayFee = consultationFee || fee || 500;
   const isAvailableNow = isAvailable !== false && available !== false;
   const displayPhoto = profilePhoto || photo;
@@ -199,7 +200,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  availabilityTag: { 
+  availabilityTag: {
+
    flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
@@ -213,7 +215,8 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   availabilityText: {
-    ...typography.labelSmall, 
+    ...typography.labelSmall,
+
     fontWeight: '700',
     fontSize: 10,
     textTransform: 'uppercase',
@@ -290,7 +293,8 @@ const styles = StyleSheet.create({
   },
   hospitalText: {
     ...typography.bodySmall,
-    fontSize: 12, 
+    fontSize: 12,
+
   },
   footer: {
     flexDirection: 'row',
@@ -311,7 +315,8 @@ const styles = StyleSheet.create({
   },
   feeText: {
     ...typography.headlineMedium,
-    fontWeight: '900', 
+    fontWeight: '900',
+
     fontSize: 22,
     lineHeight: 26,
   },
@@ -336,7 +341,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 13,
     letterSpacing: 0.3,
-  },
+  },
+
   compactCard: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -13,9 +13,10 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
-  Platform, 
+  Platform,
+
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import { useUser } from '../../context/UserContext';
@@ -58,7 +59,8 @@ let DoctorSupportScreen = ({ navigation }) => {
         setTickets(response.data.tickets || []);
       }
    } catch (error) {
-      console.log('Error fetching tickets:', error.message);
+      console.log('Error fetching tickets:', error.message);
+
       setTickets([]);
     } finally {
       setLoading(false);
@@ -137,7 +139,7 @@ let DoctorSupportScreen = ({ navigation }) => {
   }
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
@@ -150,8 +152,8 @@ let DoctorSupportScreen = ({ navigation }) => {
             <Text style={styles.backIcon}>←</Text>
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Support</Text>
-         <TouchableOpacity 
-            onPress={() => setShowNewTicket(!showNewTicket)}  
+         <TouchableOpacity
+            onPress={() => setShowNewTicket(!showNewTicket)} 
             style={[styles.addBtn, { backgroundColor: palette.iris }]}
           >
             <Text style={styles.addIcon}>{showNewTicket ? '✕' : '+'}</Text>
@@ -235,7 +237,8 @@ let DoctorSupportScreen = ({ navigation }) => {
             >
               <LinearGradient colors={[palette.iris, palette.lavender]} style={styles.submitBtnGradient}>
                 {submitting ? (
-                  <ActivityIndicator color="#fff" /> 
+                  <ActivityIndicator color="#fff" />
+
                 ) : (
                   <Text style={styles.submitBtnText}>Submit Ticket</Text>
                 )}
@@ -254,7 +257,8 @@ let DoctorSupportScreen = ({ navigation }) => {
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                 No support tickets yet
               </Text>
-              <Text style={[styles.emptySubtext, { color: colors.textMuted }]}> 
+              <Text style={[styles.emptySubtext, { color: colors.textMuted }]}>
+
                 Tap + to create a new ticket
               </Text>
             </Card>
@@ -298,13 +302,15 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { marginTop: spacing.md, ...typography.bodyMedium },
-  scrollContent: { paddingBottom: 100 },
+  scrollContent: { paddingBottom: 100 },
+
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 20 },
   headerTitle: { ...typography.headlineSmall, fontWeight: '700' },
   addBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  addIcon: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  addIcon: { color: '#fff', fontSize: 20, fontWeight: '700' },
+
   banner: { marginHorizontal: spacing.xl, padding: spacing.lg, borderRadius: borderRadius.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bannerContent: { flexDirection: 'row', alignItems: 'center' },
   bannerIcon: { fontSize: 32, marginRight: spacing.md },
@@ -313,7 +319,8 @@ const styles = StyleSheet.create({
   bannerSubtitle: { color: 'rgba(255,255,255,0.8)', ...typography.bodySmall },
   liveIndicator: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.positive, marginRight: spacing.xs },
-  liveText: { color: '#fff', ...typography.labelSmall, fontWeight: '600' },
+  liveText: { color: '#fff', ...typography.labelSmall, fontWeight: '600' },
+
   newTicketCard: { margin: spacing.xl, padding: spacing.lg, borderRadius: borderRadius.xl },
   formTitle: { ...typography.headlineSmall, fontWeight: '700', marginBottom: spacing.lg },
   inputLabel: { ...typography.labelMedium, marginBottom: spacing.xs, marginTop: spacing.md },
@@ -330,15 +337,19 @@ const styles = StyleSheet.create({
   submitBtn: { marginTop: spacing.lg, borderRadius: borderRadius.md, overflow: 'hidden' },
   submitBtnDisabled: { opacity: 0.7 },
   submitBtnGradient: { paddingVertical: spacing.md, alignItems: 'center' },
-  submitBtnText: { color: '#fff', ...typography.labelLarge, fontWeight: '700' },
+  submitBtnText: { color: '#fff', ...typography.labelLarge, fontWeight: '700' },
+
   section: { marginTop: spacing.xl, paddingHorizontal: spacing.xl },
-  sectionTitle: { ...typography.headlineSmall, fontWeight: '600', marginBottom: spacing.md },
+  sectionTitle: { ...typography.headlineSmall, fontWeight: '600', marginBottom: spacing.md },
+
   emptyCard: { padding: spacing.xxl, borderRadius: borderRadius.lg, alignItems: 'center' },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium, marginBottom: spacing.xs },
-  emptySubtext: { ...typography.bodySmall },
+  emptySubtext: { ...typography.bodySmall },
+
   ticketCard: { padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.md },
-  ticketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm }, 
+  ticketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
+
   ticketTitleRow: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: spacing.sm },
   ticketCategoryIcon: { fontSize: 16, marginRight: spacing.sm },
   ticketSubject: { ...typography.bodyMedium, fontWeight: '600', flex: 1 },

@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
- 
+
 
 // Working on this module - WIP
 import React, { useState, useEffect, useCallback } from 'react';
@@ -8,8 +8,8 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar,
   RefreshControl, ActivityIndicator, Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Icon from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -22,18 +22,23 @@ const InsuranceScreen = ({ navigation })=>{
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false); 
+  const [refreshing, setRefreshing] = useState(false);
+
   const [policies, setPolicies] = useState([]);
 
   const fetchPolicies = useCallback(async () => {
-    try {
+    try {
+
+
       const response = await apiClient.get(`/insurance/patient/${user?.id || user?._id}`).catch(() => null);
       if (response?.data?.policies) {
-        setPolicies(response.data.policies); 
-      } else {
+        setPolicies(response.data.policies);
+      } else {
+
         setPolicies([]);
       }
-    } catch (error) {
+    } catch (error) {
+
       setPolicies([]);
     } finally {
       setLoading(false);
@@ -50,7 +55,6 @@ const InsuranceScreen = ({ navigation })=>{
   // TODO: add error boundary here
     setRefreshing(false);
   };
-  // NOTE: This was causing issues in production, fixed by using debounce
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -81,7 +85,7 @@ const InsuranceScreen = ({ navigation })=>{
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
      <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface }]}>
           <Icon name="arrow-back" size={20} color={colors.textPrimary} />
@@ -92,13 +96,12 @@ const InsuranceScreen = ({ navigation })=>{
 
       <ScrollView contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
-        
+
         {policies.length > 0 ? (
-  // Performance: Consider memoizing this if it causes rerenders
           policies.map((policy, index) => {
             const expired = isExpired(policy.expiryDate);
             const expiringSoon = isExpiringSoon(policy.expiryDate);
-            
+
             return (
               <Card key={policy._id || index} variant="default" style={[styles.policyCard, { backgroundColor: colors.surface }]}>
                 <LinearGradient
@@ -107,7 +110,7 @@ const InsuranceScreen = ({ navigation })=>{
                   <Text style={styles.policyProvider}>{policy.provider || 'Insurance Provider'}</Text>
                   <Text style={styles.policyType}>{policy.type || 'Health Insurance'}</Text>
                 </LinearGradient>
-                
+
                 <View style={styles.policyBody}>
                   <View style={styles.policyRow}>
                     <Text style={[styles.policyLabel, { color: colors.textSecondary }]}>Policy Number</Text>
@@ -126,7 +129,7 @@ const InsuranceScreen = ({ navigation })=>{
                     </Text>
                   </View>
                 </View>
-                
+
                 <View style={styles.policyActions}>
                   <TouchableOpacity style={[styles.actionBtn, { borderColor: colors.primary }]}>
                     <Text style={[styles.actionText, { color: colors.primary }]}>View Details</Text>
@@ -184,7 +187,8 @@ const makeStyles = (colors) => StyleSheet.create({
   emptyIcon: { fontSize: 64, marginBottom: spacing.lg },
   emptyTitle: { ...typography.headlineSmall, marginBottom: spacing.sm },
   emptyDesc: { ...typography.bodyMedium, textAlign: 'center', marginBottom: spacing.lg },
-  addBtn: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: borderRadius.full }, 
+  addBtn: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: borderRadius.full },
+
   addBtnText: { ...typography.button, color: '#fff' },
   infoCard: { padding: spacing.lg, marginTop: spacing.lg },
   infoIcon: { fontSize: 24, marginBottom: spacing.sm },

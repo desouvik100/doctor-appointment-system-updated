@@ -13,7 +13,8 @@ export const getClinicImagingReports = async (clinicId, params = {}) => {
   return response.data;
 };
 
-export const getPatientImagingReports = async (patientId) => { 
+export const getPatientImagingReports = async (patientId) => {
+ 
   const response = await apiClient.get(`/imaging/patient/${patientId}`);
   return response.data;
 };

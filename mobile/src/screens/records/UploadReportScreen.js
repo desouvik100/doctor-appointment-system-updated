@@ -5,7 +5,8 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView, 
+  ScrollView,
+
   TouchableOpacity,
   StatusBar,
   Image,
@@ -17,7 +18,8 @@ import { useTheme } from '../../context/ThemeContext';
 import shadows from '../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
-import Button from '../../components/common/Button';
+import Button from '../../components/common/Button';
+
 
 const UploadReportScreen = ({ navigation }) => {
   const [selectedImage, setSelectedImage] = useState(null);
@@ -37,11 +39,19 @@ const UploadReportScreen = ({ navigation }) => {
     {  id: 'other', label: 'Other', icon: '📄' },
   ];
 
-  const handleCamera = async () => {
+  const handleCamera = async () => {
+
+
+
+
     Alert.alert('Camera', 'Camera functionality will open native camera');
   };
 
-  const handleGallery = async () => {
+  const handleGallery = async () => {
+
+
+
+
     Alert.alert('Gallery', 'Gallery picker will open');
   };
 
@@ -50,9 +60,10 @@ const UploadReportScreen = ({ navigation }) => {
       Alert.alert('Error', 'Please enter a report name');
       return;
     }
-    
+
     setUploading(true);
-    try {
+    try {
+
       await new Promise(r => setTimeout(r, 2000));
       Alert.alert('Success', 'Report uploaded successfully', [
         { text: 'OK', onPress: () => navigation.goBack() }
@@ -62,12 +73,13 @@ const UploadReportScreen = ({ navigation }) => {
     } finally {
       setUploading(false);
    }
-  }; 
+  };
+
 
   return (
    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-      
+
      <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Text style={styles.backIcon}>←</Text>
@@ -147,7 +159,8 @@ const UploadReportScreen = ({ navigation }) => {
           onPress={handleUpload}
           fullWidth
           size="large"
-          disabled={uploading} 
+          disabled={uploading}
+
        />
       </View>
 
@@ -161,7 +174,7 @@ const UploadReportScreen = ({ navigation }) => {
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({ 
+const makeStyles = (colors) => StyleSheet.create({
   container: {  flex: 1, backgroundColor: colors.background },
   header: {  flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: { width: 44, height: 44, borderRadius: borderRadius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -175,7 +188,8 @@ const makeStyles = (colors) => StyleSheet.create({
   uploadOption: { flex: 1, backgroundColor: colors.surface, borderRadius: borderRadius.lg, padding: spacing.xl, alignItems: 'center', borderWidth: 2, borderColor: colors.surfaceBorder, borderStyle: 'dashed' },
   uploadIcon: {  fontSize: 32, marginBottom: spacing.sm },
   uploadText: { ...typography.labelMedium, color: colors.textSecondary },
-  imagePreview: { position: 'relative', borderRadius: borderRadius.lg, overflow: 'hidden' }, 
+  imagePreview: { position: 'relative', borderRadius: borderRadius.lg, overflow: 'hidden' },
+
   previewImage: {  width: '100%', height: 200, borderRadius: borderRadius.lg },
   removeBtn: {  position: 'absolute', top: spacing.sm, right: spacing.sm, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   removeIcon: {  color: 'white', fontSize: 16 },

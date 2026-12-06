@@ -26,7 +26,7 @@ const StaffBookAppointmentScreen = ({ navigation, route })=>{
   const [doctors, setDoctors] = useState([]);
   const [slots, setSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  
+
   const [form, setForm] = useState({
     patientId: patientId || '',
     patientName: patientName || '',
@@ -62,7 +62,8 @@ const StaffBookAppointmentScreen = ({ navigation, route })=>{
     } finally {
       setLoadingSlots(false);
     }
-  }, [form.doctorId, form.date]); 
+  }, [form.doctorId, form.date]);
+
 
   useEffect(() => { fetchDoctors(); }, [fetchDoctors]);
   useEffect(() => { fetchSlots(); }, [fetchSlots]);
@@ -104,7 +105,7 @@ const StaffBookAppointmentScreen = ({ navigation, route })=>{
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
          <Text style={styles.backIcon}>←</Text>
@@ -175,7 +176,7 @@ const StaffBookAppointmentScreen = ({ navigation, route })=>{
         {form.doctorId && (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Available Slots</Text>
-            {loadingSlots ? ( 
+            {loadingSlots ? (
               <ActivityIndicator color={palette.coral} />
             ) : slots.length === 0 ? (
               <Text style={[styles.noSlots, { color: colors.textMuted }]}>No slots available for this date</Text>
@@ -189,7 +190,8 @@ const StaffBookAppointmentScreen = ({ navigation, route })=>{
                       { backgroundColor: colors.surface },
                      form.time === slot && styles.slotBtnActive
                     ]}
-                    onPress={() => setForm({ ...form, time: slot })} 
+                    onPress={() => setForm({ ...form, time: slot })}
+
                   >
                     <Text style={[styles.slotText, { color: colors.textPrimary }, form.time === slot && styles.slotTextActive]}>
                       {slot}
@@ -274,7 +276,7 @@ const styles = StyleSheet.create({
   input: { padding: spacing.lg, borderRadius: borderRadius.lg, ...typography.bodyMedium },
   noSlots: { ...typography.bodyMedium, textAlign: 'center', paddingVertical: spacing.lg },
   slotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  slotBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: 'transparent' }, 
+  slotBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: 'transparent' },
   slotBtnActive: { backgroundColor: palette.coral, borderColor: palette.coral },
   slotText: { ...typography.bodySmall },
   slotTextActive: { color: '#fff', fontWeight: '600' },

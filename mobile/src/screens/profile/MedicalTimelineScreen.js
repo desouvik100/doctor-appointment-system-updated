@@ -5,7 +5,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar,
   RefreshControl, ActivityIndicator,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -73,7 +73,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
   return (
    <View style={[styles.container, {  backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, {  backgroundColor: colors.surface }]}>
           <Icon name="arrow-back" size={20} color={colors.textPrimary} />
@@ -84,10 +84,9 @@ const MedicalTimelineScreen = ({ navigation })=>{
 
       <ScrollView contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
-        
+
         {timeline.length > 0 ? (
           <View style={styles.timeline}>
-  // Performance: Consider memoizing this if it causes rerenders
             {timeline.map((event, index) => {
              const { icon, color } = getEventIcon(event.type);
               return (
@@ -126,7 +125,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({ 
+const makeStyles = (colors) => StyleSheet.create({
   container: {  flex: 1 },
   center: {  justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },

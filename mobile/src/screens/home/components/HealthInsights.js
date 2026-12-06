@@ -3,11 +3,11 @@ import { palette } from '../../../theme/palette';
 
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
-import Animated, { 
+import Animated, {
   FadeInDown,
-  useSharedValue, 
-  useAnimatedStyle, 
-  withSpring 
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
@@ -23,7 +23,7 @@ const INSIGHTS = [
     action: 'Log Water 💧',
     color: palette.mint,
   },
-  { 
+  {
    id: 'afternoon',
     title: 'Rest Your Eyes',
     tip: 'Follow the 20-20-20 rule: every 20 minutes, look at something 20 feet away for 20 seconds.',
@@ -37,7 +37,7 @@ const INSIGHTS = [
     action: 'Breathe 🧘',
     color: '#FF7675',
   },
-  { 
+  {
     id: 'night',
     title: 'Optimize Sleep',
     tip: 'Avoid blue light screens at least 1 hour before sleeping to boost melatonin production naturally.',
@@ -52,10 +52,10 @@ const HealthInsights = ({ userFirstName = 'there' }) => {
 
   const activeInsight = useMemo(() => {
     const hours = new Date().getHours();
-    if (hours >= 5 && hours < 12) return INSIGHTS[0]; 
-    if (hours >= 12 && hours < 17) return INSIGHTS[1]; 
-    if (hours >= 17 && hours < 21) return INSIGHTS[2]; 
-    return INSIGHTS[3]; 
+    if (hours >= 5 && hours < 12) return INSIGHTS[0];
+    if (hours >= 12 && hours < 17) return INSIGHTS[1];
+    if (hours >= 17 && hours < 21) return INSIGHTS[2];
+    return INSIGHTS[3];
   }, []);
 
   const handlePressIn = () => {
@@ -71,17 +71,15 @@ const HealthInsights = ({ userFirstName = 'there' }) => {
   }))
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(200)}
-      style={[animatedStyle]}
-    >
+    <Animated.View entering={FadeInDown.delay(200)}>
+      <Animated.View style={[animatedStyle]}>
       <TouchableOpacity
         activeOpacity={0.95}
         onPressIn={handlePressIn}
        onPressOut={handlePressOut}
         style={[
           styles.card,
-          { 
+          {
             backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
             ...shadows.md,
@@ -103,7 +101,7 @@ const HealthInsights = ({ userFirstName = 'there' }) => {
         </Text>
 
         <View style={styles.footer}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.actionBtn, { backgroundColor: activeInsight.color }]}
             activeOpacity={0.8}
           >
@@ -111,24 +109,25 @@ const HealthInsights = ({ userFirstName = 'there' }) => {
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
+      </Animated.View>
     </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: borderRadius.xl, 
+    borderRadius: borderRadius.xl,
     padding: spacing.lg,
     marginBottom: spacing.lg,
     borderWidth: 1,
   },
-  header: { 
+  header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.sm,
   },
-  badge: { 
+  badge: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: borderRadius.full,
@@ -138,23 +137,23 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     textTransform: 'uppercase',
-  }, 
+  },
   avatarEmoji: {
     fontSize: 18,
   },
   title: {
     ...typography.headlineSmall,
     fontSize: 15,
-    fontWeight: '850', 
+    fontWeight: '800',
    marginBottom: spacing.xs,
   },
   tipText: {
     ...typography.bodyMedium,
     fontSize: 12.5,
     lineHeight: 18,
-    marginBottom: spacing.md, 
+    marginBottom: spacing.md,
   },
-  footer: { 
+  footer: {
     flexDirection: 'row',
    justifyContent: 'flex-start',
   },
@@ -163,7 +162,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.md,
   },
-  actionText: { 
+  actionText: {
     color: '#FFFFFF',
     fontSize: 11,
    fontWeight: '700',

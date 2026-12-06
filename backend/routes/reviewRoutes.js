@@ -54,17 +54,20 @@ const populateReplyUsers = async (replies) => {
   });
 };
 
-router.get('/:doctorId', async (req, res) => {
+const getDoctorReviewsHandler = async (req, res) => {
   try {
-    const { doctorId } = req.params; 
+    const { doctorId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(doctorId)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID format' });
+    }
     const { 
       page = 1, 
       limit = 10, 
       sort = 'newest', 
       visitType, 
-     isVerified, 
+      isVerified, 
       rating 
-   } = req.query;
+    } = req.query;
 
     const limitNum = parseInt(limit, 10);
     const skipNum = (parseInt(page, 10) - 1) * limitNum;
@@ -190,7 +193,10 @@ router.get('/:doctorId', async (req, res) => {
     console.error('Get doctor reviews error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
-});
+};
+
+router.get('/doctor/:doctorId', getDoctorReviewsHandler);
+router.get('/:doctorId', getDoctorReviewsHandler);
 
 router.get('/can-review/:appointmentId', verifyToken, async (req, res) => {
   try {

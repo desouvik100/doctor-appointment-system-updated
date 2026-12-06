@@ -8,7 +8,7 @@ import {
   StatusBar, KeyboardAvoidingView, Platform, Animated,
   TextInput, ActivityIndicator, Dimensions,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { spacing, borderRadius } from '../../theme/typography';
 import LoginSuccessAnimation from '../../components/common/LoginSuccessAnimation';
 import authService from '../../services/api/authService';
@@ -17,7 +17,8 @@ import biometricService from '../../services/biometricService';
 import socialAuthService from '../../services/socialAuthService';
 import NotificationService from '../../services/notifications/NotificationService';
 import { useTheme } from '../../context/ThemeContext';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+
 const GoogleIcon = () => (
   <Svg width="18" height="18" viewBox="0 0 24 24">
     <Path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -39,7 +40,8 @@ const AppleIcon = ({ color }) => (
   </Svg>
 );
 
-const { height } = Dimensions.get('window');
+const { height } = Dimensions.get('window');
+
 const FancyInput = ({ icon, placeholder, value, onChangeText, secureTextEntry, keyboardType, autoCapitalize, rightElement, colors })=>{
   const [focused, setFocused] = useState(false);
   const glowAnim = useRef(new Animated.Value(0)).current;
@@ -77,7 +79,8 @@ const FancyInput = ({ icon, placeholder, value, onChangeText, secureTextEntry, k
       {rightElement ? rightElement : null}
     </Animated.View>
   );
-};
+};
+
 const ErrorToast = ({ message }) => {
   const slideAnim = useRef(new Animated.Value(-60)).current;
   useEffect(() => {
@@ -90,7 +93,8 @@ const ErrorToast = ({ message }) => {
       <Text style={styles.errorToastText}>{message}</Text>
     </Animated.View>
   );
-};
+};
+
 const LoginScreen = ({ navigation }) => {
   const { colors, isDarkMode } = useTheme();
   const [email, setEmail]       = useState('');

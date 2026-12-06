@@ -19,6 +19,12 @@ export const useUser = () => {
   return context;
 };
 
+const normalizeUser = (userData) => {
+  if (!userData) return null;
+  const resolvedId = userData.id || userData._id;
+  return resolvedId ? { ...userData, id: resolvedId, _id: userData._id || resolvedId } : userData;
+};
+
 export const UserProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [bookingDraft, setBookingDraft] = useState(null);
@@ -33,9 +39,9 @@ export const UserProvider = ({ children }) => {
       const userData = await AsyncStorage.getItem('user');
       await AsyncStorage.multiRemove(['token', 'authToken', 'refreshToken']);
       const token = await getAuthToken();
-      
+
      if (userData && token) {
-        const parsedUser = JSON.parse(userData);
+        const parsedUser = normalizeUser(JSON.parse(userData));
         setUser({ ...parsedUser, token });
       }
     } catch (error) {
@@ -47,7 +53,7 @@ export const UserProvider = ({ children }) => {
 
   const login = async (userData, token) => {
     try {
-      const { token: _access, refreshToken: _refresh, ...profile } = userData;
+      const { token: _access, refreshToken: _refresh, ...profile } = normalizeUser(userData);
       await saveAuthToken(token);
       await AsyncStorage.setItem('user', JSON.stringify(profile));
       setUser({ ...profile, token });
@@ -57,7 +63,8 @@ export const UserProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    try {
+    try {
+
       setBookingDraft(null);
       setUser(null);
       try {
@@ -65,14 +72,15 @@ export const UserProvider = ({ children }) => {
       } catch {
         ToastInstance.error('Signed out on this device. Server session revocation could not be confirmed.');
       }
-      await clearAuthTokens();
+      await clearAuthTokens();
+
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('token');
       await AsyncStorage.removeItem('userData');
       await signOutFromSocialProviders();
       const keys = await AsyncStorage.getAllKeys();
-      const keysToRemove = keys.filter(key => 
-        key.startsWith('cache_') || 
+      const keysToRemove = keys.filter(key =>
+        key.startsWith('cache_') ||
         key.startsWith('offline_') ||
         key === 'appointments' ||
         key === 'favorites' ||
@@ -80,10 +88,12 @@ export const UserProvider = ({ children }) => {
         key === 'notifications' ||
         key === 'recentSearches'
       );
-      
+
       if (keysToRemove.length > 0) {
         await AsyncStorage.multiRemove(keysToRemove);
-     }
+     }
+
+
     } catch (error) {
       console.error('Error logging out:', error);
     }
@@ -100,9 +110,10 @@ export const UserProvider = ({ children }) => {
 
   const updateUser = async (updatedData) => {
     try {
-      const newUser = { ...user, ...updatedData };
+      const newUser = normalizeUser({ ...user, ...updatedData });
       setUser(newUser);
-      await AsyncStorage.setItem('user', JSON.stringify(newUser));
+      const { token, refreshToken, ...profile } = newUser;
+      await AsyncStorage.setItem('user', JSON.stringify(profile));
     } catch (error) {
       console.error('Error updating user:', error);
     }

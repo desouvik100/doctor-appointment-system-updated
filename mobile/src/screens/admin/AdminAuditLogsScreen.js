@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
- 
+
 
 // Working on this module - WIP
 import React, { useState, useCallback, useEffect } from 'react';
@@ -106,13 +106,13 @@ const AdminAuditLogsScreen = ({ navigation }) => {
          {formatDate(item.createdAt || item.timestamp)}
         </Text>
       </View>
-      
+
       {item.details && (
         <Text style={[styles.logDetails, { color: colors.textMuted }]} numberOfLines={2}>
           {typeof item.details === 'string' ? item.details : JSON.stringify(item.details)}
         </Text>
       )}
-      
+
       {item.resource && (
         <View style={styles.resourceRow}>
           <Text style={[styles.resourceLabel, { color: colors.textMuted }]}>Resource:</Text>
@@ -142,7 +142,7 @@ const AdminAuditLogsScreen = ({ navigation }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
@@ -194,7 +194,8 @@ const styles = StyleSheet.create({
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   logCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
   logHeader: { flexDirection: 'row', alignItems: 'center' },
-  actionIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }, 
+  actionIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+
   actionIconText: { fontSize: 18 },
   logInfo: { flex: 1, marginLeft: spacing.md },
   logAction: { ...typography.bodyMedium, fontWeight: '600' },

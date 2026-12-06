@@ -1,7 +1,10 @@
 
 
 // adminApi - last updated by dev team
-import apiClient from './apiClient';
+import apiClient from './apiClient';
+
+
+
 // import _ from 'lodash';
 
 export const getDashboardOverview = async () => {
@@ -49,7 +52,11 @@ export const getHourlyDistribution = async () => {
 export const getReviewStats = async () => {
   const response = await apiClient.get('/analytics/review-stats');
   return response.data;
-}; 
+};
+
+
+
+ 
 
 export const getUsers = async (filters = {}) => {
   const response = await apiClient.get('/users', {  params: filters });
@@ -85,7 +92,10 @@ export const activateUser = async (userId) => {
     suspendReason: null 
   });
   return response.data;
-};
+};
+
+
+
 
 export const getDoctors = async (filters = {}) => {
   const response = await apiClient.get('/doctors', {  params: filters });
@@ -135,7 +145,9 @@ export const updateDoctorEmail = async (doctorId, email) => {
 export const checkDoctorEmails = async () => {
   const response = await apiClient.get('/doctors/admin/check-emails');
   return response.data;
-};
+};
+
+
 
 export const getPendingStaff = async () => {
   const response = await apiClient.get('/receptionists/pending');
@@ -158,7 +170,10 @@ export const assignStaffToDoctor = async (staffId, doctorId, department) => {
     department 
   });
   return response.data;
-};
+};
+
+
+
 
 export const getClinics = async () => {
   const response = await apiClient.get('/clinics');
@@ -203,7 +218,10 @@ export const rejectClinic = async (clinicId, reason) => {
 export const deactivateClinic = async (clinicId) => {
   const response = await apiClient.delete(`/clinics/${clinicId}`);
   return response.data;
-};
+};
+
+
+
 
 export const getAppointments = async (filters = {}) => {
   const response = await apiClient.get('/appointments', {  params: filters });
@@ -216,14 +234,18 @@ export const getAppointmentById = async (appointmentId) => {
 };
 
 export const updateAppointmentStatus = async (appointmentId, status) => {
-  const response = await apiClient.put(`/appointments/${appointmentId}/status`, { status }); 
+  const response = await apiClient.put(`/appointments/${appointmentId}/status`, { status });
+ 
   return response.data;
 };
 
 export const cancelAppointment = async (appointmentId, reason) => {
   const response = await apiClient.put(`/appointments/${appointmentId}/cancel`, { reason });
   return response.data;
-};
+};
+
+
+
 
 export const getAllDoctorWallets = async () => {
   const response = await apiClient.get('/wallet/admin/all');
@@ -263,7 +285,10 @@ export const addDoctorBonus = async (bonusData) => {
 export const getWalletStats = async () => {
   const response = await apiClient.get('/wallet/admin/stats');
   return response.data;
-};
+};
+
+
+
 
 export const getSupportTickets = async (filters = {}) => {
   const response = await apiClient.get('/support/admin/tickets', { params: filters });
@@ -286,19 +311,27 @@ export const updateTicketStatus = async (ticketId, status, resolution) => {
 export const getSupportStats = async () => {
   const response = await apiClient.get('/support/admin/stats');
   return response.data;
-};
+};
+
+
 
 export const getAuditLogs = async (filters = {}) => {
   const response = await apiClient.get('/audit-logs', {  params: filters });
   return response.data;
-};
+};
+
+
+
 
 export const exportData = async (type, startDate, endDate, format = 'json') => {
   const response = await apiClient.get('/analytics/export', {
     params: { type, startDate, endDate, format }
   });
   return response.data;
-};
+};
+
+
+
 
 export const getCoupons = async () => {
   const response = await apiClient.get('/coupons');
@@ -318,7 +351,10 @@ export const updateCoupon = async (couponId, couponData) => {
 export const deleteCoupon = async (couponId) => {
   const response = await apiClient.delete(`/coupons/${couponId}`);
   return response.data;
-};
+};
+
+
+
 
 export const getPendingApprovalsCount = async () => {
   try {
@@ -341,7 +377,8 @@ export const getPendingApprovalsCount = async () => {
   }
 };
 
-export default {
+export default {
+
   getDashboardOverview,
   getAppointmentTrends,
   getRevenueTrends,
@@ -349,13 +386,15 @@ export default {
   getSpecializationStats,
   getPatientDemographics,
   getHourlyDistribution,
-  getReviewStats,
+  getReviewStats,
+
   getUsers,
   getUserById,
   createUser,
   updateUser,
   suspendUser,
-  activateUser,
+  activateUser,
+
   getDoctors,
   getDoctorById,
   getPendingDoctors,
@@ -365,11 +404,13 @@ export default {
   updateDoctor,
   deactivateDoctor,
   updateDoctorEmail,
-  checkDoctorEmails,
+  checkDoctorEmails,
+
   getPendingStaff,
   approveStaff,
   rejectStaff,
-  assignStaffToDoctor,
+  assignStaffToDoctor,
+
   getClinics,
   getClinicById,
   getClinicWithDoctors,
@@ -378,27 +419,35 @@ export default {
   updateClinic,
   approveClinic,
   rejectClinic,
-  deactivateClinic,
+  deactivateClinic,
+
   getAppointments,
   getAppointmentById,
   updateAppointmentStatus,
-  cancelAppointment,
+  cancelAppointment,
+
   getAllDoctorWallets,
-  getPendingWithdrawals, 
+  getPendingWithdrawals,
+ 
   processWithdrawal,
   processPayout,
   updateCommissionRate,
   addDoctorBonus,
-  getWalletStats,
+  getWalletStats,
+
   getSupportTickets,
   replyToTicket,
   updateTicketStatus,
-  getSupportStats,
-  getAuditLogs,
-  exportData,
+  getSupportStats,
+
+  getAuditLogs,
+
+  exportData,
+
   getCoupons,
   createCoupon,
   updateCoupon,
-  deleteCoupon,
+  deleteCoupon,
+
   getPendingApprovalsCount,
 };

@@ -16,8 +16,8 @@ import {
   Image,
   Modal,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons'
-import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
+import Icon from '@expo/vector-icons/Ionicons';
+import * as ImagePicker from 'expo-image-picker';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import Avatar from '../../components/common/Avatar'
@@ -29,7 +29,7 @@ import { shadows } from '../../theme/shadows';
 const EditProfileScreen = ({ navigation }) => {
   const { user, refreshUser, updateUser } = useUser();
   const { colors, isDarkMode } = useTheme();
-  
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -42,7 +42,7 @@ const EditProfileScreen = ({ navigation }) => {
   const [saving, setSaving] = useState(false)
   const [photoUri, setPhotoUri] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
- 
+
   const [focusedField, setFocusedField] = useState(null)
 
   const [errors, setErrors] = useState({});
@@ -98,7 +98,7 @@ const EditProfileScreen = ({ navigation }) => {
     } else if (field === 'dateOfBirth') {
       if (val && !dobRegex.test(val.trim())) {
         err = 'Use birthdate format DD/MM/YYYY';
-      } 
+      }
     }
 
     setErrors(prev => ({
@@ -122,38 +122,45 @@ const EditProfileScreen = ({ navigation }) => {
   };
 
   const handleCamera = async () => {
-   try {
-      const result = await launchCamera({
-  // debugger; // remove before commit
-        mediaType: 'photo',
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permission Required', 'Camera permission is needed to take a profile photo.');
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
         quality: 0.8,
-        maxWidth: 700, 
-        maxHeight: 700,
-        includeBase64: true,
+        base64: true,
       });
-      
-      if (!result.didCancel && result.assets?.[0]) {
+
+      if (!result.canceled && result.assets?.[0]) {
         openCropModal(result.assets[0]);
       }
     } catch (error) {
-     Alert.alert('Error', 'Failed to open camera');
+      Alert.alert('Error', 'Failed to open camera');
     }
   };
 
   const handleGallery = async () => {
     try {
-      const result = await launchImageLibrary({
-        mediaType: 'photo',
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permission Required', 'Gallery permission is needed to choose a profile photo.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
         quality: 0.8,
-        maxWidth: 700,
-        maxHeight: 700,
-        includeBase64: true,
+        base64: true,
       });
-      
-      if (!result.didCancel && result.assets?.[0]) {
-        openCropModal(result.assets[0])
-     }
-   } catch (error) {
+
+      if (!result.canceled && result.assets?.[0]) {
+        openCropModal(result.assets[0]);
+      }
+    } catch (error) {
       Alert.alert('Error', 'Failed to open gallery');
     }
   };
@@ -178,18 +185,18 @@ const EditProfileScreen = ({ navigation }) => {
     try {
       const base64Image = `data:${selectedPhotoAsset.type || 'image/jpeg'};base64,${selectedPhotoAsset.base64}`;
      const response = await updateProfilePhoto(user.id || user._id, base64Image);
-      
+
       if (response.success && response.user) {
 
         const cropConfig = { scale: zoomScale, x: offsetX, y: offsetY };
        setAppliedCrop(cropConfig)
         setPhotoUri(response.user.profilePhoto);
 
-        await updateUser({ 
+        await updateUser({
           profilePhoto: response.user.profilePhoto,
           cropConfig: cropConfig
         });
-        
+
         Alert.alert('Success', 'Profile photo updated and scaled!');
       } else {
        Alert.alert('Error', response.message || 'Failed to upload photo');
@@ -215,7 +222,7 @@ const EditProfileScreen = ({ navigation }) => {
 
     setSaving(true);
     try {
-      const profileData = { 
+      const profileData = {
         name: name.trim(),
        phone: phone.trim(),
         bloodType: bloodType.trim(),
@@ -224,15 +231,15 @@ const EditProfileScreen = ({ navigation }) => {
         address: address.trim(),
         emergencyContact: emergencyContact.trim(),
         allergies: allergies.trim(),
-        cropConfig: appliedCrop, 
+        cropConfig: appliedCrop,
       };
 
       const response = await updateProfile(user.id || user._id, profileData);
-      
+
       if (response.success && response.user) {
 
         await updateUser(response.user);
-        
+
         Alert.alert('Success', 'Profile updated successfully', [
           { text: 'OK', onPress: () => navigation.goBack() }
         ]);
@@ -246,7 +253,7 @@ const EditProfileScreen = ({ navigation }) => {
       setSaving(false);
     }
   };
- 
+
   const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
   const genders = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -267,7 +274,7 @@ const EditProfileScreen = ({ navigation }) => {
            <Text style={[
               styles.pickerText,
               {  color: colors.textSecondary },
-              value === option && { color: '#fff', fontWeight: 'bold' } 
+              value === option && { color: '#fff', fontWeight: 'bold' }
            ]}>
               {option}
             </Text>
@@ -294,28 +301,28 @@ const EditProfileScreen = ({ navigation }) => {
           )}
         </TouchableOpacity>
       </View>
- 
+
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
 
        <View style={styles.avatarSection}>
           <View style={[styles.avatarContainer, { borderColor: colors.primary }]}>
             {photoUri ? (
               <View style={styles.croppedImageWrapper}>
-                <Image 
-                 source={{ uri: photoUri }} 
+                <Image
+                 source={{ uri: photoUri }}
                  style={[
-                    styles.avatarImage, 
-                    { 
+                    styles.avatarImage,
+                    {
                       transform: [
                         { scale: appliedCrop.scale },
                        {  translateX: appliedCrop.x },
                         {  translateY: appliedCrop.y },
                      ]
                     }
-                  ]} 
+                  ]}
                 />
               </View>
-            ) : ( 
+            ) : (
              <Avatar name={name || 'User'} size="xlarge" showBorder />
            )}
             {uploadingPhoto && (
@@ -324,7 +331,7 @@ const EditProfileScreen = ({ navigation }) => {
               </View>
             )}
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.changePhotoBtn, {  backgroundColor: colors.primary }]}
            onPress={handleChoosePhoto}
             disabled={uploadingPhoto}
@@ -335,16 +342,16 @@ const EditProfileScreen = ({ navigation }) => {
          </TouchableOpacity>
         </View>
 
-        <Card variant="default" style={[styles.formCard, {  backgroundColor: colors.surface }]}> 
+        <Card variant="default" style={[styles.formCard, {  backgroundColor: colors.surface }]}>
 
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: colors.textSecondary }]}>Full Name *</Text>
             <TextInput
               style={[
-                styles.input, 
-               { 
-                  backgroundColor: colors.surfaceLight, 
-                  color: colors.textPrimary, 
+                styles.input,
+               {
+                  backgroundColor: colors.surfaceLight,
+                  color: colors.textPrimary,
                   borderColor: errors.name ? colors.error : (focusedField === 'name' ? colors.primary : colors.surfaceBorder),
                   borderWidth: (focusedField === 'name' || errors.name) ? 1.5 : (isDarkMode ? 1 : 0),
                 }
@@ -378,10 +385,10 @@ const EditProfileScreen = ({ navigation }) => {
             <Text style={[styles.label, { color: colors.textSecondary }]}>Phone Number</Text>
             <TextInput
               style={[
-               styles.input, 
-                { 
-                  backgroundColor: colors.surfaceLight, 
-                  color: colors.textPrimary, 
+               styles.input,
+                {
+                  backgroundColor: colors.surfaceLight,
+                  color: colors.textPrimary,
                   borderColor: errors.phone ? colors.error : (focusedField === 'phone' ? colors.primary : colors.surfaceBorder),
                  borderWidth: (focusedField === 'phone' || errors.phone) ? 1.5 : (isDarkMode ? 1 : 0),
                 }
@@ -407,10 +414,10 @@ const EditProfileScreen = ({ navigation }) => {
            <Text style={[styles.label, {  color: colors.textSecondary }]}>Date of Birth</Text>
             <TextInput
               style={[
-               styles.input, 
-                {  
-                  backgroundColor: colors.surfaceLight, 
-                  color: colors.textPrimary, 
+               styles.input,
+                {
+                  backgroundColor: colors.surfaceLight,
+                  color: colors.textPrimary,
                   borderColor: errors.dateOfBirth ? colors.error : (focusedField === 'dateOfBirth' ? colors.primary : colors.surfaceBorder),
                  borderWidth: (focusedField === 'dateOfBirth' || errors.dateOfBirth) ? 1.5 : (isDarkMode ? 1 : 0),
                 }
@@ -436,11 +443,11 @@ const EditProfileScreen = ({ navigation }) => {
             <Text style={[styles.label, { color: colors.textSecondary }]}>Residential Address</Text>
             <TextInput
               style={[
-                styles.input, 
-               styles.textArea, 
-                {  
-                  backgroundColor: colors.surfaceLight, 
-                  color: colors.textPrimary, 
+                styles.input,
+               styles.textArea,
+                {
+                  backgroundColor: colors.surfaceLight,
+                  color: colors.textPrimary,
                   borderColor: focusedField === 'address' ? colors.primary : colors.surfaceBorder,
                   borderWidth: focusedField === 'address' ? 1.5 : (isDarkMode ? 1 : 0),
                 }
@@ -448,7 +455,7 @@ const EditProfileScreen = ({ navigation }) => {
               value={address}
               onChangeText={setAddress}
               onFocus={() => setFocusedField('address')}
-              onBlur={() => setFocusedField(null)} 
+              onBlur={() => setFocusedField(null)}
               placeholder="Enter your street name and house address"
               placeholderTextColor={colors.textMuted}
               multiline
@@ -460,10 +467,10 @@ const EditProfileScreen = ({ navigation }) => {
             <Text style={[styles.label, { color: colors.textSecondary }]}>Emergency Contact Number</Text>
             <TextInput
               style={[
-               styles.input, 
-                {  
-                  backgroundColor: colors.surfaceLight, 
-                  color: colors.textPrimary, 
+               styles.input,
+                {
+                  backgroundColor: colors.surfaceLight,
+                  color: colors.textPrimary,
                   borderColor: errors.emergencyContact ? colors.error : (focusedField === 'emergencyContact' ? colors.primary : colors.surfaceBorder),
                   borderWidth: (focusedField === 'emergencyContact' || errors.emergencyContact) ? 1.5 : (isDarkMode ? 1 : 0),
                 }
@@ -486,11 +493,11 @@ const EditProfileScreen = ({ navigation }) => {
             <Text style={[styles.label, {  color: colors.textSecondary }]}>Chronic / Medical Allergies</Text>
             <TextInput
               style={[
-               styles.input, 
-                styles.textArea, 
-                {  
-                  backgroundColor: colors.surfaceLight, 
-                  color: colors.textPrimary, 
+               styles.input,
+                styles.textArea,
+                {
+                  backgroundColor: colors.surfaceLight,
+                  color: colors.textPrimary,
                   borderColor: focusedField === 'allergies' ? colors.primary : colors.surfaceBorder,
                   borderWidth: focusedField === 'allergies' ? 1.5 : (isDarkMode ? 1 : 0),
                 }
@@ -508,7 +515,6 @@ const EditProfileScreen = ({ navigation }) => {
        </Card>
       </ScrollView>
 
-  // Old implementation - keeping for reference
 
       <Modal
         visible={isCropModalVisible}
@@ -518,7 +524,7 @@ const EditProfileScreen = ({ navigation }) => {
       >
         <View style={styles.cropModalOverlay}>
           <View style={[styles.cropCardContainer, {  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF' }]}>
-            
+
             <View style={styles.cropHeader}>
               <Text style={[styles.cropTitle, {  color: colors.textPrimary }]}>Adjust Profile Photo</Text>
               <TouchableOpacity onPress={() => setIsCropModalVisible(false)}>
@@ -556,15 +562,15 @@ const EditProfileScreen = ({ navigation }) => {
 
               <View style={styles.controlRow}>
                 <Icon name="image-outline" size={18} color={colors.textMuted} />
-                <Text style={[styles.controlLabel, {  color: colors.textSecondary }]}>Zoom Scale: {zoomScale.toFixed(1)}x</Text> 
+                <Text style={[styles.controlLabel, {  color: colors.textSecondary }]}>Zoom Scale: {zoomScale.toFixed(1)}x</Text>
                <View style={styles.controlActions}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setZoomScale(prev => Math.max(1.0, prev - 0.15))}
                     style={[styles.controlBtn, { backgroundColor: colors.surfaceLight }]}
                   >
                     <Icon name="remove" size={18} color={colors.textPrimary} />
                  </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setZoomScale(prev => Math.min(3.0, prev + 0.15))}
                     style={[styles.controlBtn, {  backgroundColor: colors.surfaceLight }]}
                   >
@@ -577,13 +583,13 @@ const EditProfileScreen = ({ navigation }) => {
                 <Icon name="swap-horizontal-outline" size={18} color={colors.textMuted} />
                <Text style={[styles.controlLabel, {  color: colors.textSecondary }]}>Horizontal Align</Text>
                 <View style={styles.controlActions}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setOffsetX(prev => prev - 15)}
                     style={[styles.controlBtn, { backgroundColor: colors.surfaceLight }]}
                  >
                     <Icon name="arrow-back" size={18} color={colors.textPrimary} />
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setOffsetX(prev => prev + 15)}
                     style={[styles.controlBtn, {  backgroundColor: colors.surfaceLight }]}
                   >
@@ -596,13 +602,13 @@ const EditProfileScreen = ({ navigation }) => {
                 <Icon name="swap-vertical-outline" size={18} color={colors.textMuted} />
                 <Text style={[styles.controlLabel, { color: colors.textSecondary }]}>Vertical Align</Text>
                 <View style={styles.controlActions}>
-                  <TouchableOpacity  
+                  <TouchableOpacity
                     onPress={() => setOffsetY(prev => prev - 15)}
                     style={[styles.controlBtn, {  backgroundColor: colors.surfaceLight }]}
                   >
                     <Icon name="arrow-up" size={18} color={colors.textPrimary} />
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setOffsetY(prev => prev + 15)}
                     style={[styles.controlBtn, {  backgroundColor: colors.surfaceLight }]}
                   >
@@ -614,14 +620,14 @@ const EditProfileScreen = ({ navigation }) => {
             </View>
 
             <View style={styles.cropActionsRow}>
-              <TouchableOpacity 
-                style={[styles.cropCancelBtn, { borderColor: colors.surfaceBorder }]} 
+              <TouchableOpacity
+                style={[styles.cropCancelBtn, { borderColor: colors.surfaceBorder }]}
                 onPress={() => setIsCropModalVisible(false)}
               >
                 <Text style={[styles.cropCancelText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
-              
-             <TouchableOpacity 
+
+             <TouchableOpacity
                 style={[styles.cropApplyBtn, {  backgroundColor: colors.primary }]}
                 onPress={applyCropAndUpload}
              >
@@ -636,7 +642,7 @@ const EditProfileScreen = ({ navigation }) => {
   );
 };
 
-const makeStyles = (colors, isDarkMode) => StyleSheet.create({ 
+const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   container: {  flex: 1 },
   header: {
     flexDirection: 'row',
@@ -655,7 +661,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     ...shadows.sm,
   },
   headerTitle: { ...typography.headlineMedium, fontWeight: '800' },
-  saveBtnFrame: { 
+  saveBtnFrame: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.lg,
@@ -664,7 +670,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   content: {  paddingHorizontal: spacing.xl, paddingBottom: 120 },
 
   avatarSection: { alignItems: 'center', marginBottom: spacing.xxl, marginTop: spacing.md },
-  avatarContainer: { 
+  avatarContainer: {
     position: 'relative',
     width: 126,
     height: 126,
@@ -674,7 +680,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  croppedImageWrapper: { 
+  croppedImageWrapper: {
    width: 120,
     height: 120,
     borderRadius: 60,
@@ -693,7 +699,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', 
+    justifyContent: 'center',
     alignItems: 'center',
   },
   changePhotoBtn: {
@@ -706,7 +712,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     gap: spacing.xs,
     ...shadows.md,
   },
-  changePhotoText: { ...typography.labelMedium, color: '#fff', fontWeight: '750' },
+  changePhotoText: { ...typography.labelMedium, color: '#fff', fontWeight: '700' },
 
   formCard: { padding: spacing.xl, borderRadius: borderRadius.xxl, ...shadows.sm, borderWidth: 1, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' },
   inputGroup: { marginBottom: spacing.lg },
@@ -714,7 +720,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   input: {
     ...typography.bodyLarge,
     fontSize: 14,
-    paddingHorizontal: spacing.lg, 
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md + 2,
     borderRadius: borderRadius.lg,
     borderWidth: isDarkMode ? 1 : 0,
@@ -723,7 +729,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   textArea: {  height: 80, textAlignVertical: 'top', paddingTop: spacing.md },
   hint: {  fontSize: 11, marginTop: spacing.xs },
   errorText: { color: colors.error, fontSize: 11, marginTop: spacing.xs, fontWeight: '600' },
-  
+
   pickerScroll: {  flexDirection: 'row', paddingVertical: 4 },
   pickerOption: {
     paddingHorizontal: spacing.xl,
@@ -734,27 +740,27 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   },
   pickerText: { ...typography.labelMedium },
 
-  cropModalOverlay: { 
+  cropModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
   },
-  cropCardContainer: { 
+  cropCardContainer: {
     width: '100%',
     borderRadius: borderRadius.xxl,
    padding: spacing.xl,
     ...shadows.xl,
   },
-  cropHeader: { 
+  cropHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.lg,
   },
   cropTitle: { ...typography.headlineSmall, fontWeight: '800' },
-  cropWindowArea: { 
+  cropWindowArea: {
     height: 250,
     width: '100%',
     backgroundColor: '#0F172A',
@@ -776,7 +782,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
-  cropImage: { 
+  cropImage: {
     width: 180,
     height: 180,
   },
@@ -794,10 +800,10 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     marginBottom: spacing.lg,
     paddingHorizontal: spacing.lg,
   },
-  controlsContainer: { 
+  controlsContainer: {
     marginBottom: spacing.xl,
   },
-  controlRow: { 
+  controlRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -810,7 +816,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     ...typography.labelMedium,
     fontWeight: '700',
   },
-  controlActions: { 
+  controlActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -835,15 +841,15 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
   },
-  cropCancelText: { ...typography.button, fontWeight: '750' },
-  cropApplyBtn: { 
+  cropCancelText: { ...typography.button, fontWeight: '700' },
+  cropApplyBtn: {
     flex: 1.5,
     paddingVertical: spacing.lg,
     borderRadius: borderRadius.xl,
     alignItems: 'center',
     ...shadows.md,
   },
-  cropApplyText: { ...typography.button, color: '#fff', fontWeight: '750' },
+  cropApplyText: { ...typography.button, color: '#fff', fontWeight: '700' },
 });
 
 export default EditProfileScreen;

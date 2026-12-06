@@ -1,5 +1,5 @@
 import { palette } from '../../theme/palette';
-import React, { useState, useEffect, useCallback, useRef } from 'react'; 
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,8 @@ import {
   Animated,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Icon from '@expo/vector-icons/Ionicons';
 import { typography, spacing, borderRadius } from '../../theme/typography'
 import { shadows } from '../../theme/shadows';
 import Card from '../../components/common/Card';
@@ -35,8 +35,8 @@ const HealthReportsScreen = ({ navigation }) => {
   const { colors, isDarkMode } = useTheme();
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState('all'); 
-  
+  const [activeTab, setActiveTab] = useState('all');
+
   const [reports, setReports] = useState([]);
   const [vitals, setVitals] = useState([]);
   const [stats, setStats] = useState({
@@ -48,7 +48,7 @@ const HealthReportsScreen = ({ navigation }) => {
   const [listAnimations, setListAnimations] = useState([]);
 
   const [selectedReport, setSelectedReport] = useState(null)
-  const [previewVisible, setPreviewVisible] = useState(false) 
+  const [previewVisible, setPreviewVisible] = useState(false)
 
   const styles = makeStyles(colors, isDarkMode);
   const userId = user?.id || user?._id
@@ -62,7 +62,7 @@ const HealthReportsScreen = ({ navigation }) => {
 
       const vitalsRes = await apiClient.get(`/emr/patients/${userId}/vitals/trends`).catch(() => ({ data: { data: [] } }));
 
-      const reportsList = reportsRes.data?.reports || reportsRes.data || []; 
+      const reportsList = reportsRes.data?.reports || reportsRes.data || [];
       const vitalsList = vitalsRes.data?.data || vitalsRes.data?.vitals || []
 
       setReports(reportsList);
@@ -83,14 +83,14 @@ const HealthReportsScreen = ({ navigation }) => {
     fetchData();
   }, [fetchData]);
 
-  useEffect(() => { 
+  useEffect(() => {
     if (!loading) {
       const itemsCount = getFilteredItems().length;
       if (itemsCount > 0) {
         const newAnims = Array.from({ length: itemsCount }, () => new Animated.Value(0))
         setListAnimations(newAnims);
         stagger(newAnims, (val) => fadeIn(val, 350), 60).start();
-      } 
+      }
    }
   }, [loading, activeTab, reports, vitals]);
 
@@ -118,14 +118,14 @@ const HealthReportsScreen = ({ navigation }) => {
       year: 'numeric',
     });
   };
- 
+
   const handleViewReport = (report) => {
     setSelectedReport(report);
     setPreviewVisible(true);
   };
 
   const handleDownloadReport = (report) => {
-    if (report.pdfUrl) { 
+    if (report.pdfUrl) {
       Linking.openURL(report.pdfUrl);
     } else {
       Alert.alert('Download Report', 'Simulating report download...');
@@ -202,7 +202,7 @@ const HealthReportsScreen = ({ navigation }) => {
             <View style={[styles.itemTypeBadge, { backgroundColor: isAbnormal ? `${colors.error}15` : `${colors.success}15` }]}>
               <Icon name="pulse-outline" size={18} color={isAbnormal ? colors.error : colors.success} />
             </View>
-            <View style={styles.cardMainInfo}> 
+            <View style={styles.cardMainInfo}>
               <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>
                 Vitals Checkup
               </Text>
@@ -230,7 +230,7 @@ const HealthReportsScreen = ({ navigation }) => {
                 <Text style={[styles.indicatorLabel, { color: colors.textMuted }]}>Pulse</Text>
              </View>
             )}
-            {item.temperature && ( 
+            {item.temperature && (
               <View style={styles.vitalIndicator}>
                 <Text style={[styles.indicatorVal, { color: colors.textPrimary }]}>{item.temperature}°F</Text>
                 <Text style={[styles.indicatorLabel, { color: colors.textMuted }]}>Temp</Text>
@@ -285,7 +285,7 @@ const HealthReportsScreen = ({ navigation }) => {
               <Text style={styles.statLabel}>Total Reports</Text>
             </View>
             <View style={styles.statDivider} />
-            <View style={styles.statItem}> 
+            <View style={styles.statItem}>
               <Text style={styles.statValue}>{stats.pendingReports}</Text>
               <Text style={styles.statLabel}>Pending</Text>
             </View>
@@ -393,7 +393,7 @@ const HealthReportsScreen = ({ navigation }) => {
               if (action.screen) navigation.navigate(action.screen)
             }}
           />
-        </View> 
+        </View>
       </ScrollView>
 
       <BottomSheet
@@ -420,12 +420,11 @@ const HealthReportsScreen = ({ navigation }) => {
               <View style={{ flex: 1 }}>
                <Text style={[styles.previewLabel, { color: colors.textMuted }]}>Lab Facility</Text>
                 <Text style={[styles.previewValue, { color: colors.textPrimary }]}>{selectedReport.labName || 'HealthSync Diagnostics'}</Text>
-              </View> 
+              </View>
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
-  // @deprecated - use new API
                 <Text style={[styles.previewLabel, { color: colors.textMuted }]}>Status</Text>
                 <View style={[styles.previewStatusBadge, { backgroundColor: `${getStatusColor(selectedReport.status)}15` }]}>
-                  <Text style={[styles.statusText, { color: getStatusColor(selectedReport.status), fontWeight: '750' }]}>
+                  <Text style={[styles.statusText, { color: getStatusColor(selectedReport.status), fontWeight: '700' }]}>
                     {selectedReport.status || 'Completed'}
                   </Text>
                 </View>
@@ -483,7 +482,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   backBtn: { width: 40, height: 40, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { ...typography.headlineMedium, fontWeight: '800' }, 
+  headerTitle: { ...typography.headlineMedium, fontWeight: '800' },
   content: { paddingHorizontal: spacing.xl, paddingBottom: 120 },
   statsBanner: { borderRadius: borderRadius.xl, padding: spacing.xl, marginBottom: spacing.lg, ...shadows.md },
   statsRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
@@ -493,7 +492,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   statDivider: { width: 1, height: 35, backgroundColor: 'rgba(255,255,255,0.3)' },
   chipsWrapper: { marginVertical: spacing.sm, marginBottom: spacing.lg },
   chipsRow: { flexDirection: 'row', paddingVertical: 4 },
-  sectionTitle: { ...typography.headlineSmall, fontWeight: '850', marginVertical: spacing.md },
+  sectionTitle: { ...typography.headlineSmall, fontWeight: '800', marginVertical: spacing.md },
 
   timelineContainer: { marginTop: spacing.sm, paddingLeft: 4 },
   timelineItem: { flexDirection: 'row', minHeight: 120 },
@@ -509,7 +508,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     borderColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)',
   },
   timelineDateDay: { fontSize: 16, fontWeight: '800' },
-  timelineDateMonth: { fontSize: 10, fontWeight: '750', textTransform: 'uppercase', marginTop: 1 },
+  timelineDateMonth: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', marginTop: 1 },
   timelineVerticalLine: { width: 2, flex: 1, marginVertical: spacing.xs },
   timelineContentRight: { flex: 1, paddingLeft: spacing.lg, paddingBottom: spacing.lg },
 
@@ -520,13 +519,13 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   vitalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
   itemTypeBadge: { width: 36, height: 36, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   cardMainInfo: { flex: 1 },
-  cardTitle: { ...typography.bodyLarge, fontWeight: '750' },
+  cardTitle: { ...typography.bodyLarge, fontWeight: '700' },
   cardSub: { ...typography.bodySmall, fontSize: 11, marginTop: 1 },
   statusBadge: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs - 2, borderRadius: borderRadius.full },
   statusText: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
   reportSummaryText: { ...typography.bodySmall, fontSize: 12, lineHeight: 18, marginBottom: spacing.md },
-  cardFooter: { borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.05)', paddingTop: spacing.md }, 
-  footerLink: { ...typography.labelMedium, fontWeight: '750' },
+  cardFooter: { borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.05)', paddingTop: spacing.md },
+  footerLink: { ...typography.labelMedium, fontWeight: '700' },
 
   vitalsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
   vitalIndicator: { alignItems: 'center', flex: 1 },
@@ -538,7 +537,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   emptyTitle: { ...typography.headlineSmall, fontWeight: '800', marginBottom: spacing.sm },
   emptyDesc: { ...typography.bodyMedium, textAlign: 'center', marginBottom: spacing.lg },
   bookBtn: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: borderRadius.full },
-  bookBtnText: { ...typography.button, color: '#fff', fontWeight: '850' },
+  bookBtnText: { ...typography.button, color: '#fff', fontWeight: '800' },
 
   quickActionsContainer: { marginTop: spacing.xl },
 

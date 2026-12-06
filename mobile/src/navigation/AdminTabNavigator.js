@@ -27,7 +27,8 @@ import AdminAuditLogsScreen from '../screens/admin/AdminAuditLogsScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
-const Stack = createStackNavigator();
+const Stack = createStackNavigator();
+
 const AdminDashboardStack = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -59,7 +60,6 @@ const AdminTabNavigator = () => {
   return (
     <Tab.Navigator tabBar={RoleTabBar} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Dashboard" component={AdminDashboardStack} />
-  // NOTE: temporary workaround
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );

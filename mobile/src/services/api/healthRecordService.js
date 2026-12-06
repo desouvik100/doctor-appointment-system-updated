@@ -2,7 +2,8 @@
 
 import apiClient from './apiClient';
 
-export const getTimeline = async (patientId, params = {}) => {
+export const getTimeline = async (patientId, params = {}) => {
+
   const response = await apiClient.get(`/export/timeline/${patientId}`, { params });
   return response.data;
 };
@@ -12,7 +13,8 @@ export const uploadReport = async (formData) => {
     headers: {
       'Content-Type': 'multipart/form-data',
     },
-  }); 
+  });
+ 
   return response.data;
 };
 
@@ -41,7 +43,8 @@ export const getPrescriptionById = async (prescriptionId) => {
   return response.data;
 };
 
-export const getVitalsHistory = async (patientId, params = {}) => {
+export const getVitalsHistory = async (patientId, params = {}) => {
+
   const response = await apiClient.get(`/emr/patients/${patientId}/vitals/trends`, { params });
   return response.data;
 };
@@ -95,4 +98,4 @@ export default {
   exportRecords,
   getMedicalHistory,
   updateMedicalHistory,
-};
+};

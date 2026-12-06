@@ -1,158 +1,180 @@
 import { getAuthToken } from '../api/apiClient';
-
-
-// Based on requirements from ticket #426
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import apiClient from '../api/apiClient';
-let messaging = null;
-let PushNotification = null;
+import { isExpoGo } from '../../utils/runtimeEnv';
 
-try {
-  messaging = require('@react-native-firebase/messaging').default;
-} catch (e) {
-    // FIXME: proper error handling needed
-  console.log('Firebase messaging not available, using mock mode');
-}
-
-try {
-  PushNotification = require('react-native-push-notification').default;
-} catch (e) {
-  console.log('PushNotification not available');
-}
+let cachedNotifications = null;
+const getNotificationsModule = () => {
+  if (isExpoGo()) {
+    return null;
+  }
+  if (cachedNotifications !== null) {
+    return cachedNotifications;
+  }
+  try {
+    cachedNotifications = require('expo-notifications');
+    cachedNotifications.setNotificationHandler?.({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+      }),
+    });
+  } catch {
+    cachedNotifications = false;
+  }
+  return cachedNotifications || null;
+};
 
 class NotificationService {
   constructor() {
     this.initialized = false;
     this.fcmToken = null;
-    this.useMockMode = !messaging;
+    this.useMockMode = isExpoGo();
+    this.receivedSubscription = null;
+    this.responseSubscription = null;
   }
 
   async initialize() {
     if (this.initialized) return;
 
-    try {
-      if (PushNotification) {
-       PushNotification.createChannel(
-          {
-            channelId: 'healthsync-channel',
-            channelName: 'HealthSync Notifications',
-            channelDescription: 'Notifications for appointments, reminders, and updates',
-            playSound: true,
-            soundName: 'default',
-            importance: 4,
-            vibrate: true,
-          },
-          (created) => console.log(`Notification channel created: ${created}`)
-        );
-      }
-      let authStatus = await this.requestPermission();
-      if (authStatus) {
+    try {
+      const Notifications = getNotificationsModule();
+      this.useMockMode = !Notifications;
+
+      if (Notifications && Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('healthsync-channel', {
+          name: 'HealthSync Notifications',
+          description: 'Notifications for appointments, reminders, and updates',
+          importance: Notifications.AndroidImportance?.HIGH || 4,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#6C5CE7',
+          sound: 'default',
+        });
+      }
+
+      const authStatus = await this.requestPermission();
+      if (authStatus) {
         const token = await this.getToken();
         if (token) {
           this.fcmToken = token;
           await this.registerTokenWithBackend(token);
-        }
+        }
         this.setupMessageHandlers();
       }
 
       this.initialized = true;
       console.log('NotificationService initialized', { useMockMode: this.useMockMode });
     } catch (error) {
-      console.error('Notification initialization error:', error);
+      console.log('Notification initialization skipped:', error?.message || error);
+      this.useMockMode = true;
       this.initialized = true;
     }
   }
 
   async requestPermission() {
     try {
-     if (messaging) {
-        const authStatus = await messaging().requestPermission();
-        const enabled =
-          authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
-          authStatus === messaging.AuthorizationStatus.PROVISIONAL;
-        console.log('FCM permission status:', enabled ? 'granted' : 'denied');
-        return enabled;
-     }
-      return true;
+      const Notifications = getNotificationsModule();
+      if (!Notifications) {
+        return true;
+      }
+
+      const settings = await Notifications.getPermissionsAsync();
+      let finalStatus = settings.status;
+      if (finalStatus !== 'granted') {
+        const req = await Notifications.requestPermissionsAsync();
+        finalStatus = req.status;
+      }
+      return finalStatus === 'granted';
     } catch (error) {
-      console.error('Permission request error:', error);
+      console.log('Permission request error:', error?.message || error);
       return false;
     }
   }
 
   async getToken() {
     try {
-      if (messaging) {
-        const token = await messaging().getToken();
-        console.log('FCM token obtained:', token?.substring(0, 20) + '...');
-        return token;
-      }
+      const Notifications = getNotificationsModule();
+      if (Notifications) {
+        const devicePushToken = await Notifications.getDevicePushTokenAsync();
+        if (devicePushToken?.data) {
+          const token = String(devicePushToken.data);
+          console.log('Push token obtained:', `${token.substring(0, 20)}...`);
+          return token;
+        }
+      }
+
       const mockToken = `mock-fcm-${Platform.OS}-${Date.now()}`;
       console.log('Using mock FCM token:', mockToken);
       return mockToken;
     } catch (error) {
-      console.error('Get token error:', error);
-      return null;
+      const fallbackToken = `mock-fcm-${Platform.OS}-${Date.now()}`;
+      console.log('Using fallback mock FCM token:', error?.message || fallbackToken);
+      return fallbackToken;
     }
   }
 
   async registerTokenWithBackend(token) {
-    try {
-      await AsyncStorage.setItem('fcmToken', token);
+    try {
+      await AsyncStorage.setItem('fcmToken', token);
       const userToken = await getAuthToken();
       const userData = await AsyncStorage.getItem('user');
-      
-     if (!userToken || !userData) {
+
+      if (!userToken || !userData) {
         console.log('Device registration deferred: User not logged in');
         return;
       }
-      
+
       const user = JSON.parse(userData);
       const userId = user?.id || user?._id;
-      
+
       if (!userId) {
         console.log('Device registration skipped: No user ID available');
         return;
-      }
+      }
+
       try {
         await apiClient.post('/notifications/register-device', {
           fcmToken: token,
           platform: Platform.OS,
-          userId: userId,
+          userId,
           deviceInfo: {
             os: Platform.OS,
             version: Platform.Version,
-          }
+          },
         });
         console.log('FCM token registered for user:', userId);
-      } catch (apiError) {
+      } catch {
         console.log('Device registration skipped (backend unavailable)');
       }
-    } catch (error) {
-     console.log('Token registration error (non-critical):', error.message);
+    } catch (error) {
+      console.log('Token registration error (non-critical):', error.message);
     }
-  }
+  }
+
   async registerDeviceAfterLogin(userId) {
     try {
-      const token = this.fcmToken || await AsyncStorage.getItem('fcmToken');
+      const token = this.fcmToken || (await AsyncStorage.getItem('fcmToken'));
       if (!token) {
         console.log('No FCM token available for registration');
         return;
       }
-      
+
       try {
         await apiClient.post('/notifications/register-device', {
-         fcmToken: token,
+          fcmToken: token,
           platform: Platform.OS,
-         userId: userId,
+          userId,
           deviceInfo: {
             os: Platform.OS,
-           version: Platform.Version,
-          }
+            version: Platform.Version,
+          },
         });
-       console.log('Device registered after login for user:', userId);
-      } catch (apiError) {
+        console.log('Device registered after login for user:', userId);
+      } catch {
         console.log('Device registration after login skipped (backend unavailable)');
       }
     } catch (error) {
@@ -161,95 +183,80 @@ class NotificationService {
   }
 
   setupMessageHandlers() {
-    if (!messaging) {
-      console.log('Skipping message handlers setup - mock mode');
+    const Notifications = getNotificationsModule();
+    if (!Notifications) {
+      console.log('Skipping message handlers setup - Expo Go / mock mode');
       return;
-    }
-    messaging().onMessage(async remoteMessage => {
-      console.log('Foreground message received:', remoteMessage);
-      this.handleForegroundMessage(remoteMessage);
-    });
-    messaging().setBackgroundMessageHandler(async remoteMessage => {
-      console.log('Background message received:', remoteMessage);
-      this.handleBackgroundMessage(remoteMessage);
-    });
-    messaging().onNotificationOpenedApp(remoteMessage => {
-      console.log('Notification opened app:', remoteMessage);
-      this.handleNotificationTap(remoteMessage);
+    }
+
+    this.receivedSubscription?.remove?.();
+    this.responseSubscription?.remove?.();
+
+    this.receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
+      const content = notification?.request?.content;
+      this.handleForegroundMessage({
+        notification: {
+          title: content?.title,
+          body: content?.body,
+        },
+        data: content?.data,
+      });
     });
-   messaging().getInitialNotification().then(remoteMessage => {
-      if (remoteMessage) {
-        console.log('App opened from notification:', remoteMessage);
-        this.handleNotificationTap(remoteMessage);
+
+    this.responseSubscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const content = response?.notification?.request?.content;
+        this.handleNotificationTap({
+          data: content?.data,
+        });
       }
-    });
-    messaging().onTokenRefresh(async token => {
-      console.log('FCM token refreshed');
-      this.fcmToken = token;
-      await this.registerTokenWithBackend(token);
-    });
+    );
   }
 
   handleForegroundMessage(message) {
-    const { notification, data } = message;
-    if (PushNotification && notification) {
-      PushNotification.localNotification({
-        channelId: 'healthsync-channel',
-        title: notification.title || 'HealthSync',
-        message: notification.body || '',
-        data: data,
-        playSound: true,
-        soundName: 'default',
-        vibrate: true,
-        priority: 'high',
-        importance: 'high',
-      });
-    }
-
     console.log('Foreground message handled:', message);
   }
 
   handleBackgroundMessage(message) {
-   console.log('Background message handled:', message);
-   const { data } = message;
-    
-    if (data?.type === 'appointment_update') {
-     console.log('Appointment update received in background');
-    }
+    console.log('Background message handled:', message);
   }
 
   handleNotificationTap(message) {
-    const { data } = message;
+    const { data } = message || {};
     if (data) {
-      AsyncStorage.setItem('pendingNotificationNavigation', JSON.stringify({
-        type: data.type,
-       id: data.id || data.appointmentId || data.prescriptionId,
-       timestamp: Date.now()
-      })).catch(console.error);
-    }
-   console.log('Notification tap stored for navigation:', data);
-  }
+      AsyncStorage.setItem(
+        'pendingNotificationNavigation',
+        JSON.stringify({
+          type: data.type,
+          id: data.id || data.appointmentId || data.prescriptionId,
+          timestamp: Date.now(),
+        })
+      ).catch(console.error);
+    }
+    console.log('Notification tap stored for navigation:', data);
+  }
+
   async getPendingNavigation() {
     try {
-     const pending = await AsyncStorage.getItem('pendingNotificationNavigation');
+      const pending = await AsyncStorage.getItem('pendingNotificationNavigation');
       if (pending) {
         await AsyncStorage.removeItem('pendingNotificationNavigation');
-       const data = JSON.parse(pending);
+        const data = JSON.parse(pending);
         if (Date.now() - data.timestamp < 5 * 60 * 1000) {
           return data;
         }
       }
       return null;
-    } catch (error) {
+    } catch {
       return null;
     }
   }
 
   async getNotificationSettings() {
     try {
-     const settings = await AsyncStorage.getItem('notificationSettings');
+      const settings = await AsyncStorage.getItem('notificationSettings');
       return settings ? JSON.parse(settings) : this.getDefaultSettings();
-    } catch (error) {
+    } catch {
       return this.getDefaultSettings();
     }
   }
@@ -269,83 +276,74 @@ class NotificationService {
 
   async updateNotificationSettings(settings) {
     try {
-      await AsyncStorage.setItem('notificationSettings', JSON.stringify(settings));
+      await AsyncStorage.setItem('notificationSettings', JSON.stringify(settings));
       const userToken = await getAuthToken();
       if (userToken) {
-        await apiClient.put('/notifications/settings', settings).catch(err => {
-         console.log('Settings sync endpoint not available:', err.message);
+        await apiClient.put('/notifications/settings', settings).catch((err) => {
+          console.log('Settings sync endpoint not available:', err.message);
         });
       }
     } catch (error) {
       console.error('Update settings error:', error);
-   }
-  }
-  showLocalNotification(title, body, data = {}) {
-    if (!PushNotification) {
+    }
+  }
+
+  async showLocalNotification(title, body, data = {}) {
+    const Notifications = getNotificationsModule();
+    if (!Notifications) {
       console.log('Local notification (mock):', { title, body, data });
       return;
     }
 
-    PushNotification.localNotification({
-      channelId: 'healthsync-channel',
-      title,
-      message: body,
-      data,
-     playSound: true,
-      soundName: 'default',
-      vibrate: true,
-      priority: 'high',
-      importance: 'high',
-      visibility: 'public',
-      autoCancel: true,
-      largeIcon: '',
-      smallIcon: 'ic_notification',
-      bigText: body,
-      subText: 'HealthSync',
-      color: '#6C5CE7',
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data,
+        sound: true,
+      },
+      trigger: null,
     });
-    
-    console.log('🔔 Local notification shown:', { title, body });
   }
 
   async scheduleLocalNotification(title, body, date, data = {}) {
-    if (!PushNotification) {
+    const Notifications = getNotificationsModule();
+    if (!Notifications) {
       console.log('Scheduled notification (mock):', { title, body, date, data });
       return;
     }
 
-    PushNotification.localNotificationSchedule({
-      channelId: 'healthsync-channel',
-      title,
-     message: body,
-      date,
-      data,
-     playSound: true,
-      soundName: 'default',
-      vibrate: true,
-      allowWhileIdle: true,
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data,
+        sound: true,
+      },
+      trigger: date instanceof Date ? { type: 'date', date } : null,
     });
-    
-    console.log('Notification scheduled:', { title, date });
   }
 
   async cancelAllNotifications() {
-    if (PushNotification) {
-      PushNotification.cancelAllLocalNotifications();
+    const Notifications = getNotificationsModule();
+    if (Notifications) {
+      await Notifications.cancelAllScheduledNotificationsAsync();
     }
   }
 
   async cancelNotification(id) {
-    if (PushNotification) {
-      PushNotification.cancelLocalNotification(id);
+    const Notifications = getNotificationsModule();
+    if (Notifications && id) {
+      await Notifications.cancelScheduledNotificationAsync(String(id));
     }
-  }
+  }
+
   async scheduleAppointmentReminder(appointment) {
-   const settings = await this.getNotificationSettings();
+    const settings = await this.getNotificationSettings();
     if (!settings.appointments || !settings.reminders) return;
 
     const appointmentDate = new Date(appointment.date);
-    const reminderDate = new Date(appointmentDate.getTime() - 60 * 60 * 1000); 
+    const reminderDate = new Date(appointmentDate.getTime() - 60 * 60 * 1000);
 
     if (reminderDate > new Date()) {
       await this.scheduleLocalNotification(
@@ -353,11 +351,10 @@ class NotificationService {
         `Your appointment with ${appointment.doctorName} is in 1 hour`,
         reminderDate,
         { type: 'appointment_reminder', appointmentId: appointment._id }
-     );
+      );
     }
-  }
-  // This might be slow for 1000+ items
-  // const oldMethod = () => { return data.filter(x => x.active) }
+  }
+
   getStoredToken() {
     return this.fcmToken;
   }

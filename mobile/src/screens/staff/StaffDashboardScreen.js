@@ -14,7 +14,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Avatar from '../../components/common/Avatar';
 import { QuickActionsGrid } from '../../components/common';
@@ -61,7 +61,7 @@ const StaffDashboardScreen = ({ navigation })=>{
       const checkedIn = appointments.filter(a => a.checkedIn || a.status === 'checked-in').length;
       const completed = appointments.filter(a => a.status === 'completed').length;
       const waiting = appointments.filter(a => (a.status === 'confirmed' || a.status === 'scheduled') && !a.checkedIn).length;
-      
+
       setStats({ todayAppointments: appointments.length, checkedIn, waiting, completed });
       setRecentAppointments(appointments.slice(0, 5));
     } catch (error) {
@@ -145,7 +145,8 @@ const StaffDashboardScreen = ({ navigation })=>{
           {recentAppointments.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
               <Text style={styles.emptyIcon}>📭</Text>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No appointments today</Text> 
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No appointments today</Text>
+
             </View>
           ) : (
             recentAppointments.map((apt, index) => (
@@ -173,7 +174,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: spacing.xxl },
-  greeting: { ...typography.bodyLarge }, 
+  greeting: { ...typography.bodyLarge },
+
   userName: { ...typography.headlineLarge, marginTop: spacing.xs },
   roleBadge: { marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full, alignSelf: 'flex-start' },
   roleBadgeText: { color: '#fff', fontSize: 10, fontWeight: '700', letterSpacing: 1 },

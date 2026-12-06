@@ -11,7 +11,7 @@ import {
   StatusBar,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import shadows from '../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -24,7 +24,8 @@ let RescheduleScreen = ({ navigation, route }) => {
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { appointment } = route.params || {};
   const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedTime, setSelectedTime] = useState(null);
+  const [selectedTime, setSelectedTime] = useState(null);
+
   const dates = Array.from({ length: 14 }, (_, i) => {
     const date = new Date();
     date.setDate(date.getDate() + i);
@@ -55,7 +56,7 @@ let RescheduleScreen = ({ navigation, route }) => {
       'Are you sure you want to reschedule this appointment?',
       [
         {  text: 'Cancel', style: 'cancel' },
-        { 
+        {
           text: 'Confirm',
           onPress: () => {
             Alert.alert('Success', 'Your appointment has been rescheduled.');
@@ -94,7 +95,8 @@ let RescheduleScreen = ({ navigation, route }) => {
           </View>
         </Card>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Select New Date</Text> 
+          <Text style={styles.sectionTitle}>Select New Date</Text>
+
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.datesContainer}>
             {dates.map((date, index) => (
               <TouchableOpacity
@@ -163,20 +165,22 @@ let RescheduleScreen = ({ navigation, route }) => {
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({ 
+const makeStyles = (colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  header: { 
+  header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg,
   },
-  backBtn: { 
+  backBtn: {
+
    width: 44, height: 44, borderRadius: borderRadius.lg, backgroundColor: colors.surface,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.surfaceBorder,
   },
   backIcon: { fontSize: 20, color: colors.textPrimary },
   headerTitle: { ...typography.headlineMedium, color: colors.textPrimary },
   placeholder: { width: 44 },
-  scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 120 }, 
+  scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 120 },
+
   currentCard: { padding: spacing.lg, marginBottom: spacing.xl },
   currentLabel: { ...typography.labelSmall, color: colors.textMuted, marginBottom: spacing.md },
   currentRow: { flexDirection: 'row', alignItems: 'center' },
@@ -199,7 +203,7 @@ const makeStyles = (colors) => StyleSheet.create({
   dateMonth: { ...typography.labelSmall, color: colors.textMuted, marginTop: spacing.xs },
   dateMonthActive: { ...typography.labelSmall, color: 'rgba(0,0,0,0.6)', marginTop: spacing.xs },
   timeSlotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  timeSlot: { 
+  timeSlot: {
     width: '31%', paddingVertical: spacing.md, borderRadius: borderRadius.lg, backgroundColor: colors.surface,
     alignItems: 'center', borderWidth: 1, borderColor: colors.surfaceBorder,
   },
@@ -209,7 +213,7 @@ const makeStyles = (colors) => StyleSheet.create({
   timeText: { ...typography.bodyMedium, color: colors.textSecondary },
   timeTextDisabled: { color: colors.textMuted, textDecorationLine: 'line-through' },
   timeTextActive: { ...typography.bodyMedium, color: colors.textInverse, fontWeight: '600' },
-  bottomBar: { 
+  bottomBar: {
    position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: colors.backgroundCard,
     paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xxl,
     borderTopWidth: 1, borderTopColor: colors.surfaceBorder, ...shadows.lg,

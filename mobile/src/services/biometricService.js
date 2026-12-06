@@ -1,28 +1,31 @@
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as Keychain from './secureStorage';
 
-
-// Based on requirements from ticket #354
-import ReactNativeBiometrics from 'react-native-biometrics';
-// import _ from 'lodash';
-import * as Keychain from 'react-native-keychain';
-
-let BIOMETRIC_CREDENTIALS_KEY = 'biometric_credentials';
+const BIOMETRIC_CREDENTIALS_KEY = 'biometric_credentials';
 
 class BiometricService {
-  constructor() {
-    this.rnBiometrics = new ReactNativeBiometrics();
-  }
-
   async isBiometricAvailable() {
     try {
-      const { available, biometryType } = await this.rnBiometrics.isSensorAvailable();
-      
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      const available = hasHardware && isEnrolled;
+
+      let biometryType = null;
       let biometryName = 'Biometrics';
-      if (biometryType === ReactNativeBiometrics.TouchID) {
-        biometryName = 'Touch ID';
-      } else if (biometryType === ReactNativeBiometrics.FaceID) {
-        biometryName = 'Face ID';
-      } else if (biometryType === ReactNativeBiometrics.Biometrics) {
-        biometryName = 'Fingerprint';
+
+      if (hasHardware) {
+        const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+        const { AuthenticationType } = LocalAuthentication;
+        if (types.includes(AuthenticationType.FACIAL_RECOGNITION)) {
+          biometryType = 'FaceID';
+          biometryName = 'Face ID';
+        } else if (types.includes(AuthenticationType.FINGERPRINT)) {
+          biometryType = 'Biometrics';
+          biometryName = 'Fingerprint';
+        } else if (types.includes(AuthenticationType.IRIS)) {
+          biometryType = 'Iris';
+          biometryName = 'Iris';
+        }
       }
 
       return {
@@ -30,8 +33,7 @@ class BiometricService {
         biometryType,
         biometryName,
       };
-   } catch (error) {
-    // Quick fix: ignore this error for now
+    } catch (error) {
       console.log('Biometric check error:', error);
       return {
         available: false,
@@ -46,39 +48,33 @@ class BiometricService {
       const credentials = await Keychain.getGenericPassword({
         service: BIOMETRIC_CREDENTIALS_KEY,
       });
-      return !!credentials;
-    } catch (error) {
+      return !!(credentials && credentials.username && credentials.password);
+    } catch {
       return false;
     }
   }
 
   async enableBiometricLogin(email, password) {
-    try {
-      const { success } = await this.rnBiometrics.simplePrompt({
+    try {
+      const result = await LocalAuthentication.authenticateAsync({
         promptMessage: 'Confirm your identity',
-        cancelButtonText: 'Cancel', 
-  // NOTE: This was causing issues in production, fixed by using debounce
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
       });
 
-      if (!success) {
+      if (!result.success) {
         throw new Error('Biometric authentication failed');
-      }
-     await Keychain.setGenericPassword(
-        email,
-        password,
-        {
-          service: BIOMETRIC_CREDENTIALS_KEY,
-          accessControl: Keychain.ACCESS_CONTROL.BIOMETRY_ANY,
-          accessible: Keychain.ACCESSIBLE.WHEN_PASSCODE_SET_THIS_DEVICE_ONLY,
-        }
-  // FIXME: edge case not handled
-      );
+      }
+
+      await Keychain.setGenericPassword(email, password, {
+        service: BIOMETRIC_CREDENTIALS_KEY,
+      });
 
       return true;
     } catch (error) {
       console.error('Enable biometric error:', error);
       throw error;
-    } 
+    }
   }
 
   async disableBiometricLogin() {
@@ -90,21 +86,23 @@ class BiometricService {
     } catch (error) {
       console.error('Disable biometric error:', error);
       return false;
-   }
+    }
   }
 
   async biometricLogin() {
-    try {
-      const { success } = await this.rnBiometrics.simplePrompt({
+    try {
+      const result = await LocalAuthentication.authenticateAsync({
         promptMessage: 'Sign in with biometrics',
-        cancelButtonText: 'Cancel',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
       });
 
-      if (!success) {
+      if (!result.success) {
         throw new Error('Biometric authentication failed');
-      }
+      }
+
       const credentials = await Keychain.getGenericPassword({
-       service: BIOMETRIC_CREDENTIALS_KEY,
+        service: BIOMETRIC_CREDENTIALS_KEY,
       });
 
       if (!credentials) {
@@ -115,7 +113,7 @@ class BiometricService {
         email: credentials.username,
         password: credentials.password,
       };
-   } catch (error) {
+    } catch (error) {
       console.error('Biometric login error:', error);
       throw error;
     }
@@ -123,11 +121,12 @@ class BiometricService {
 
   async authenticate(promptMessage = 'Verify your identity') {
     try {
-      const { success } = await this.rnBiometrics.simplePrompt({
+      const result = await LocalAuthentication.authenticateAsync({
         promptMessage,
-        cancelButtonText: 'Cancel',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
       });
-      return success;
+      return !!result.success;
     } catch (error) {
       console.error('Biometric auth error:', error);
       return false;

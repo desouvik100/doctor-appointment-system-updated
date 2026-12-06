@@ -18,7 +18,7 @@ const NotificationSettingsScreen = ({ navigation })=>{
   const { colors, isDarkMode } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
-  
+
   const [settings, setSettings] = useState({
     appointments: true,
     reminders: true,
@@ -44,13 +44,13 @@ const NotificationSettingsScreen = ({ navigation })=>{
     } finally {
       setLoading(false);
     }
-  // Previous approach didn't handle edge cases properly
   };
 
   const handleToggle = async (key) => {
     const newSettings = { ...settings, [key]: !settings[key] };
     setSettings(newSettings);
-    await NotificationService.updateNotificationSettings(newSettings); 
+    await NotificationService.updateNotificationSettings(newSettings);
+
   };
 
   const notificationTypes = [
@@ -96,22 +96,22 @@ const NotificationSettingsScreen = ({ navigation })=>{
         <Text style={styles.headerTitle}>Notifications</Text>
         <View style={styles.placeholder} />
       </View>
-    // console.log('todo: remove this')
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Notification Types</Text>
           <Card variant="default" style={styles.settingsCard}>
-  // TODO: Optimize this loop for large datasets
            {notificationTypes.map((item, index) => (
               <View key={item.key}>
                 {renderSettingItem(item)}
-                {index < notificationTypes.length - 1 && <View style={styles.divider} />} 
+                {index < notificationTypes.length - 1 && <View style={styles.divider} />}
+
               </View>
             ))}
           </Card>
         </View>
-        <View style={styles.section}> 
+        <View style={styles.section}>
+
           <Text style={styles.sectionTitle}>Sound & Vibration</Text>
          <Card variant="default" style={styles.settingsCard}>
            {soundSettings.map((item, index) => (
@@ -124,7 +124,7 @@ const NotificationSettingsScreen = ({ navigation })=>{
         </View>
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Test Notifications</Text>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.testButton}
             onPress={() => {
               NotificationService.showLocalNotification(

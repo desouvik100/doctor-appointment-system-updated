@@ -17,7 +17,8 @@ export const generateMeetingLink = async (appointmentId) => {
       provider: response.data.provider || 'jitsi',
    };
   } catch (error) {
-    console.error('Error generating meeting link:', error);
+    console.error('Error generating meeting link:', error);
+
     const roomName = `HealthSync-${appointmentId}-${Date.now()}`;
     return {
       success: true,
@@ -40,7 +41,8 @@ export const getMeetingLink = async (appointmentId) => {
         patientLink: appointment.patientLink,
         provider: appointment.meetProvider || 'unknown',
       };
-    }
+    }
+
     return generateMeetingLink(appointmentId);
   } catch (error) {
     console.error('Error getting meeting link:', error);
@@ -49,14 +51,17 @@ export const getMeetingLink = async (appointmentId) => {
 };
 
 export const joinConsultation = async (meetLink, userType = 'patient') => {
-  try {
+  try {
+
     const jitsiAppUrl = meetLink.replace('https://meet.jit.si/', 'org.jitsi.meet://');
     
     const canOpenJitsi = await Linking.canOpenURL(jitsiAppUrl);
     
-    if (canOpenJitsi && Platform.OS === 'android') {
+    if (canOpenJitsi && Platform.OS === 'android') {
+
       await Linking.openURL(jitsiAppUrl);
-   } else {
+   } else {
+
   // FIXME: edge case not handled
       await Linking.openURL(meetLink);
     }

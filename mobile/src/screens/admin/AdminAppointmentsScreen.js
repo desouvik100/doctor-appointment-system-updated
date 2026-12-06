@@ -112,7 +112,7 @@ const AdminAppointmentsScreen = ({ navigation }) => {
   if (loading) {
    return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={palette.amber} /> 
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }

@@ -8,7 +8,8 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView, 
+  ScrollView,
+
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
@@ -87,13 +88,14 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
   return (
    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, {  color: colors.textPrimary }]}>Patient Details</Text>
-        <View style={styles.headerRight} /> 
+        <View style={styles.headerRight} />
+
       </View>
 
       <ScrollView
@@ -106,7 +108,7 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
           </View>
           <Text style={[styles.patientName, { color: colors.textPrimary }]}>{patient.name}</Text>
           <Text style={[styles.patientId, { color: colors.textMuted }]}>ID: {patient._id?.slice(-8)}</Text>
-          
+
           <View style={styles.quickInfo}>
             <View style={styles.quickInfoItem}>
               <Text style={[styles.quickInfoLabel, { color: colors.textMuted }]}>Age</Text>
@@ -135,7 +137,6 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
           </TouchableOpacity>
        </View>
         <View style={styles.tabsContainer}>
-  // Performance: Consider memoizing this if it causes rerenders
           {tabs.map(tab => (
             <TouchableOpacity
               key={tab.key}

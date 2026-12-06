@@ -5,12 +5,12 @@ import { TouchableOpacity, Text, StyleSheet, Animated } from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 
-const FilterChip = ({ 
-  label, 
-  selected = false, 
-  onPress, 
+const FilterChip = ({
+  label,
+  selected = false,
+  onPress,
   icon,
-  style 
+  style
 }) => {
   const { colors } = useTheme();
   const scaleAnim = React.useRef(new Animated.Value(1)).current;
@@ -40,7 +40,8 @@ const FilterChip = ({
           {
            backgroundColor: selected ? colors.primary : colors.surface,
             borderColor: selected ? colors.primary : colors.divider,
-          }, 
+          },
+
           style,
         ]}
         accessibilityRole="button"

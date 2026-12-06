@@ -3,25 +3,27 @@ import { palette } from '../../theme/palette';
 
 import React, { useState } from 'react';
 import { View, Image, Text, StyleSheet } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, borderRadius } from '../../theme/typography';
 
 const Avatar = ({
   source,
-  imageUrl, 
+  imageUrl,
   name,
-  size = 'medium', 
+  size = 'medium',
   showStatus = false,
-  status = 'online', 
+  status = 'online',
   showBorder = false,
   customBorderRadius,
 }) => {
   const { colors } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
-  const [imageError, setImageError] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
   const imageSource = imageUrl ? { uri: imageUrl } : source;
- 
+
+
   const getSize = () => {
     switch (size) {
       case 'small': return 32;
@@ -56,7 +58,8 @@ const Avatar = ({
 
   const avatarSize = getSize();
   const statusSize = getStatusSize();
-  const fontSize = avatarSize * 0.35;
+  const fontSize = avatarSize * 0.35;
+
   const hasValidSource = imageSource && imageSource.uri && !imageError;
 
 
@@ -74,26 +77,27 @@ const Avatar = ({
           />
         </View>
       );
-    }
+    }
+
     const isDoctor = name && name.toLowerCase().includes('dr.');
    const isFemale = name && (
-      name.toLowerCase().includes('ananya') || 
-     name.toLowerCase().includes('sarah') || 
-      name.toLowerCase().includes('priya') || 
+      name.toLowerCase().includes('ananya') ||
+     name.toLowerCase().includes('sarah') ||
+      name.toLowerCase().includes('priya') ||
       name.toLowerCase().includes('emily')
     );
-    
+
     let illustration = '👤';
     let gradientColors = ['#E0F7F4', palette.mint];
-    
+
     if (isDoctor) {
       illustration = isFemale ? '👩‍⚕️' : '👨‍⚕️';
       gradientColors = isFemale ? ['#FFD1E6', '#EC4899'] : ['#E0F2FE', '#0984E3'];
     }
 
     return (
-      <LinearGradient 
-        colors={gradientColors} 
+      <LinearGradient
+        colors={gradientColors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[styles.placeholder, { borderRadius: finalRadius }]}
@@ -104,7 +108,8 @@ const Avatar = ({
       </LinearGradient>
     );
   };
- 
+
+
   const outerRadius = customBorderRadius !== undefined ? customBorderRadius : avatarSize / 2;
   const innerRadius = customBorderRadius !== undefined ? Math.max(0, customBorderRadius - 2) : (avatarSize - 4) / 2;
 
@@ -125,7 +130,8 @@ const Avatar = ({
         renderAvatarContent(avatarSize / 2)
       )}
 
-      {showStatus && ( 
+      {showStatus && (
+
         <View style={[
           styles.status,
           {
@@ -180,6 +186,6 @@ const makeStyles = (colors) => StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.background,
   },
-}); 
+});
 
 export default Avatar;

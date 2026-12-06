@@ -10,14 +10,15 @@ import {
   Dimensions,
   Animated,
   StatusBar,
-  SafeAreaView,
   Platform,
   PermissionsAndroid,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import LinearGradient from 'react-native-linear-gradient';
-import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 
@@ -27,7 +28,8 @@ const OnboardingScreen = ({ navigation }) => {
   const { colors, isDarkMode } = useTheme();
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollX = useRef(new Animated.Value(0)).current;
-  const slidesRef = useRef(null);
+  const slidesRef = useRef(null);
+
   const [locGranted, setLocGranted] = useState(false);
   const [notifGranted, setNotifGranted] = useState(false);
   const [camGranted, setCamGranted] = useState(false);
@@ -55,7 +57,8 @@ const OnboardingScreen = ({ navigation }) => {
       gradient: [palette.coral, '#EE5A5A'],
     },
     {
-      id: '4', 
+      id: '4',
+
       title: 'Permissions Setup',
       subtitle: 'We value your privacy. HealthSync requires the following permissions to function correctly:',
       emoji: '⚙️',
@@ -82,10 +85,10 @@ const OnboardingScreen = ({ navigation }) => {
           setNotifGranted(true);
         }
       } else {
-        const locRes = await check(PERMISSIONS.IOS.LOCATION_WHEN_IN_USE);
-        setLocGranted(locRes === RESULTS.GRANTED);
-       const camRes = await check(PERMISSIONS.IOS.CAMERA);
-        setCamGranted(camRes === RESULTS.GRANTED);
+        const locRes = await Location.getForegroundPermissionsAsync();
+        setLocGranted(locRes.status === 'granted');
+        const camRes = await ImagePicker.getCameraPermissionsAsync();
+        setCamGranted(camRes.status === 'granted');
       }
     } catch (err) {
     // Temporary workaround until backend is fixed
@@ -101,8 +104,8 @@ const OnboardingScreen = ({ navigation }) => {
         );
         setLocGranted(granted === PermissionsAndroid.RESULTS.GRANTED);
       } else {
-        const res = await request(PERMISSIONS.IOS.LOCATION_WHEN_IN_USE);
-        setLocGranted(res === RESULTS.GRANTED);
+        const res = await Location.requestForegroundPermissionsAsync();
+        setLocGranted(res.status === 'granted');
       }
     } catch (err) {
       Alert.alert('Permission Error', 'Could not request location permission');
@@ -117,7 +120,8 @@ const OnboardingScreen = ({ navigation }) => {
           PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
         );
         setNotifGranted(granted === PermissionsAndroid.RESULTS.GRANTED);
-      } else {
+      } else {
+
         setNotifGranted(true);
         Alert.alert('Notifications Enabled', 'You will now receive appointment updates.');
       }
@@ -134,8 +138,8 @@ const OnboardingScreen = ({ navigation }) => {
         );
         setCamGranted(granted === PermissionsAndroid.RESULTS.GRANTED);
       } else {
-       const res = await request(PERMISSIONS.IOS.CAMERA);
-        setCamGranted(res === RESULTS.GRANTED);
+        const res = await ImagePicker.requestCameraPermissionsAsync();
+        setCamGranted(res.status === 'granted');
       }
     } catch (err) {
       Alert.alert('Permission Error', 'Could not request camera permission');
@@ -155,7 +159,8 @@ const OnboardingScreen = ({ navigation }) => {
       slidesRef.current?.scrollToIndex({ index: currentIndex + 1 });
     } else {
       await completeOnboarding();
-    } 
+    }
+
   };
 
   const handleSkip = async () => {
@@ -210,7 +215,8 @@ const OnboardingScreen = ({ navigation }) => {
           </View>
 
           <View style={styles.textContainer}>
-            <Text style={[styles.title, { color: colors.textPrimary }]}> 
+            <Text style={[styles.title, { color: colors.textPrimary }]}>
+
               {item.title}
             </Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary, marginBottom: spacing.lg }]}>
@@ -286,7 +292,7 @@ const OnboardingScreen = ({ navigation }) => {
           </LinearGradient>
           <Text style={[styles.logoBrand, { color: colors.textPrimary }]}>HealthSync</Text>
        </View>
-        
+
        {currentIndex < slides.length - 1 && (
           <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} style={styles.skipBtn}>
             <Text style={[styles.skipText, { color: colors.textSecondary }]}>Skip</Text>
@@ -297,7 +303,8 @@ const OnboardingScreen = ({ navigation }) => {
         data={slides}
         renderItem={renderItem}
         horizontal
-        pagingEnabled 
+        pagingEnabled
+
         showsHorizontalScrollIndicator={false}
         bounces={false}
         keyExtractor={(item) => item.id}
@@ -329,7 +336,8 @@ const OnboardingScreen = ({ navigation }) => {
 
            const activeColor = slides[currentIndex]?.gradient[0] || colors.primary;
 
-            return ( 
+            return (
+
               <Animated.View
                 key={i}
                 style={[
@@ -348,7 +356,8 @@ const OnboardingScreen = ({ navigation }) => {
           onPress={handleNext}
           activeOpacity={0.88}
           style={styles.nextButton}
-       > 
+       >
+
           <LinearGradient
             colors={slides[currentIndex]?.gradient || [palette.mint, palette.teal]}
             style={styles.btnGradient}
@@ -425,21 +434,24 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     borderRadius: (width * 0.8) / 2,
-  }, 
+  },
+
   emojiContainer: {
     position: 'relative',
    marginBottom: spacing.huge,
     zIndex: 1,
   },
   emojiBg: {
-    width: 140, 
+    width: 140,
+
     height: 140,
     borderRadius: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 }, 
+    shadowOffset: { width: 0, height: 10 },
+
     shadowOpacity: 0.08,
     shadowRadius: 20,
     elevation: 8,
@@ -558,5 +570,6 @@ const styles = StyleSheet.create({
   },
 });
 
-export default OnboardingScreen; 
+export default OnboardingScreen;
+
 

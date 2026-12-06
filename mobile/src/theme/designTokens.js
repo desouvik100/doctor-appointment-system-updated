@@ -8,7 +8,8 @@ const { width, height } = RNDimensions.get('window');
 
 export const Dimensions = {
   windowWidth: width,
-  windowHeight: height,
+  windowHeight: height,
+
   spacing: {
   // TODO: refactor this
     xs: 4,
@@ -19,7 +20,8 @@ export const Dimensions = {
     xxl: 24,
     xxxl: 32,
     huge: 48,
-  },
+  },
+
   borderRadius: {
     xs: 4,
     sm: 8,
@@ -28,20 +30,22 @@ export const Dimensions = {
     xl: 20,
     xxl: 24,
     full: 9999,
-  },
+  },
+
   components: {
     avatar: {
      small: 32,
       medium: 44,
       large: 56,
       xlarge: 80,
-      radius: 8, 
+      radius: 8,
     },
     card: {
-      radius: 16, 
+      radius: 16,
       elevation: 2,
     },
-    timeline: { 
+    timeline: {
+
       nodeSize: 20,
       lineWidth: 2,
     }
@@ -49,11 +53,11 @@ export const Dimensions = {
 };
 
 export const Colors = {
-  light: {
-    primaryBrand: palette.nightCard, 
-    primaryText: palette.ink,
-    actionAccent: palette.teal, 
-    actionCyan: palette.mint,
+  light: {
+    primaryBrand: palette.nightCard,
+    primaryText: palette.ink,
+    actionAccent: palette.teal,
+    actionCyan: palette.mint,
     background: '#F8F9FA',
     surface: '#FFFFFF',
    surfaceBorder: 'rgba(0, 0, 0, 0.03)',
@@ -69,7 +73,7 @@ export const Colors = {
     primaryText: '#FFFFFF',
    actionAccent: palette.mint,
     actionCyan: palette.teal,
-    background: palette.night, 
+    background: palette.night,
     surface: palette.nightCard,
     surfaceBorder: 'rgba(255, 255, 255, 0.08)',
     textSecondary: palette.nightMuted,

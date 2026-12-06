@@ -47,19 +47,19 @@ const RATING_OPTIONS = [
   {  label: 'Any', value: null },
   { label: '4+ ⭐', value: 4 },
   { label: '4.5+ ⭐', value: 4.5 },
-]; 
+];
 
 const AVAILABILITY_OPTIONS = [
   {  label: 'Any time', value: null },
   {  label: 'Marked available', value: 'available' },
 ];
 
-const FilterPanel = ({ 
-  visible, 
-  filters, 
-  onApply, 
-  onClose, 
-  onClear 
+const FilterPanel = ({
+  visible,
+  filters,
+  onApply,
+  onClose,
+  onClear
 })=>{
   const { colors } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
@@ -83,7 +83,8 @@ const FilterPanel = ({
   const handleClear = () => {
     const clearedFilters = {
       specialization: null,
-      gender: null, 
+      gender: null,
+
       experience: null,
       maxFee: null,
       availability: null,
@@ -97,14 +98,16 @@ const FilterPanel = ({
 
   const renderChip = (label, isSelected, onPress, key) => (
     <TouchableOpacity
-      key={key} 
+      key={key}
+
       style={[styles.chip, isSelected && styles.chipSelected]}
       onPress={onPress}
     >
      <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
         {label}
       </Text>
-    </TouchableOpacity> 
+    </TouchableOpacity>
+
   );
 
   return (
@@ -115,12 +118,12 @@ const FilterPanel = ({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <TouchableOpacity 
-          style={styles.backdrop} 
+        <TouchableOpacity
+          style={styles.backdrop}
           activeOpacity={1}
           onPress={onClose}
         />
-        
+
         <View style={styles.container}>
           <View style={styles.header}>
            <Text style={styles.title}>Filters</Text>
@@ -130,14 +133,14 @@ const FilterPanel = ({
           </View>
          <View style={styles.handle} />
 
-          <ScrollView 
+          <ScrollView
             style={styles.content}
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Specialization</Text>
               <View style={styles.chipContainer}>
-                {SPECIALIZATIONS.map((spec) => 
+                {SPECIALIZATIONS.map((spec) =>
                   renderChip(
                     spec,
                     localFilters.specialization === spec,
@@ -167,7 +170,7 @@ const FilterPanel = ({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Experience</Text>
               <View style={styles.chipContainer}>
-                {EXPERIENCE_OPTIONS.map((opt) => 
+                {EXPERIENCE_OPTIONS.map((opt) =>
                   renderChip(
                     opt.label,
                     localFilters.experience === opt.value,
@@ -178,9 +181,10 @@ const FilterPanel = ({
               </View>
             </View>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Consultation Fee</Text> 
+              <Text style={styles.sectionTitle}>Consultation Fee</Text>
+
               <View style={styles.chipContainer}>
-               {FEE_OPTIONS.map((opt) => 
+               {FEE_OPTIONS.map((opt) =>
                   renderChip(
                    opt.label,
                     localFilters.maxFee === opt.value,
@@ -193,7 +197,7 @@ const FilterPanel = ({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Rating</Text>
               <View style={styles.chipContainer}>
-                {RATING_OPTIONS.map((opt) => 
+                {RATING_OPTIONS.map((opt) =>
                   renderChip(
                     opt.label,
                     localFilters.rating === opt.value,
@@ -206,7 +210,7 @@ const FilterPanel = ({
             <View style={styles.section}>
              <Text style={styles.sectionTitle}>Availability</Text>
               <View style={styles.chipContainer}>
-                {AVAILABILITY_OPTIONS.map((opt) => 
+                {AVAILABILITY_OPTIONS.map((opt) =>
                   renderChip(
                     opt.label,
                     localFilters.availability === opt.value,
@@ -240,7 +244,7 @@ const makeStyles = (colors) => StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.5)',
   },
-  container: { 
+  container: {
    backgroundColor: colors.background,
     borderTopLeftRadius: borderRadius.xxl,
     borderTopRightRadius: borderRadius.xxl,
@@ -270,7 +274,7 @@ const makeStyles = (colors) => StyleSheet.create({
     ...typography.labelMedium,
     color: colors.primary,
   },
-  content: { 
+  content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
   },
@@ -282,12 +286,12 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: spacing.md,
   },
-  chipContainer: { 
+  chipContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  chip: { 
+  chip: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.full,

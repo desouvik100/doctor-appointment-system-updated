@@ -6,7 +6,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   StatusBar, Switch, Alert, ActivityIndicator,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import shadows from '../../theme/shadows';
@@ -14,7 +14,8 @@ import Avatar from '../../components/common/Avatar';
 import { QuickActionsGrid } from '../../components/common';
 import { useUser } from '../../context/UserContext';
 import { useTheme } from '../../context/ThemeContext';
-import whatsappService from '../../services/whatsappService'; 
+import whatsappService from '../../services/whatsappService';
+
 import { getAppointmentStats } from '../../services/api/profileService';
 import apiClient from '../../services/api/apiClient';
 
@@ -112,7 +113,8 @@ const ProfileScreen = ({ navigation }) => {
     {
       title: 'Health Records',
      items: [
-        { id: 'prescriptions', label: 'Prescriptions',       desc: 'View all prescriptions',                                   arrow: true, route: 'Prescriptions' }, 
+        { id: 'prescriptions', label: 'Prescriptions',       desc: 'View all prescriptions',                                   arrow: true, route: 'Prescriptions' },
+
         { id: 'reports',       label: 'Lab Reports',         desc: 'Test results & uploads',                                   arrow: true, route: 'HealthReports' },
         { id: 'wallet',        label: 'Health Wallet',       desc: `Balance \u20B9${walletBalance.toLocaleString('en-IN')}`,   arrow: true, route: 'Wallet' },
         { id: 'transactions',  label: 'Transaction History', desc: 'Past payments & receipts',                                 arrow: true, route: 'TransactionHistory' },
@@ -173,21 +175,23 @@ const ProfileScreen = ({ navigation }) => {
       <View style={styles.backgroundContainer}>
        <LinearGradient
           colors={isDarkMode ? [palette.night, palette.nightRaised, palette.nightCard] : [palette.canvas, palette.wash, palette.line]}
-          style={StyleSheet.absoluteFill} 
+          style={StyleSheet.absoluteFill}
         />
         <View style={styles.orb1}>
           <LinearGradient
             colors={isDarkMode ? ['rgba(0, 212, 170, 0.12)', 'transparent'] : ['rgba(0, 212, 170, 0.06)', 'transparent']}
             style={{ flex: 1, borderRadius: 150 }}
           />
-        </View> 
+        </View>
+
         <View style={styles.orb2}>
           <LinearGradient
             colors={isDarkMode ? ['rgba(108, 92, 231, 0.1)', 'transparent'] : ['rgba(108, 92, 231, 0.04)', 'transparent']}
             style={{ flex: 1, borderRadius: 150 }}
           />
         </View>
-      </View> 
+      </View>
+
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}>
         <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.heroGradient}>
@@ -199,7 +203,8 @@ const ProfileScreen = ({ navigation }) => {
               </TouchableOpacity>
               <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigation.navigate('NotificationSettings')}>
                 <Text style={styles.heroIconEmoji}>⚙️</Text>
-             </TouchableOpacity> 
+             </TouchableOpacity>
+
            </View>
           </View>
           <View style={styles.profileRow}>
@@ -223,7 +228,8 @@ const ProfileScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
           </View>
-         <View style={[styles.statsRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.15)' : 'rgba(0, 0, 0, 0.05)' }]}> 
+         <View style={[styles.statsRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.15)' : 'rgba(0, 0, 0, 0.05)' }]}>
+
             <TouchableOpacity style={styles.statBox} onPress={() => navigation.navigate('EditProfile')} activeOpacity={0.8}>
               <Text style={styles.statIcon}>🩸</Text>
               <Text style={styles.statValue}>{user.bloodType || 'Add'}</Text>
@@ -268,7 +274,8 @@ const ProfileScreen = ({ navigation }) => {
             </View>
           </TouchableOpacity>
         ) : null}
-        <View style={{ paddingHorizontal: spacing.xl, marginTop: spacing.lg }}> 
+        <View style={{ paddingHorizontal: spacing.xl, marginTop: spacing.lg }}>
+
           <QuickActionsGrid
             actions={PROFILE_ACTIONS}
             variant="grid"
@@ -299,8 +306,9 @@ const ProfileScreen = ({ navigation }) => {
           <View key={idx} style={styles.menuSection}>
             <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{section.title}</Text>
             <View style={[
-              styles.menuCard, 
-              { 
+              styles.menuCard,
+
+              {
                 backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : colors.backgroundCard,
                 borderColor: colors.surfaceBorder,
                 borderWidth: isDarkMode ? 1 : 0,
@@ -357,7 +365,8 @@ const styles = StyleSheet.create({
     borderRadius: 150,
     top: 250,
     right: -100,
-  },
+  },
+
   heroGradient: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
   heroTopBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: spacing.lg, marginBottom: spacing.xl },
   heroScreenTitle: { fontSize: 20, fontWeight: '800', color: '#fff', letterSpacing: 0.3 },
@@ -388,12 +397,14 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row', alignItems: 'center',
     borderRadius: borderRadius.xl, padding: spacing.md,
-  }, 
+  },
+
   statBox: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm },
   statIcon: { fontSize: 18, marginBottom: 2 },
   statValue: { fontSize: 16, fontWeight: '800', color: '#fff' },
   statLabel: { fontSize: 10, color: 'rgba(255,255,255,0.75)', marginTop: 1 },
-  statDivider: { width: 1, height: 36, backgroundColor: 'rgba(255,255,255,0.3)' },
+  statDivider: { width: 1, height: 36, backgroundColor: 'rgba(255,255,255,0.3)' },
+
   nextApptCard: {
     marginHorizontal: spacing.xl,
     marginTop: spacing.lg,
@@ -406,7 +417,8 @@ const styles = StyleSheet.create({
   nextApptIcon: { fontSize: 24 },
   nextApptTitle: { fontSize: 13, fontWeight: '700' },
   nextApptSub: { fontSize: 12, marginTop: 2 },
-  nextApptArrow: { fontSize: 22, fontWeight: '300' },
+  nextApptArrow: { fontSize: 22, fontWeight: '300' },
+
   quickActionsRow: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: spacing.xl, marginTop: spacing.xl, marginBottom: spacing.lg },
   quickAction: { alignItems: 'center' },
   quickActionIcon: {
@@ -419,7 +431,8 @@ const styles = StyleSheet.create({
     ...shadows.sm,
   },
   quickActionEmoji: { fontSize: 26 },
-  quickActionLabel: { fontSize: 11, textAlign: 'center', lineHeight: 15 },
+  quickActionLabel: { fontSize: 11, textAlign: 'center', lineHeight: 15 },
+
   emergencyCard: {
     marginHorizontal: spacing.xl,
     marginBottom: spacing.lg,
@@ -434,7 +447,8 @@ const styles = StyleSheet.create({
   emergencyEmoji: { fontSize: 24 },
   emergencyTitle: { fontSize: 14, fontWeight: '700' },
   emergencySub: { fontSize: 12, marginTop: 2 },
-  emergencyArrow: { fontSize: 22, fontWeight: '300' },
+  emergencyArrow: { fontSize: 22, fontWeight: '300' },
+
   menuSection: { paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
   sectionTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginBottom: spacing.sm, marginLeft: 4 },
   menuCard: {
@@ -450,7 +464,8 @@ const styles = StyleSheet.create({
   menuDesc: { fontSize: 12, marginTop: 1 },
   menuItemRight: { marginLeft: spacing.sm },
   menuArrow: { fontSize: 22, fontWeight: '300' },
-  menuDivider: { height: 1, marginLeft: 64 },
+  menuDivider: { height: 1, marginLeft: 64 },
+
   logoutBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     marginHorizontal: spacing.xxl, marginTop: spacing.sm,
@@ -458,7 +473,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(239,68,68,0.08)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.2)',
   },
   logoutIcon: { fontSize: 16, marginRight: spacing.sm },
-  logoutText: { fontSize: 15, fontWeight: '600', color: palette.critical }, 
+  logoutText: { fontSize: 15, fontWeight: '600', color: palette.critical },
   version: { fontSize: 12, textAlign: 'center', marginTop: spacing.lg, marginBottom: spacing.xl },
 });
 

@@ -18,7 +18,7 @@ import {
   TextInput,
   Platform,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
@@ -37,12 +37,16 @@ const DoctorScheduleScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [schedule, setSchedule] = useState({});
   const [availability, setAvailability] = useState('Available');
-  const [activeTab, setActiveTab] = useState('weekly'); 
-  const [vacationMode, setVacationMode] = useState({ isActive: false, startDate: '', endDate: '', message: '' });
-  const [onlineSettings, setOnlineSettings] = useState({ enabled: true, separateSlots: false });
+  const [activeTab, setActiveTab] = useState('weekly');
+
+  const [vacationMode, setVacationMode] = useState({ isActive: false, startDate: '', endDate: '', message: '' });
+
+  const [onlineSettings, setOnlineSettings] = useState({ enabled: true, separateSlots: false });
+
   const [bufferTime, setBufferTime] = useState(5);
   const [advanceBookingDays, setAdvanceBookingDays] = useState(30);
-  const [blockedDates, setBlockedDates] = useState([]); 
+  const [blockedDates, setBlockedDates] = useState([]);
+
   const [showSlotModal, setShowSlotModal] = useState(false);
   const [showBlockModal, setShowBlockModal] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
@@ -258,14 +262,16 @@ const DoctorScheduleScreen = ({ navigation }) => {
                 <View style={styles.vacationDates}>
                   <TextInput
                    style={[styles.dateInput, { backgroundColor: colors.background, color: colors.textPrimary, borderColor: colors.surfaceBorder }]}
-                    placeholder="Start Date (YYYY-MM-DD)" 
+                    placeholder="Start Date (YYYY-MM-DD)"
+
                     placeholderTextColor={colors.textMuted}
                    value={vacationMode.startDate}
                     onChangeText={(text) => setVacationMode({ ...vacationMode, startDate: text })}
                   />
                   <TextInput
                     style={[styles.dateInput, { backgroundColor: colors.background, color: colors.textPrimary, borderColor: colors.surfaceBorder }]}
-                    placeholder="End Date (YYYY-MM-DD)" 
+                    placeholder="End Date (YYYY-MM-DD)"
+
                     placeholderTextColor={colors.textMuted}
                     value={vacationMode.endDate}
                     onChangeText={(text) => setVacationMode({ ...vacationMode, endDate: text })}
@@ -275,12 +281,12 @@ const DoctorScheduleScreen = ({ navigation }) => {
             </Card>
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>📆 Weekly Schedule</Text>
-              
+
               {DAYS.map((day) => {
                 const dayData = schedule[day] || {};
                 const isWorking = dayData.isWorking || dayData.isAvailable;
                 const slots = dayData.slots || [];
-                
+
                 return (
                   <Card key={day} style={[styles.dayCard, { backgroundColor: colors.surface }]}>
                     <View style={styles.dayHeader}>
@@ -293,7 +299,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                         )}
                       </View>
                       <View style={styles.dayActions}>
-                        <TouchableOpacity 
+                        <TouchableOpacity
                           style={[styles.editSlotBtn, { backgroundColor: '#6C5CE720' }]}
                           onPress={() => openSlotModal(day)}
                        >
@@ -307,7 +313,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                         />
                       </View>
                     </View>
-                    
+
                     {isWorking && slots.length > 0 && (
                       <View style={styles.slotDetails}>
                         <View style={[styles.slotPill, { backgroundColor: colors.background }]}>
@@ -320,13 +326,14 @@ const DoctorScheduleScreen = ({ navigation }) => {
                         </View>
                       </View>
                     )}
-                    
+
                     {!isWorking && (
                       <Text style={[styles.dayOffText, { color: colors.textMuted }]}>Day Off</Text>
                     )}
                   </Card>
                 );
-              })} 
+              })}
+
             </View>
           </>
         )}
@@ -338,7 +345,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                 <Text style={styles.addBlockBtnText}>+ Block Date</Text>
              </TouchableOpacity>
             </View>
-            
+
             {blockedDates.length === 0 ? (
               <Card style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
                 <Text style={styles.emptyIcon}>📅</Text>
@@ -352,14 +359,16 @@ const DoctorScheduleScreen = ({ navigation }) => {
                     <Text style={styles.blockedIcon}>🚫</Text>
                     <View>
                       <Text style={[styles.blockedDate, { color: colors.textPrimary }]}>{formatDate(blocked.date)}</Text>
-                      <Text style={[styles.blockedReason, { color: colors.textSecondary }]}>{blocked.reason || 'No reason specified'}</Text> 
+                      <Text style={[styles.blockedReason, { color: colors.textSecondary }]}>{blocked.reason || 'No reason specified'}</Text>
+
                       <Text style={[styles.blockedType, { color: colors.textMuted }]}>{blocked.isFullDay ? 'Full Day' : 'Partial'}</Text>
                     </View>
                   </View>
                   <TouchableOpacity style={styles.unblockBtn} onPress={() => unblockDate(blocked._id)}>
                     <Text style={styles.unblockBtnText}>✕</Text>
                   </TouchableOpacity>
-                </Card> 
+                </Card>
+
               ))
             )}
          </View>
@@ -369,7 +378,8 @@ const DoctorScheduleScreen = ({ navigation }) => {
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>⚙️ Booking Settings</Text>
             <Card style={[styles.settingCard, { backgroundColor: colors.surface }]}>
               <View style={styles.settingHeader}>
-                <Text style={styles.settingIcon}>📹</Text> 
+                <Text style={styles.settingIcon}>📹</Text>
+
                 <View style={styles.settingInfo}>
                  <Text style={[styles.settingTitle, { color: colors.textPrimary }]}>Online Consultation</Text>
                   <Text style={[styles.settingSubtitle, { color: colors.textSecondary }]}>Allow video consultations</Text>
@@ -388,14 +398,15 @@ const DoctorScheduleScreen = ({ navigation }) => {
                 <View style={styles.settingInfo}>
                   <Text style={[styles.settingTitle, { color: colors.textPrimary }]}>Buffer Time</Text>
                   <Text style={[styles.settingSubtitle, { color: colors.textSecondary }]}>Gap between appointments</Text>
-                </View> 
+                </View>
+
               </View>
               <View style={styles.bufferOptions}>
                 {[0, 5, 10, 15, 20].map((mins) => (
                   <TouchableOpacity
                     key={mins}
                     style={[styles.bufferBtn, { backgroundColor: bufferTime === mins ? '#6C5CE720' : colors.background, borderColor: bufferTime === mins ? palette.iris : colors.surfaceBorder }]}
-                   onPress={() => setBufferTime(mins)} 
+                   onPress={() => setBufferTime(mins)}
                   >
                     <Text style={[styles.bufferBtnText, { color: bufferTime === mins ? palette.iris : colors.textSecondary }]}>{mins}m</Text>
                   </TouchableOpacity>
@@ -431,7 +442,8 @@ const DoctorScheduleScreen = ({ navigation }) => {
           </View>
        )}
       </ScrollView>
-      <Modal visible={showSlotModal} animationType="slide" transparent> 
+      <Modal visible={showSlotModal} animationType="slide" transparent>
+
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
             <View style={styles.modalHeader}>
@@ -440,9 +452,9 @@ const DoctorScheduleScreen = ({ navigation }) => {
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
             </View>
-            
+
             <Text style={[styles.modalDayLabel, { color: colors.textSecondary }]}>{selectedDay ? DAY_FULL[selectedDay] : ''}</Text>
-            
+
             <View style={styles.modalBody}>
               <View style={styles.timeRow}>
                 <View style={styles.timeField}>
@@ -467,7 +479,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   />
                 </View>
               </View>
-              
+
               <View style={styles.formField}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Slot Duration (minutes)</Text>
                <View style={styles.durationOptions}>
@@ -482,7 +494,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   ))}
                 </View>
               </View>
-              
+
               <View style={styles.formField}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Max Patients</Text>
                 <TextInput
@@ -494,8 +506,9 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   placeholderTextColor={colors.textMuted}
                 />
               </View>
-            </View> 
-            
+            </View>
+
+
             <View style={styles.modalFooter}>
               <TouchableOpacity style={[styles.cancelBtn, { borderColor: colors.surfaceBorder }]} onPress={() => setShowSlotModal(false)}>
                 <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
@@ -513,10 +526,11 @@ const DoctorScheduleScreen = ({ navigation }) => {
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>🚫 Block Date</Text>
               <TouchableOpacity onPress={() => setShowBlockModal(false)} style={styles.modalCloseBtn}>
-                <Text style={styles.modalCloseText}>✕</Text> 
+                <Text style={styles.modalCloseText}>✕</Text>
+
               </TouchableOpacity>
             </View>
-            
+
             <View style={styles.modalBody}>
               <View style={styles.formField}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Date (YYYY-MM-DD)</Text>
@@ -528,7 +542,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   placeholderTextColor={colors.textMuted}
                 />
               </View>
-              
+
               <View style={styles.formField}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Reason</Text>
                 <TextInput
@@ -541,7 +555,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   numberOfLines={2}
                 />
               </View>
-              
+
               <View style={styles.switchRow}>
                <Text style={[styles.switchLabel, { color: colors.textPrimary }]}>Block Full Day</Text>
                 <Switch
@@ -552,7 +566,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                />
               </View>
             </View>
-            
+
            <View style={styles.modalFooter}>
               <TouchableOpacity style={[styles.cancelBtn, { borderColor: colors.surfaceBorder }]} onPress={() => setShowBlockModal(false)}>
                 <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
@@ -571,39 +585,41 @@ const DoctorScheduleScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  
+
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.md },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
-  saveBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.md }, 
+  saveBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.md },
+
   saveBtnText: { color: '#fff', ...typography.labelMedium, fontWeight: '700' },
-  
+
   tabsContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   tab: { flex: 1, paddingVertical: spacing.sm, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabActive: { borderBottomColor: palette.iris },
   tabText: { ...typography.labelMedium, fontWeight: '600' },
-  
+
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   section: { marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   sectionTitle: { ...typography.bodyLarge, fontWeight: '700', marginBottom: spacing.md },
-  
+
   statusCard: { padding: spacing.lg, borderRadius: borderRadius.xl, marginBottom: spacing.lg },
   statusButtons: { flexDirection: 'row', gap: spacing.sm },
   statusBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md, borderRadius: borderRadius.lg, borderWidth: 2 },
   statusDot: { width: 10, height: 10, borderRadius: 5, marginRight: spacing.xs },
   statusBtnText: { ...typography.labelMedium, fontWeight: '600' },
-  
+
   vacationCard: { padding: spacing.lg, borderRadius: borderRadius.xl, marginBottom: spacing.lg },
   vacationHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  vacationInfo: { flexDirection: 'row', alignItems: 'center' }, 
+  vacationInfo: { flexDirection: 'row', alignItems: 'center' },
+
   vacationIcon: { fontSize: 28, marginRight: spacing.md },
   vacationTitle: { ...typography.bodyMedium, fontWeight: '700' },
   vacationSubtitle: { ...typography.labelSmall },
   vacationDates: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   dateInput: { flex: 1, borderWidth: 1, borderRadius: borderRadius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...typography.bodySmall },
-  
+
   dayCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.sm },
   dayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dayInfo: { flex: 1 },
@@ -617,15 +633,16 @@ const styles = StyleSheet.create({
   slotPillIcon: { fontSize: 12, marginRight: spacing.xs },
   slotPillText: { ...typography.labelSmall },
   dayOffText: { ...typography.labelSmall, fontStyle: 'italic', marginTop: spacing.sm },
-  
+
   addBlockBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.md },
   addBlockBtnText: { color: '#fff', ...typography.labelSmall, fontWeight: '700' },
-  
+
   emptyCard: { padding: spacing.xxl, borderRadius: borderRadius.lg, alignItems: 'center' },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
   emptyTitle: { ...typography.bodyLarge, fontWeight: '600' },
   emptySubtext: { ...typography.bodySmall, textAlign: 'center' },
-   
+
+
   blockedCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.sm },
   blockedInfo: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   blockedIcon: { fontSize: 24, marginRight: spacing.md },
@@ -634,25 +651,26 @@ const styles = StyleSheet.create({
   blockedType: { ...typography.labelSmall, fontStyle: 'italic' },
   unblockBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#EF444420', alignItems: 'center', justifyContent: 'center' },
   unblockBtnText: { color: palette.critical, fontSize: 16, fontWeight: '700' },
-  
+
   settingCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
   settingHeader: { flexDirection: 'row', alignItems: 'center' },
   settingIcon: { fontSize: 24, marginRight: spacing.md },
   settingInfo: { flex: 1 },
   settingTitle: { ...typography.bodyMedium, fontWeight: '700' },
   settingSubtitle: { ...typography.labelSmall },
-  
+
   bufferOptions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   bufferBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.md, borderWidth: 2 },
   bufferBtnText: { ...typography.labelMedium, fontWeight: '600' },
-  
+
   advanceOptions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   advanceBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.md, borderWidth: 2 },
   advanceBtnText: { ...typography.labelMedium, fontWeight: '600' },
-  
+
   infoCard: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderRadius: borderRadius.lg },
   infoIcon: { fontSize: 20, marginRight: spacing.md },
-  infoText: { flex: 1, ...typography.bodySmall },
+  infoText: { flex: 1, ...typography.bodySmall },
+
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { borderTopLeftRadius: borderRadius.xxl, borderTopRightRadius: borderRadius.xxl, maxHeight: '80%' },
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.1)' },
@@ -662,24 +680,24 @@ const styles = StyleSheet.create({
   modalCloseText: { fontSize: 18 },
   modalBody: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
   modalFooter: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.1)' },
-  
+
   timeRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: spacing.lg },
   timeField: { flex: 1 },
   timeSeparator: { ...typography.bodyMedium, marginHorizontal: spacing.md, marginBottom: spacing.md },
   timeInput: { borderWidth: 1, borderRadius: borderRadius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...typography.bodyMedium, textAlign: 'center' },
-  
+
   formField: { marginBottom: spacing.lg },
   fieldLabel: { ...typography.labelSmall, fontWeight: '600', marginBottom: spacing.xs },
   formInput: { borderWidth: 1, borderRadius: borderRadius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...typography.bodyMedium },
   textArea: { minHeight: 60, textAlignVertical: 'top' },
-  
+
   durationOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   durationBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.md, borderWidth: 2, minWidth: 50, alignItems: 'center' },
   durationBtnText: { ...typography.labelMedium, fontWeight: '600' },
-  
+
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md },
   switchLabel: { ...typography.bodyMedium, fontWeight: '600' },
-  
+
   cancelBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.md, borderWidth: 1, alignItems: 'center' },
   cancelBtnText: { ...typography.labelMedium, fontWeight: '600' },
   submitBtn: { flex: 2, paddingVertical: spacing.md, borderRadius: borderRadius.md, alignItems: 'center' },

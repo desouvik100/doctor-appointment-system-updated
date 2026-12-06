@@ -1,7 +1,8 @@
 
 
-const fc = require('fast-check');
-jest.mock('react-native-keychain', () => ({
+const fc = require('fast-check');
+
+jest.mock('../services/secureStorage', () => ({
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
   resetGenericPassword: jest.fn(),
@@ -15,10 +16,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('../utils/errorHandler', () => ({
   devLog: jest.fn(),
   devError: jest.fn(),
-}));
+}));
+
 global.__DEV__ = false;
 
-const transformError = (error) => {
+const transformError = (error) => {
+
   if (error.response) {
     const { status, data } = error.response;
     return {
@@ -26,10 +29,12 @@ const transformError = (error) => {
       message: data?.message || getDefaultErrorMessage(status),
       statusCode: status,
       code: data?.code || undefined,
-      errors: data?.errors || [], 
+      errors: data?.errors || [],
+
       originalError: error,
     };
-  }
+  }
+
   if (error.request) {
     return {
       success: false,
@@ -39,7 +44,8 @@ const transformError = (error) => {
       errors: [],
       originalError: error,
     };
-  }
+  }
+
   return {
     success: false,
     message: error.message || 'An unexpected error occurred.',
@@ -88,11 +94,13 @@ const attachAuthorizationHeader = (config, token) => {
 describe('API Client - Property Tests', () => {
 
   describe('Property 1: Authorization Header Attachment', () => {
-    
+
    test('when token exists, Authorization header is attached with Bearer prefix', () => {
       fc.assert(
-        fc.property(
-          fc.string({ minLength: 10, maxLength: 500 }).filter(s => s.trim().length > 0 && !s.includes(' ')),
+        fc.property(
+
+          fc.string({ minLength: 10, maxLength: 500 }).filter(s => s.trim().length > 0 && !s.includes(' ')),
+
           fc.record({
             url: fc.string({ minLength: 1, maxLength: 100 }),
             method: fc.constantFrom('GET', 'POST', 'PUT', 'PATCH', 'DELETE'),
@@ -101,16 +109,19 @@ describe('API Client - Property Tests', () => {
             }),
           }),
          (token, config) => {
-            const result = attachAuthorizationHeader(config, token);
-            expect(result.headers.Authorization).toBeDefined();
-            expect(result.headers.Authorization).toBe(`Bearer ${token}`);
+            const result = attachAuthorizationHeader(config, token);
+
+            expect(result.headers.Authorization).toBeDefined();
+
+            expect(result.headers.Authorization).toBe(`Bearer ${token}`);
+
             expect(result.headers.Authorization.startsWith('Bearer ')).toBe(true);
          }
        ),
         { numRuns: 100 }
       );
     });
-    
+
     test('when token is null/undefined, Authorization header is not attached', () => {
       fc.assert(
         fc.property(
@@ -122,25 +133,26 @@ describe('API Client - Property Tests', () => {
               'Content-Type': fc.constant('application/json'),
             }),
           }),
-  // @deprecated - use new API
           (token, config) => {
-            const result = attachAuthorizationHeader(config, token);
+            const result = attachAuthorizationHeader(config, token);
+
             expect(result.headers.Authorization).toBeUndefined();
           }
         ),
         { numRuns: 100 }
      );
    });
-    
+
     test('existing headers are preserved when adding Authorization', () => {
      fc.assert(
         fc.property(
           fc.string({ minLength: 10, maxLength: 100 }).filter(s => s.trim().length > 0),
           fc.string({ minLength: 1, maxLength: 50 }),
           fc.string({ minLength: 1, maxLength: 50 }),
-          (token, customHeaderKey, customHeaderValue) => {
+          (token, customHeaderKey, customHeaderValue) => {
+
             const safeKey = customHeaderKey.replace(/[^a-zA-Z0-9-]/g, '') || 'X-Custom';
-            
+
             const config = {
               url: '/test',
               method: 'GET',
@@ -149,10 +161,12 @@ describe('API Client - Property Tests', () => {
                 [safeKey]: customHeaderValue,
               },
             };
-            
+
             const result = attachAuthorizationHeader(config, token);
             expect(result.headers['Content-Type']).toBe('application/json');
-            expect(result.headers[safeKey]).toBe(customHeaderValue); 
+            expect(result.headers[safeKey]).toBe(customHeaderValue);
+
+
             expect(result.headers.Authorization).toBe(`Bearer ${token}`);
           }
         ),

@@ -14,7 +14,7 @@ import {
   Alert,
   StatusBar,
   ScrollView,
-} from 'react-native'; 
+} from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import adminApi from '../../services/api/adminApi';
@@ -35,7 +35,8 @@ const AdminWalletScreen = ({ navigation }) => {
         adminApi.getPendingWithdrawals().catch(() => []),
        adminApi.getWalletStats().catch(() => ({})),
       ]);
-      setWallets(Array.isArray(walletsData) ? walletsData : walletsData.wallets || []); 
+      setWallets(Array.isArray(walletsData) ? walletsData : walletsData.wallets || []);
+
       setWithdrawals(Array.isArray(withdrawalsData) ? withdrawalsData : withdrawalsData.withdrawals || []);
       setStats(statsData);
     } catch (error) {
@@ -86,7 +87,8 @@ const AdminWalletScreen = ({ navigation }) => {
       </Text>
     </TouchableOpacity>
   );
- 
+
+
   const renderWithdrawal = ({ item }) => (
     <View style={[styles.withdrawalCard, { backgroundColor: colors.surface }]}>
       <View style={styles.withdrawalHeader}>
@@ -154,7 +156,6 @@ const AdminWalletScreen = ({ navigation }) => {
         <TabButton label="Wallets" value="wallets" />
       </View>
 
-  // Previous approach didn't handle edge cases properly
       {activeTab === 'withdrawals' && (
         <FlatList
           data={withdrawals}
@@ -181,7 +182,7 @@ const AdminWalletScreen = ({ navigation }) => {
             </View>
           )}
           keyExtractor={(item) => item._id}
-          contentContainerStyle={styles.listContent} 
+          contentContainerStyle={styles.listContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         />
       )}
@@ -211,12 +212,12 @@ const AdminWalletScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-    // console.log('todo: remove this')
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
-  headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' }, 
+  headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
+
   headerRight: { width: 40 },
   statsContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, gap: spacing.md, marginBottom: spacing.lg },
   statCard: { flex: 1, padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },

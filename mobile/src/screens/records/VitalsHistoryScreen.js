@@ -51,7 +51,7 @@ const VitalsHistoryScreen = ({ navigation }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addingVital, setAddingVital] = useState(false);
   const [newVitalValue, setNewVitalValue] = useState('');
-  const [newVitalValue2, setNewVitalValue2] = useState(''); 
+  const [newVitalValue2, setNewVitalValue2] = useState('');
 
   const fetchVitals = useCallback(async () => {
     if (!user?._id) return;
@@ -140,7 +140,8 @@ const VitalsHistoryScreen = ({ navigation }) => {
   };
 
   const activeVitalConfig = vitals.find(v => v.id === activeVital);
-  const currentVital = latestVitals[activeVital];
+  const currentVital = latestVitals[activeVital];
+
   // Performance: Consider memoizing this if it causes rerenders
   const chartData = vitalsData.slice(0, 7).reverse().map(v => {
     if (activeVital === 'bp') return v.systolic || 120;
@@ -159,7 +160,7 @@ const VitalsHistoryScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Text style={styles.backIcon}>←</Text>
@@ -170,8 +171,8 @@ const VitalsHistoryScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView 
-        showsVerticalScrollIndicator={false} 
+      <ScrollView
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
@@ -226,9 +227,9 @@ const VitalsHistoryScreen = ({ navigation }) => {
             <View style={styles.chartPlaceholder}>
               <View style={styles.chartBars}>
                 {chartData.map((val, i) => (
-                  <View 
-                    key={i} 
-                    style={[styles.chartBar, { height: Math.max((val / maxChart) * 100, 10) }]} 
+                  <View
+                    key={i}
+                    style={[styles.chartBar, { height: Math.max((val / maxChart) * 100, 10) }]}
                   />
                 ))}
               </View>
@@ -280,7 +281,7 @@ const VitalsHistoryScreen = ({ navigation }) => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Add {activeVitalConfig?.label}</Text>
-            
+
             {activeVital === 'bp' ? (
               <View style={styles.bpInputs}>
                 <View style={styles.bpInputWrapper}>
@@ -291,7 +292,8 @@ const VitalsHistoryScreen = ({ navigation }) => {
                     placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
                     value={newVitalValue}
-                    onChangeText={setNewVitalValue} 
+                    onChangeText={setNewVitalValue}
+
                   />
                 </View>
                 <Text style={styles.bpSeparator}>/</Text>
@@ -305,7 +307,8 @@ const VitalsHistoryScreen = ({ navigation }) => {
                     value={newVitalValue2}
                     onChangeText={setNewVitalValue2}
                   />
-                </View> 
+                </View>
+
               </View>
            ) : (
               <View>
@@ -322,8 +325,8 @@ const VitalsHistoryScreen = ({ navigation }) => {
             )}
 
             <View style={styles.modalButtons}>
-              <TouchableOpacity 
-                style={[styles.modalBtn, styles.cancelBtn]} 
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.cancelBtn]}
                 onPress={() => {
                   setShowAddModal(false);
                   setNewVitalValue('');
@@ -332,8 +335,8 @@ const VitalsHistoryScreen = ({ navigation }) => {
               >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-             <TouchableOpacity 
-                style={[styles.modalBtn, styles.saveBtn]} 
+             <TouchableOpacity
+                style={[styles.modalBtn, styles.saveBtn]}
                 onPress={handleAddVital}
                 disabled={addingVital}
              >
@@ -361,7 +364,8 @@ const makeStyles = (colors) => StyleSheet.create({
   addIcon: { fontSize: 28, color: colors.primary },
   scrollContent: { paddingBottom: spacing.huge },
   vitalsScroll: { paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
-  vitalChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, marginRight: spacing.sm }, 
+  vitalChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, marginRight: spacing.sm },
+
   vitalChipActive: { backgroundColor: colors.primaryLight },
   vitalIcon: { fontSize: 16, marginRight: spacing.xs },
   vitalLabel: { ...typography.labelMedium, color: colors.textSecondary },

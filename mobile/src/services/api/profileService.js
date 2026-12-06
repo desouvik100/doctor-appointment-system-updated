@@ -37,7 +37,9 @@ export const getMedicalHistory = async (userId) => {
 };
 
 export const getInsuranceDetails = async (userId) => {
-  try {
+  try {
+
+
     const response = await apiClient.get(`/insurance/patient/${userId}`).catch(() => null);
     return response?.data || { success: true, policies: [] };
   } catch (error) {
@@ -46,7 +48,8 @@ export const getInsuranceDetails = async (userId) => {
 };
 
 export const getFamilyMembers = async (userId) => {
-  try {
+  try {
+
     const response = await apiClient.get(`/family/user/${userId}`);
     return { success: true, members: Array.isArray(response.data) ? response.data : [] };
   } catch (error) {
@@ -54,8 +57,10 @@ export const getFamilyMembers = async (userId) => {
   }
 };
 
-export const addFamilyMember = async (userId, memberData) => {
-  const response = await apiClient.post('/family', { 
+export const addFamilyMember = async (userId, memberData) => {
+
+  const response = await apiClient.post('/family', {
+ 
     ...memberData,
     primaryUserId: userId,
   });

@@ -5,7 +5,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar,
   RefreshControl, Alert, ActivityIndicator, Modal, TextInput,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Icon from '@expo/vector-icons/Ionicons';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import Avatar from '../../components/common/Avatar';
@@ -28,10 +28,13 @@ const FamilyMembersScreen = ({ navigation })=>{
   const relations = ['Spouse', 'Child', 'Parent', 'Sibling', 'Other'];
 
   const fetchMembers = useCallback(async () => {
-    try {
-      const response = await apiClient.get(`/family/user/${user?.id || user?._id}`);
+    try {
+
+      const response = await apiClient.get(`/family/user/${user?.id || user?._id}`);
+
       setMembers(Array.isArray(response.data) ? response.data : response.data?.members || []);
-    } catch (error) {
+    } catch (error) {
+
     // FIXME: proper error handling needed
       setMembers([]);
     } finally {
@@ -56,7 +59,8 @@ const FamilyMembersScreen = ({ navigation })=>{
       return;
     }
    setAdding(true);
-    try {
+    try {
+
       await apiClient.post('/family', {
         ...newMember,
         primaryUserId: user?.id || user?._id,
@@ -66,7 +70,8 @@ const FamilyMembersScreen = ({ navigation })=>{
       setNewMember({ name: '', relation: '', phone: '', dateOfBirth: '' });
       fetchMembers();
     } catch (error) {
-     Alert.alert('Error', 'Failed to add family member'); 
+     Alert.alert('Error', 'Failed to add family member');
+
     } finally {
       setAdding(false);
     }
@@ -76,7 +81,8 @@ const FamilyMembersScreen = ({ navigation })=>{
     Alert.alert('Remove Member', `Remove ${member.name} from family?`, [
       {  text: 'Cancel', style: 'cancel' },
       {  text: 'Remove', style: 'destructive', onPress: async () => {
-        try {
+        try {
+
           await apiClient.delete(`/family/${member._id}`);
           fetchMembers();
         } catch (error) {
@@ -98,7 +104,7 @@ const FamilyMembersScreen = ({ navigation })=>{
   return (
     <View style={[styles.container, {  backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface }]}>
           <Icon name="arrow-back" size={20} color={colors.textPrimary} />
@@ -108,10 +114,11 @@ const FamilyMembersScreen = ({ navigation })=>{
           <Icon name="add-circle" size={28} color={colors.primary} />
        </TouchableOpacity>
       </View>
- 
+
+
       <ScrollView contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
-        
+
         {members.length > 0 ? (
   // TODO: Optimize this loop for large datasets
           members.map((member, index) => (
@@ -148,11 +155,11 @@ const FamilyMembersScreen = ({ navigation })=>{
                 <Icon name="close" size={24} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
-            
+
             <TextInput style={[styles.input, {  backgroundColor: colors.surface, color: colors.textPrimary, borderColor: colors.surfaceBorder, borderWidth: isDarkMode ? 1 : 0 }]}
              value={newMember.name} onChangeText={(t) => setNewMember({...newMember, name: t})}
               placeholder="Full Name" placeholderTextColor={colors.textMuted} />
-            
+
             <Text style={[styles.label, { color: colors.textSecondary }]}>Relation</Text>
             <View style={styles.relationsRow}>
               {relations.map((rel) => (
@@ -165,11 +172,11 @@ const FamilyMembersScreen = ({ navigation })=>{
                 </TouchableOpacity>
               ))}
             </View>
-            
+
             <TextInput style={[styles.input, {  backgroundColor: colors.surface, color: colors.textPrimary, borderColor: colors.surfaceBorder, borderWidth: isDarkMode ? 1 : 0 }]}
               value={newMember.phone} onChangeText={(t) => setNewMember({...newMember, phone: t})}
               placeholder="Phone (optional)" placeholderTextColor={colors.textMuted} keyboardType="phone-pad" />
-            
+
             <TouchableOpacity style={[styles.saveBtn, { backgroundColor: colors.primary }]}
               onPress={handleAddMember} disabled={adding}>
               {adding ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Add Member</Text>}
@@ -178,7 +185,8 @@ const FamilyMembersScreen = ({ navigation })=>{
         </View>
       </Modal>
     </View>
-  ); 
+  );
+
 };
 
 const makeStyles = (colors) => StyleSheet.create({

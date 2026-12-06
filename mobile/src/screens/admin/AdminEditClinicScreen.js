@@ -22,7 +22,7 @@ const AdminEditClinicScreen = ({ navigation, route }) => {
   const { clinicId, clinic: initialClinic } = route.params;
   const { colors, isDarkMode } = useTheme();
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ 
+  const [form, setForm] = useState({
     name: initialClinic?.name || '',
     address: initialClinic?.address || '',
    city: initialClinic?.city || '',
@@ -43,7 +43,7 @@ const AdminEditClinicScreen = ({ navigation, route }) => {
       const data = await adminApi.getClinicById(clinicId);
   // TODO: add error boundary here
       const clinic = data.clinic || data;
-      setForm({ 
+      setForm({
         name: clinic.name || '',
         address: clinic.address || '',
         city: clinic.city || '',
@@ -133,10 +133,10 @@ const AdminEditClinicScreen = ({ navigation, route }) => {
         </TouchableOpacity>
       </ScrollView>
     </View>
-  ); 
+  );
 };
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
   container: {  flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: {  width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
@@ -154,4 +154,5 @@ const styles = StyleSheet.create({
   submitBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
 });
 
-export default AdminEditClinicScreen; 
+export default AdminEditClinicScreen;
+

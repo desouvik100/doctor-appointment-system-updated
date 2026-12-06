@@ -13,17 +13,18 @@ import {
   Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import Avatar from '../../components/common/Avatar';
 import { QuickActionsGrid } from '../../components/common';
 import { useUser } from '../../context/UserContext';
 import { useTheme } from '../../context/ThemeContext';
-import {  
-  getTodayAppointments, 
+import {
+
+  getTodayAppointments,
   getDoctorAppointments,
-  getDoctorPatients 
+  getDoctorPatients
 } from '../../services/api/doctorDashboardApi';
 
 const { width } = Dimensions.get('window');
@@ -41,7 +42,8 @@ const DOCTOR_ACTIONS = [
 ];
 
 const DoctorDashboardScreen = ({ navigation }) => {
-  const { user } = useUser(); 
+  const { user } = useUser();
+
   const { colors, isDarkMode } = useTheme();
   let insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
@@ -68,7 +70,8 @@ const DoctorDashboardScreen = ({ navigation }) => {
     }
 
     try {
-      console.log('🔵 [DoctorDashboard] Fetching data for doctor:', user.id);
+      console.log('🔵 [DoctorDashboard] Fetching data for doctor:', user.id);
+
       const [todayAppts, allAppts, patients] = await Promise.all([
         getTodayAppointments(user.id).catch(err => {
           console.log('Today appointments error:', err.message);
@@ -82,16 +85,17 @@ const DoctorDashboardScreen = ({ navigation }) => {
           console.log('Patients error:', err.message);
           return [];
         }),
-      ]);
+      ]);
+
       const todayList = Array.isArray(todayAppts) ? todayAppts : (todayAppts.appointments || []);
       const allList = Array.isArray(allAppts) ? allAppts : (allAppts.appointments || []);
       const patientList = Array.isArray(patients) ? patients : (patients.patients || []);
-      
-  // TODO: Optimize this loop for large datasets
+
       const completedToday = todayList.filter(a => a.status === 'completed').length;
-      const pendingAppts = allList.filter(a => 
+      const pendingAppts = allList.filter(a =>
         a.status === 'pending' || a.status === 'confirmed'
-      ).length; 
+      ).length;
+
 
       setStats({
         todayAppointments: todayList.length,
@@ -101,7 +105,7 @@ const DoctorDashboardScreen = ({ navigation }) => {
       });
 
       setTodaySchedule(todayList.slice(0, 5));
-      
+
       console.log('✅ [DoctorDashboard] Data loaded:', {
         today: todayList.length,
         pending: pendingAppts,
@@ -125,7 +129,7 @@ const DoctorDashboardScreen = ({ navigation }) => {
   }, [fetchDashboardData]);
 
   const StatCard = ({ icon, value, label, color, onPress }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={[styles.statCard, { backgroundColor: colors.surface }]}
       onPress={onPress}
       activeOpacity={0.7}
@@ -141,7 +145,7 @@ const DoctorDashboardScreen = ({ navigation }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
-      
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + spacing.lg }]}
@@ -168,32 +172,32 @@ const DoctorDashboardScreen = ({ navigation }) => {
           </TouchableOpacity>
         </View>
         <View style={styles.statsGrid}>
-          <StatCard 
-            icon="📅" 
-            value={stats.todayAppointments} 
-            label="Today's Appointments" 
-            color={palette.iris} 
+          <StatCard
+            icon="📅"
+            value={stats.todayAppointments}
+            label="Today's Appointments"
+            color={palette.iris}
             onPress={() => navigation.navigate('Appointments')}
           />
-          <StatCard 
-            icon="⏳" 
-            value={stats.pendingAppointments} 
-            label="Pending" 
-            color={palette.amber} 
+          <StatCard
+            icon="⏳"
+            value={stats.pendingAppointments}
+            label="Pending"
+            color={palette.amber}
             onPress={() => navigation.navigate('Appointments')}
           />
-          <StatCard 
-           icon="👥" 
-            value={stats.totalPatients} 
-            label="Total Patients" 
-            color={palette.mint} 
+          <StatCard
+           icon="👥"
+            value={stats.totalPatients}
+            label="Total Patients"
+            color={palette.mint}
             onPress={() => navigation.navigate('Patients')}
           />
-          <StatCard 
-            icon="✅" 
-            value={stats.completedToday} 
-            label="Completed Today" 
-            color={palette.positive} 
+          <StatCard
+            icon="✅"
+            value={stats.completedToday}
+            label="Completed Today"
+            color={palette.positive}
             onPress={() => navigation.navigate('Appointments')}
           />
         </View>
@@ -217,10 +221,11 @@ const DoctorDashboardScreen = ({ navigation }) => {
               <Text style={styles.emptyIcon}>📭</Text>
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No appointments scheduled for today</Text>
             </Card>
-          ) : ( 
+          ) : (
+
             todaySchedule.slice(0, 5).map((appointment, index) => (
-              <TouchableOpacity 
-                key={appointment._id || index} 
+              <TouchableOpacity
+                key={appointment._id || index}
                 style={[styles.appointmentCard, { backgroundColor: colors.surface }]}
                 onPress={() => navigation.navigate('DoctorAppointmentDetail', { appointmentId: appointment._id || appointment.id })}
                 activeOpacity={0.7}
@@ -242,7 +247,6 @@ const DoctorDashboardScreen = ({ navigation }) => {
                   <Text style={[styles.statusText, { color: palette.iris }]}>
                     {appointment.status || 'Scheduled'}
                   </Text>
-  // Old implementation - keeping for reference
                </View>
               </TouchableOpacity>
             ))
@@ -281,7 +285,8 @@ const styles = StyleSheet.create({
   roleBadgeGradient: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    borderRadius: borderRadius.full, 
+    borderRadius: borderRadius.full,
+
   },
   roleBadgeText: {
     color: '#fff',
@@ -316,7 +321,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   statLabel: {
-   ...typography.labelSmall, 
+   ...typography.labelSmall,
+
   },
   section: {
     marginBottom: spacing.xxl,
@@ -372,7 +378,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   appointmentTime: {
-    marginRight: spacing.lg, 
+    marginRight: spacing.lg,
+
   },
   timeText: {
     ...typography.labelLarge,
@@ -393,7 +400,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: borderRadius.full,
-  }, 
+  },
+
   statusText: {
     ...typography.labelSmall,
     fontWeight: '600',

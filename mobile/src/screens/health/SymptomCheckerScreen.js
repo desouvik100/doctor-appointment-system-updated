@@ -13,7 +13,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
@@ -62,16 +62,16 @@ const SymptomCheckerScreen = ({ navigation }) => {
   const [result, setResult] = useState(null);
 
   const toggleBodyPart = (id) => {
-    setSelectedBodyParts(prev => 
-  // TODO: Optimize this loop for large datasets
+    setSelectedBodyParts(prev =>
       prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]
     );
   };
 
   const toggleSymptom = (id) => {
-   setSelectedSymptoms(prev => 
+   setSelectedSymptoms(prev =>
      prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id]
-    ); 
+    );
+
   };
 
   const analyzeSymptoms = async () => {
@@ -93,7 +93,8 @@ const SymptomCheckerScreen = ({ navigation }) => {
         .join(', ');
 
       const response = await apiClient.post('/chatbot/message', {
-       message: `I'm experiencing the following symptoms: ${symptomsText}. ${bodyPartsText ? `Affected areas: ${bodyPartsText}.` : ''} Severity: ${severity}. ${duration ? `Duration: ${duration}.` : ''} Please analyze these symptoms and provide possible conditions, recommendations, and when to see a doctor.`, 
+       message: `I'm experiencing the following symptoms: ${symptomsText}. ${bodyPartsText ? `Affected areas: ${bodyPartsText}.` : ''} Severity: ${severity}. ${duration ? `Duration: ${duration}.` : ''} Please analyze these symptoms and provide possible conditions, recommendations, and when to see a doctor.`,
+
         userId: user?._id,
         context: 'symptom_checker',
       });
@@ -107,7 +108,7 @@ const SymptomCheckerScreen = ({ navigation }) => {
       setStep(4);
     } catch (err) {
     // Temporary workaround until backend is fixed
-      console.error('Symptom analysis error:', err);
+      console.error('Symptom analysis error:', err);
       setResult({
         analysis: getOfflineAnalysis(selectedSymptoms, severity),
         symptoms: selectedSymptoms.map(id => COMMON_SYMPTOMS.find(s => s.id === id)?.label).join(', '),
@@ -123,7 +124,7 @@ const SymptomCheckerScreen = ({ navigation }) => {
 
   const getOfflineAnalysis = (symptoms, severity) => {
     const hasEmergency = symptoms.some(s => ['breathing', 'chest'].includes(s)) && severity === 'severe';
-    
+
     if (hasEmergency) {
       return `⚠️ URGENT: Your symptoms may require immediate medical attention.\n\n🚨 Please seek emergency care or call 102 immediately if you experience:\n- Severe chest pain\n- Difficulty breathing\n- Loss of consciousness\n\n📞 Emergency Numbers:\n- Ambulance: 102\n- National Emergency: 112`;
     }
@@ -145,7 +146,7 @@ const SymptomCheckerScreen = ({ navigation }) => {
     <View style={styles.stepContent}>
       <Text style={styles.stepTitle}>Where do you feel discomfort?</Text>
       <Text style={styles.stepSubtitle}>Select affected body areas (optional)</Text>
-      
+
       <View style={styles.grid}>
         {BODY_PARTS.map(part => (
           <TouchableOpacity
@@ -167,7 +168,7 @@ const SymptomCheckerScreen = ({ navigation }) => {
     <View style={styles.stepContent}>
       <Text style={styles.stepTitle}>What symptoms are you experiencing?</Text>
       <Text style={styles.stepSubtitle}>Select all that apply</Text>
-      
+
      <View style={styles.grid}>
         {COMMON_SYMPTOMS.map(symptom => (
           <TouchableOpacity
@@ -198,7 +199,7 @@ const SymptomCheckerScreen = ({ navigation }) => {
   const renderStep3 = () => (
     <View style={styles.stepContent}>
       <Text style={styles.stepTitle}>How severe are your symptoms?</Text>
-      
+
       <View style={styles.severityContainer}>
         {SEVERITY_LEVELS.map(level => (
          <TouchableOpacity
@@ -225,13 +226,14 @@ const SymptomCheckerScreen = ({ navigation }) => {
   );
 
   const renderResult = () => (
-    <View style={styles.stepContent}> 
+    <View style={styles.stepContent}>
+
       <Card variant="gradient" style={styles.resultCard}>
         <View style={styles.resultHeader}>
           <Text style={styles.resultIcon}>🔍</Text>
           <Text style={styles.resultTitle}>Analysis Result</Text>
        </View>
-        
+
        {result?.isOffline && (
           <View style={styles.offlineBadge}>
             <Text style={styles.offlineBadgeText}>Offline Analysis</Text>
@@ -253,7 +255,8 @@ const SymptomCheckerScreen = ({ navigation }) => {
           <LinearGradient colors={colors.gradientPrimary} style={styles.actionBtnGradient}>
             <Text style={styles.actionBtnIcon}>👨‍⚕️</Text>
             <Text style={styles.actionBtnText}>Find a Doctor</Text>
-         </LinearGradient> 
+         </LinearGradient>
+
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.secondaryBtn} onPress={resetChecker}>
@@ -293,7 +296,8 @@ const SymptomCheckerScreen = ({ navigation }) => {
 
      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {step === 1 && renderStep1()}
-        {step === 2 && renderStep2()} 
+        {step === 2 && renderStep2()}
+
         {step === 3 && renderStep3()}
         {step === 4 && renderResult()}
 
@@ -311,8 +315,8 @@ const SymptomCheckerScreen = ({ navigation }) => {
               <Text style={styles.prevBtnText}>← Back</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity 
-            style={styles.nextBtn} 
+          <TouchableOpacity
+            style={styles.nextBtn}
             onPress={() => step === 3 ? analyzeSymptoms() : setStep(step + 1)}
           >
             <LinearGradient colors={colors.gradientPrimary} style={styles.nextBtnGradient}>
@@ -340,7 +344,8 @@ const makeStyles = (colors) => StyleSheet.create({
   stepContent: { flex: 1 },
   stepTitle: { ...typography.headlineSmall, color: colors.textPrimary, marginBottom: spacing.xs },
   stepSubtitle: { ...typography.bodyMedium, color: colors.textMuted, marginBottom: spacing.xl },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.xl }, 
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.xl },
+
   gridItem: { width: '22%', aspectRatio: 1, backgroundColor: colors.surface, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.surfaceBorder },
   gridItemActive: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
   gridIcon: { fontSize: 24, marginBottom: spacing.xs },

@@ -27,7 +27,8 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
   const fetchAppointment = useCallback(async () => {
     try {
       const data = await doctorApi.getAppointmentDetails(appointmentId);
-      setAppointment(data.appointment || data); 
+      setAppointment(data.appointment || data);
+
     } catch (error) {
     // Quick fix: ignore this error for now
       console.log('Error fetching appointment:', error.message);
@@ -113,7 +114,8 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
       </View>
     );
   }
- 
+
+
   const statusColor = getStatusColor(appointment.status);
   const canStart = ['pending', 'confirmed'].includes(appointment.status?.toLowerCase());
   const canComplete = appointment.status?.toLowerCase() === 'in-progress' || appointment.status?.toLowerCase() === 'in_progress';
@@ -155,13 +157,14 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
           </View>
           {appointment.queueNumber && (
             <View style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Token #</Text> 
+              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Token #</Text>
+
               <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{appointment.queueNumber}</Text>
             </View>
           )}
         </View>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.infoCard, { backgroundColor: colors.surface }]}
           onPress={() => appointment.patient?._id && navigation.navigate('DoctorPatientDetail', { patientId: appointment.patient._id || appointment.userId })}
         >
@@ -207,7 +210,7 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
               <Text style={styles.completeBtnText}>✓ Complete Consultation</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.actionBtn, styles.prescriptionBtn]}
             onPress={() => navigation.navigate('DoctorCreatePrescription', { appointmentId, patient: appointment.patient })}
          >
@@ -219,7 +222,8 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
   );
 };
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
+
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },

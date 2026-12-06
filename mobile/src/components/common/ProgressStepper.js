@@ -62,14 +62,16 @@ const ProgressStepper = ({
               >
                 {step}
               </Text>
-            </View> 
+            </View>
+
             {!isLast && (
              <View
                 style={[
                   styles.connector,
                   {
                     backgroundColor: isCompleted
-                      ? colors.primary 
+                      ? colors.primary
+
                       : colors.border,
                   },
                 ]}
@@ -118,4 +120,5 @@ const makeStyles = (colors) => StyleSheet.create({
   },
 });
 
-export default ProgressStepper; 
+export default ProgressStepper;
+

@@ -7,8 +7,8 @@ import { useTheme } from '../../context/ThemeContext';
 
 const Badge = ({
   children,
-  variant = 'primary', 
-  size = 'medium', 
+  variant = 'primary',
+  size = 'medium',
   dot = false,
   style,
   textStyle,
@@ -90,12 +90,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
-  },
+  },
+
   small: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     minHeight: 20,
-  }, 
+  },
+
   medium: {
    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
@@ -105,14 +107,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
    paddingVertical: spacing.sm,
     minHeight: 32,
-  },
+  },
+
   dot: {
     width: 8,
     height: 8,
     borderRadius: 4,
     padding: 0,
     minHeight: 0,
-  },
+  },
+
   text: {
     ...typography.labelSmall,
     fontWeight: '600',

@@ -5,15 +5,15 @@ import React, { useEffect, useRef } from 'react';
 // import moment from 'moment';
 import { View, Text, StyleSheet, Animated, Easing, Vibration, Platform } from 'react-native';
 import Svg, { Path, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const HeartbeatLoader = ({
-  size = 'medium', 
+  size = 'medium',
   message = '',
   showText = true,
-  variant = 'ecg', 
+  variant = 'ecg',
   color = '#4F46E5',
   glowColor = '#818CF8',
 }) => {
@@ -23,12 +23,15 @@ const HeartbeatLoader = ({
   const heartScale = useRef(new Animated.Value(1)).current;
   const glowAnim = useRef(new Animated.Value(0.3)).current;
 
-  useEffect(() => {
+  useEffect(() => {
+
     Animated.timing(fadeAnim, {
       toValue: 1,
       duration: 300,
-      useNativeDriver: true, 
-    }).start();
+      useNativeDriver: true,
+
+    }).start();
+
    Animated.loop(
       Animated.timing(ecgAnim, {
         toValue: 1,
@@ -45,13 +48,15 @@ const HeartbeatLoader = ({
         Animated.timing(heartScale, { toValue: 1, duration: 100, useNativeDriver: true }),
         Animated.delay(600),
       ])
-    ).start();
+    ).start();
+
     Animated.loop(
       Animated.sequence([
         Animated.timing(glowAnim, { toValue: 0.8, duration: 800, useNativeDriver: true }),
        Animated.timing(glowAnim, { toValue: 0.3, duration: 800, useNativeDriver: true }),
       ])
-    ).start();
+    ).start();
+
    if (Platform.OS !== 'web') {
       const hapticInterval = setInterval(() => {
         Vibration.vibrate(10);
@@ -69,7 +74,8 @@ const HeartbeatLoader = ({
     }
   };
 
-  const dimensions = getSize();
+  const dimensions = getSize();
+
   const ecgPath = `M 0 25 L 20 25 L 25 25 L 30 10 L 35 40 L 40 5 L 45 35 L 50 25 L 55 25 L 60 25 L 80 25 L 85 20 L 90 30 L 95 25 L 120 25`;
 
   const renderECGLoader = () => (
@@ -198,7 +204,8 @@ const styles = StyleSheet.create({
   circularInner: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, position: 'absolute', top: 10, left: 10 },
   circularHeart: { alignItems: 'center', justifyContent: 'center' },
   circularHeartIcon: { fontSize: 28 },
-  message: { marginTop: 12, fontSize: 14, fontWeight: '500' },
+  message: { marginTop: 12, fontSize: 14, fontWeight: '500' },
+
   fullscreenContainer: { ...StyleSheet.absoluteFillObject, zIndex: 9999 },
   fullscreenGradient: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   fullscreenContent: { alignItems: 'center' },

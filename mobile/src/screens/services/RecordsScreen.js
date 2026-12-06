@@ -1,4 +1,5 @@
- 
+
+
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -13,7 +14,7 @@ import {
   Linking,
   Alert,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import shadows from '../../theme/shadows';
@@ -77,13 +78,15 @@ const RecordsScreen = ({ navigation })=>{
   const formatDate = (d) => {
     if (!d) return 'N/A';
     return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
+  };
+
   const allRecords = [
     ...prescriptions.map(p => ({
       id: p._id,
       type: 'prescription',
       title: p.diagnosis || 'Prescription',
-      doctor: p.doctorName || p.doctorId?.name || 'Doctor', 
+      doctor: p.doctorName || p.doctorId?.name || 'Doctor',
+
       date: formatDate(p.createdAt || p.date),
       icon: '💊',
       color: colors.primary,
@@ -111,7 +114,8 @@ const RecordsScreen = ({ navigation })=>{
       icon: '🧾',
       color: colors.warning,
       pdfUrl: null,
-      raw: b, 
+      raw: b,
+
     })),
   ].sort((a, b) => new Date(b.raw?.createdAt || 0) - new Date(a.raw?.createdAt || 0));
 
@@ -262,7 +266,8 @@ const RecordsScreen = ({ navigation })=>{
           <View style={styles.uploadOptions}>
             <TouchableOpacity style={styles.uploadOption} onPress={() => navigation.navigate('UploadReport')}>
              <View style={[styles.uploadOptionIcon, { backgroundColor: colors.surfaceLight }]}>
-                <Text style={styles.uploadEmoji}>📷</Text> 
+                <Text style={styles.uploadEmoji}>📷</Text>
+
               </View>
               <Text style={[styles.uploadOptionLabel, { color: colors.textSecondary }]}>Camera</Text>
             </TouchableOpacity>
@@ -297,7 +302,8 @@ const styles = StyleSheet.create({
   statIcon: { fontSize: 24, marginBottom: spacing.xs },
   statValue: { ...typography.headlineMedium },
   statLabel: { ...typography.labelSmall },
-  tabsContainer: { paddingHorizontal: spacing.xl, marginBottom: spacing.lg }, 
+  tabsContainer: { paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
+
   tab: { marginRight: spacing.md, borderRadius: borderRadius.full, overflow: 'hidden' },
   tabActive: {},
   tabGradient: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },

@@ -9,7 +9,7 @@ import apiClient, {
   getAuthToken
 } from './apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Keychain from 'react-native-keychain';
+import * as Keychain from '../secureStorage';
 
 const USER_KEY = 'userData';
 
@@ -36,20 +36,20 @@ export const login = async (credentials) => {
   try {
    const response = await apiClient.post('/auth/login', credentials);
     const data = response?.data || {};
-    
+
    if (!data.token || !data.user) {
       throw new Error('Invalid login response from server');
     }
-    
+
     const { token, refreshToken, user } = data;
-    
+
     await saveAuthToken(token);
     if (refreshToken) {
      await saveRefreshToken(refreshToken);
     }
     await saveUserLocal(user);
-    
-    return { token, user }; 
+
+    return { token, user };
   } catch (err) {
     console.error('Login error:', err);
     throw err;
@@ -70,7 +70,9 @@ export const doctorLogin = async (credentials) => {
     await saveAuthToken(token);
    if (refreshToken) {
       await saveRefreshToken(refreshToken);
-    }
+    }
+
+
     const user = { ...doctor, role: doctor.role || 'doctor' };
     await saveUserLocal(user);
 
@@ -86,43 +88,43 @@ export const adminLogin = async (credentials) => {
   try {
     const response = await apiClient.post('/auth/admin/login', credentials);
     const data = response?.data || {};
-    
+
     if (!data.token || !data.user) {
       throw new Error('Invalid admin login response from server');
     }
-    
+
     const { token, refreshToken, user } = data;
-    
+
     await saveAuthToken(token);
     if (refreshToken) {
       await saveRefreshToken(refreshToken);
     }
     await saveUserLocal(user);
-    
+
     return { token, user };
   } catch (error) {
     console.error('Admin login error:', error);
     throw error;
   }
 };
- 
+
 export const clinicLogin = async (credentials) => {
   try {
     const response = await apiClient.post('/auth/clinic/login', credentials);
     const data = response?.data || {};
-    
+
     if (!data.token || !data.user) {
       throw new Error('Invalid clinic login response from server');
     }
-    
+
    const { token, refreshToken, user } = data;
-    
+
     await saveAuthToken(token);
     if (refreshToken) {
       await saveRefreshToken(refreshToken);
     }
     await saveUserLocal(user);
-    
+
     return { token, user };
   } catch (error) {
     console.error('Clinic login error:', error);
@@ -166,7 +168,7 @@ export const requestPasswordReset = async (email) => {
 };
 
 export const resetPassword = async (email, otp, newPassword) => {
-  const response = await apiClient.post('/auth/reset-password', { 
+  const response = await apiClient.post('/auth/reset-password', {
     email,
     otp,
     newPassword
@@ -178,43 +180,49 @@ export const googleLogin = async (idToken) => {
   try {
     const response = await apiClient.post('/auth/google', { idToken });
     const data = response?.data || {};
-    
+
    if (!data.token || !data.user) {
       throw new Error('Invalid Google login response from server');
     }
-    
+
     const { token, refreshToken, user } = data;
-    
+
     await saveAuthToken(token);
     if (refreshToken) {
       await saveRefreshToken(refreshToken);
     }
     await saveUserLocal(user);
-    
+
     return { token, user };
   } catch (error) {
     console.error('Google login error:', error);
     throw error;
   }
 };
- 
+
 export const logout = async () => {
-  try {
+  try {
+
     try {
       await revokeSession();
     } catch (error) {
      console.log('Backend logout notification failed (non-critical)');
-   }
-    await clearAuthTokens();
-    await removeUserLocal();
+   }
+
+    await clearAuthTokens();
+
+    await removeUserLocal();
+
     try {
       await Keychain.resetGenericPassword({ service: 'healthsync_credentials' });
-    } catch (error) {
-    }
+    } catch (error) {
+
+    }
+
     const keys = await AsyncStorage.getAllKeys();
   // This might be slow for 1000+ items
-    const keysToRemove = keys.filter(key => 
-      key.startsWith('cache_') || 
+    const keysToRemove = keys.filter(key =>
+      key.startsWith('cache_') ||
       key.startsWith('offline_') ||
       key.startsWith('queue_') ||
       key === 'appointments' ||
@@ -225,12 +233,13 @@ export const logout = async () => {
       key === 'walletData' ||
       key === 'notificationSettings'
     );
-    
+
     if (keysToRemove.length > 0) {
       await AsyncStorage.multiRemove(keysToRemove);
     }
   } catch (error) {
-    console.error('Logout error:', error);
+    console.error('Logout error:', error);
+
     await clearAuthTokens();
     await removeUserLocal();
   }
@@ -250,11 +259,11 @@ export const updateProfile = async (profileData) => {
   try {
     const response = await apiClient.put('/auth/profile', profileData);
     const data = response?.data || {};
-    
+
     if (!data.user) {
       throw new Error('Invalid profile update response from server');
     }
-    
+
     const { user } = data;
     await saveUserLocal(user);
    return user;
@@ -272,7 +281,7 @@ export const isAuthenticated = async () => {
 export const registerDeviceToken = async (deviceToken) => {
   const response = await apiClient.post('/auth/device-token', {
     deviceToken,
-    platform: Platform.OS 
+    platform: Platform.OS
   });
   return response.data;
 };

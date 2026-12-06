@@ -13,7 +13,7 @@ import {
   TextInput,
   Image,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import shadows from '../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -24,7 +24,8 @@ let MedicineScreen = ({ navigation, route }) => {
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { prescription } = route.params || {};
   const [searchQuery, setSearchQuery] = useState('');
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState([]);
+
   React.useEffect(() => {
     if (prescription?.medicines?.length > 0) {
   // Performance: Consider memoizing this if it causes rerenders
@@ -32,7 +33,7 @@ let MedicineScreen = ({ navigation, route }) => {
         id: `rx-${index}`,
         name: med.name,
         brand: 'Prescribed',
-        price: 0, 
+        price: 0,
         originalPrice: 0,
         quantity: med.dosage || 'As prescribed',
         icon: '💊',
@@ -57,7 +58,8 @@ let MedicineScreen = ({ navigation, route }) => {
     { id: '2', name: 'Vitamin D3 60000IU', brand: 'Calcirol', price: 120, originalPrice: 150, quantity: '4 capsules', icon: '☀️' },
     { id: '3', name: 'Cetirizine 10mg', brand: 'Zyrtec', price: 45, originalPrice: 60, quantity: '10 tablets', icon: '🤧' },
    { id: '4', name: 'Omeprazole 20mg', brand: 'Omez', price: 85, originalPrice: 110, quantity: '15 capsules', icon: '💊' },
-    {  id: '5', name: 'Multivitamin', brand: 'Supradyn', price: 180, originalPrice: 220, quantity: '30 tablets', icon: '💪' }, 
+    {  id: '5', name: 'Multivitamin', brand: 'Supradyn', price: 180, originalPrice: 220, quantity: '30 tablets', icon: '💪' },
+
     {  id: '6', name: 'Azithromycin 500mg', brand: 'Azithral', price: 95, originalPrice: 120, quantity: '3 tablets', icon: '💊' },
   ];
 
@@ -71,7 +73,8 @@ let MedicineScreen = ({ navigation, route }) => {
   };
 
   const getCartQty = (itemId) => {
-    const item = cart.find(c => c.id === itemId); 
+    const item = cart.find(c => c.id === itemId);
+
     return item ? item.qty : 0;
   };
 
@@ -175,10 +178,10 @@ let MedicineScreen = ({ navigation, route }) => {
                   <Text style={styles.medicinePrice}>₹{med.price}</Text>
                   <Text style={styles.medicineOriginal}>₹{med.originalPrice}</Text>
                 </View>
-                
+
                 {getCartQty(med.id) > 0 ? (
                   <View style={styles.qtyControl}>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       style={styles.qtyBtn}
                      onPress={() => {
                         const qty = getCartQty(med.id);
@@ -192,7 +195,7 @@ let MedicineScreen = ({ navigation, route }) => {
                       <Text style={styles.qtyBtnText}>−</Text>
                     </TouchableOpacity>
                     <Text style={styles.qtyText}>{getCartQty(med.id)}</Text>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       style={styles.qtyBtn}
                       onPress={() => addToCart(med)}
                     >
@@ -200,7 +203,7 @@ let MedicineScreen = ({ navigation, route }) => {
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.addBtn}
                     onPress={() => addToCart(med)}
                   >
@@ -245,7 +248,8 @@ let MedicineScreen = ({ navigation, route }) => {
 
 const makeStyles = (colors) => StyleSheet.create({
   container: {
-    flex: 1, 
+    flex: 1,
+
     backgroundColor: colors.background,
   },
   header: {
@@ -274,7 +278,7 @@ const makeStyles = (colors) => StyleSheet.create({
     ...typography.headlineMedium,
     color: colors.textPrimary,
   },
-  cartBtn: { 
+  cartBtn: {
     width: 44,
     height: 44,
     borderRadius: borderRadius.lg,
@@ -316,7 +320,7 @@ const makeStyles = (colors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.surfaceBorder,
   },
-  searchIcon: { 
+  searchIcon: {
     fontSize: 18,
     marginRight: spacing.md,
   },
@@ -329,7 +333,7 @@ const makeStyles = (colors) => StyleSheet.create({
   scrollContent: {
     paddingBottom: 100,
   },
-  uploadBanner: { 
+  uploadBanner: {
     marginHorizontal: spacing.xl,
     borderRadius: borderRadius.xl,
    padding: spacing.xl,
@@ -351,13 +355,14 @@ const makeStyles = (colors) => StyleSheet.create({
     color: 'rgba(0,0,0,0.6)',
     marginBottom: spacing.md,
   },
-  uploadBtn: { 
+  uploadBtn: {
    backgroundColor: 'rgba(255,255,255,0.25)',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.full,
     alignSelf: 'flex-start',
-  }, 
+  },
+
   uploadBtnText: {
     ...typography.labelMedium,
    color: colors.textInverse,
@@ -366,10 +371,10 @@ const makeStyles = (colors) => StyleSheet.create({
   uploadEmoji: {
     fontSize: 48,
   },
-  section: { 
+  section: {
     marginBottom: spacing.xl,
   },
-  sectionHeader: { 
+  sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -386,7 +391,7 @@ const makeStyles = (colors) => StyleSheet.create({
     ...typography.labelMedium,
     color: colors.primary,
   },
-  categoryCard: { 
+  categoryCard: {
     alignItems: 'center',
     marginLeft: spacing.xl,
     width: 72,
@@ -402,7 +407,7 @@ const makeStyles = (colors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.surfaceBorder,
   },
-  categoryEmoji: { 
+  categoryEmoji: {
     fontSize: 24,
   },
   categoryLabel: {
@@ -410,11 +415,11 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  reorderCard: { 
+  reorderCard: {
     marginHorizontal: spacing.xl,
     padding: spacing.lg,
   },
-  reorderRow: { 
+  reorderRow: {
     flexDirection: 'row',
     alignItems: 'center',
    justifyContent: 'space-between',
@@ -429,28 +434,29 @@ const makeStyles = (colors) => StyleSheet.create({
     ...typography.bodySmall,
     color: colors.textSecondary,
   },
-  reorderBtn: { 
+  reorderBtn: {
    backgroundColor: colors.primary,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.lg,
-  }, 
+  },
+
   reorderBtnText: {
     ...typography.buttonSmall,
     color: colors.textInverse,
   },
-  medicinesGrid: { 
+  medicinesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
   },
-  medicineCard: { 
+  medicineCard: {
     width: '47%',
     padding: spacing.md,
     alignItems: 'center',
   },
-  medicineIcon: { 
+  medicineIcon: {
     width: 64,
     height: 64,
     borderRadius: borderRadius.lg,
@@ -462,7 +468,8 @@ const makeStyles = (colors) => StyleSheet.create({
   medicineEmoji: {
     fontSize: 32,
   },
-  medicineName: { 
+  medicineName: {
+
     ...typography.bodyMedium,
     color: colors.textPrimary,
     fontWeight: '500',
@@ -477,10 +484,11 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   medicineQty: {
     ...typography.labelSmall,
-    color: colors.textMuted, 
+    color: colors.textMuted,
+
     marginBottom: spacing.sm,
   },
-  medicinePriceRow: { 
+  medicinePriceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: spacing.sm,
@@ -496,7 +504,7 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.textMuted,
     textDecorationLine: 'line-through',
   },
-  addBtn: { 
+  addBtn: {
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
@@ -530,7 +538,7 @@ const makeStyles = (colors) => StyleSheet.create({
     fontWeight: '600',
     paddingHorizontal: spacing.md,
   },
-  tipCard: { 
+  tipCard: {
    marginHorizontal: spacing.xl,
     padding: spacing.lg,
     flexDirection: 'row',
@@ -592,7 +600,7 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.textInverse,
     marginRight: spacing.sm,
   },
-  checkoutArrow: { 
+  checkoutArrow: {
     fontSize: 18,
     color: colors.textInverse,
   },

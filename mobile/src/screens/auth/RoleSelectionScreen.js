@@ -8,7 +8,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity,
   StatusBar, Animated, Dimensions,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { spacing, borderRadius } from '../../theme/typography';
 
@@ -122,7 +122,8 @@ const WelcomeScreen = ({ navigation })=>{
           </Text>
         </TouchableOpacity>
 
-      </Animated.View> 
+      </Animated.View>
+
     </View>
   );
 };
@@ -192,7 +193,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2, shadowRadius: 12, elevation: 6,
   },
   primaryBtnGradient: { paddingVertical: 16, alignItems: 'center' },
-  primaryBtnText: { fontSize: 17, fontWeight: '700', color: '#fff', letterSpacing: 0.3 }, 
+  primaryBtnText: { fontSize: 17, fontWeight: '700', color: '#fff', letterSpacing: 0.3 },
+
 
   secondaryBtn: {
     width: '100%', paddingVertical: 15, borderRadius: borderRadius.lg,
