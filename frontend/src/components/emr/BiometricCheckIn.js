@@ -55,7 +55,6 @@ const BiometricCheckIn = ({ staffId, staffName, onCheckIn, onCheckOut, isChecked
     return;
   };
 
-  // Register biometric credential (WebAuthn for web)
   const registerBiometric = async () => {
     if (!biometricSupported) {
       toast.error('Biometric not supported on this device');

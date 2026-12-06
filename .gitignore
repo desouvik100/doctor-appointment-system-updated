@@ -17,9 +17,13 @@ yarn-error.log*
 .env.development.local
 .env.test.local
 .env.production.local
+.env.development
+.env.staging
 backend/.env
 frontend/.env
 **/.env
+**/.env.development
+**/.env.staging
 *.env
 
 # Firebase Service Account (NEVER commit)
