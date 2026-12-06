@@ -103,7 +103,7 @@ router.get('/audit-logs/user/:userId', requirePermission('audit:view'), async (r
     });
   } catch (error) {
     console.error('Get user activity error:', error);
-    res.status(500).json({  success: false, message: error.message }); 
+    res.status(500).json({  success: false, message: error.message });
   }
 });
 
@@ -145,7 +145,7 @@ router.get('/audit-logs/compliance-report', requirePermission('audit:export'), a
     });
   } catch (error) {
     console.error('Generate compliance report error:', error);
-    res.status(500).json({ success: false, message: error.message }); 
+    res.status(500).json({ success: false, message: error.message });
   }
 });
 
@@ -346,7 +346,7 @@ router.post('/force-logout/:userId', requirePermission('security:manage'), async
     const { reason } = req.body;
 
     await aiSecurityService.forceLogout(userId, reason || 'Admin action');
-    jwtTokenService.revokeAllUserTokens(userId);
+    await jwtTokenService.revokeAllUserTokens(userId);
 
     await ImmutableAuditLog.log({ 
       userId: req.user.id,
@@ -362,7 +362,7 @@ router.post('/force-logout/:userId', requirePermission('security:manage'), async
 
     res.json({ 
       success: true,
-      message: 'User logged out from all devices' 
+      message: 'User logged out from all devices'
     });
   } catch (error) {
     console.error('Force logout error:', error);
@@ -389,7 +389,7 @@ router.post('/suspend-user/:userId', requirePermission('security:manage'), async
       suspendReason: reason
     });
     await aiSecurityService.forceLogout(userId, reason);
-    jwtTokenService.revokeAllUserTokens(userId);
+    await jwtTokenService.revokeAllUserTokens(userId);
 
     await ImmutableAuditLog.log({
       userId: req.user.id,
@@ -453,7 +453,7 @@ router.get('/backups', requirePermission('audit:export'), async (req, res) => {
     });
   } catch (error) {
     console.error('List backups error:', error);
-    res.status(500).json({  success: false, message: error.message }); 
+    res.status(500).json({  success: false, message: error.message });
   }
 });
 

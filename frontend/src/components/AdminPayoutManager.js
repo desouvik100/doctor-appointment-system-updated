@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -22,7 +23,7 @@ const AdminPayoutManager = () => {
   const fetchPayouts = useCallback(async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       const params = filter !== 'all' ? { status: filter } : {};
       
       const [payoutsRes, revenueRes] = await Promise.all([
@@ -52,7 +53,7 @@ const AdminPayoutManager = () => {
 
   const handleApprovePayout = async (payoutId) => {
     try {
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       await axios.put(`${API_URL}/commission/payouts/${payoutId}/approve`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -71,7 +72,7 @@ const AdminPayoutManager = () => {
 
     try {
       setProcessing(true);
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       await axios.put(`${API_URL}/commission/payouts/${selectedPayout._id}/process`, {
         transactionReference: transactionRef
       }, {
@@ -91,7 +92,7 @@ const AdminPayoutManager = () => {
 
   const handleMarkFailed = async (payoutId, reason) => {
     try {
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       await axios.put(`${API_URL}/commission/payouts/${payoutId}/fail`, {
         reason: reason || 'Payment failed'
       }, {
@@ -106,7 +107,7 @@ const AdminPayoutManager = () => {
 
   const handleExportReport = async () => {
     try {
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       const response = await axios.get(`${API_URL}/commission/reports/admin/export`, {
         params: dateRange,
         headers: { Authorization: `Bearer ${token}` },

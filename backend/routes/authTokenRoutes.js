@@ -10,9 +10,16 @@ const {
   handleGetSessions
 } = require('../middleware/enhancedAuth');
 
-router.post('/refresh', handleTokenRefresh);
+const { loginLimiter } = require('../middleware/rateLimiter');
 
-router.post('/logout', verifyAccessToken, handleLogout);
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+router.post('/refresh', loginLimiter, handleTokenRefresh);
+
+router.post('/logout', handleLogout);
 
 router.post('/logout-all', verifyAccessToken, handleLogoutAll);
 
@@ -26,7 +33,7 @@ router.post('/validate', verifyAccessToken, (req, res) => {
       id: req.user.id,
       role: req.user.role,
      email: req.user.email,
-      clinicId: req.user.clinicId 
+      clinicId: req.user.clinicId
     }
   });
 });

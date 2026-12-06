@@ -5,7 +5,8 @@ import apiClient, {
   saveAuthToken,
   saveRefreshToken,
   clearAuthTokens,
-  getAuthToken 
+  revokeSession,
+  getAuthToken
 } from './apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
@@ -76,7 +77,7 @@ export const doctorLogin = async (credentials) => {
     return { token, user };
   } catch (error) {
     // console.log('todo: remove this')
-   console.error('Doctor login error:', error); 
+   console.error('Doctor login error:', error);
     throw error;
   }
 };
@@ -135,6 +136,7 @@ export const staffLogin = async (credentials) => {
 
 export const register = async (userData) => {
   const response = await apiClient.post('/auth/register', userData);
+  if (response.data.refreshToken) await saveRefreshToken(response.data.refreshToken);
   return response.data;
 };
 
@@ -199,7 +201,7 @@ export const googleLogin = async (idToken) => {
 export const logout = async () => {
   try {
     try {
-      await apiClient.post('/auth/logout');
+      await revokeSession();
     } catch (error) {
      console.log('Backend logout notification failed (non-critical)');
    }

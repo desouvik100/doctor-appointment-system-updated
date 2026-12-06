@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect, useCallback } from 'react';
 import API_BASE_URL from '../api/config';
 import toast from 'react-hot-toast';
@@ -45,7 +46,7 @@ const EmergencySOS = ({ user, onClose }) => {
   // Check for active SOS
   const checkActiveSOS = useCallback(async () => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/emergency-sos/active`, {
@@ -103,7 +104,7 @@ const EmergencySOS = ({ user, onClose }) => {
     setLoading(true);
     
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       // Get address from coordinates (reverse geocoding)
@@ -160,7 +161,7 @@ const EmergencySOS = ({ user, onClose }) => {
     const watchId = navigator.geolocation.watchPosition(
       async (position) => {
         try {
-          const token = localStorage.getItem('user');
+          const token = authState.getItem('user');
           const parsed = JSON.parse(token);
           
           await fetch(`${API_BASE_URL}/api/emergency-sos/${sosId}/location`, {
@@ -190,7 +191,7 @@ const EmergencySOS = ({ user, onClose }) => {
     if (!activeSOS) return;
     
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/emergency-sos/${activeSOS.sosId || activeSOS._id}/cancel`, {

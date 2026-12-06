@@ -95,14 +95,14 @@ const OTPVerificationScreen = ({ navigation, route })=>{
     try {
       if (isRegistration) {
         console.log('✅ Verifying registration OTP for:', email);
-        await authService.verifyRegistrationOTP(email, otpString);
+        const { proof } = await authService.verifyRegistrationOTP(email, otpString);
         console.log('📝 Registering user:', { name, email, phone });
         const response = await authService.register({
           name,
           email,
          phone,
           password,
-          otpVerified: true,
+          proof,
         });
         if (response.user && response.token) {
           await login(response.user, response.token);
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   },
   orbContainer: {
     ...StyleSheet.absoluteFillObject,
-    overflow: 'hidden', 
+    overflow: 'hidden',
     zIndex: -1,
   },
   orb1: {

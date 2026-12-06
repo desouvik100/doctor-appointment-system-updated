@@ -12,7 +12,7 @@ const TWILIO_WHATSAPP_NUMBER = process.env.TWILIO_WHATSAPP_NUMBER;
 let twilioClient = null;
 function initTwilio() {
   if (TWILIO_ACCOUNT_SID && TWILIO_AUTH_TOKEN && !TWILIO_ACCOUNT_SID.includes('your_')) {
-    try { 
+    try {
       const twilio = require('twilio');
       twilioClient = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
       console.log('✅ Twilio SMS service initialized');
@@ -40,7 +40,7 @@ async function sendViaMSG91(phone, message) {
     throw new Error('MSG91 not configured');
   }
 
-  const axios = require('axios'); 
+  const axios = require('axios');
   const formattedPhone = formatPhoneNumber(phone);
   const mobileNumber = formattedPhone.replace('+', '');
   console.log('📱 Using MSG91 Simple SMS API for better delivery...');
@@ -117,7 +117,7 @@ async function sendWhatsAppViaMSG91(phone, message) {
        body: message
       }
     }
-  }, { 
+  }, {
     headers: {
       'authkey': MSG91_WHATSAPP_AUTH_KEY,
       'Content-Type': 'application/json'
@@ -131,7 +131,7 @@ async function sendSMS(phone, message) {
   if (!phone) {
     console.warn('⚠️ No phone number provided for SMS');
     return { success: false, message: 'No phone number provided' };
-  } 
+  }
 
   console.log('📱 Sending SMS to:', phone);
   console.log('📝 Message:', message.substring(0, 50) + '...');
@@ -159,7 +159,7 @@ async function sendAppointmentReminderSMS(appointment, patient, doctor) {
    month: 'short'
   });
 
-  const message = `HealthSync Reminder: Your appointment with Dr. ${doctor.name} is scheduled for ${date} at ${appointment.time}. ${appointment.consultationType === 'online' ? 'Join via the app.' : 'Please arrive 10 mins early.'} - HealthSync`; 
+  const message = `HealthSync Reminder: Your appointment with Dr. ${doctor.name} is scheduled for ${date} at ${appointment.time}. ${appointment.consultationType === 'online' ? 'Join via the app.' : 'Please arrive 10 mins early.'} - HealthSync`;
 
   return await sendSMS(patient.phone, message);
 }
@@ -176,11 +176,13 @@ async function sendAppointmentConfirmationSMS(appointment, patient, doctor) {
 }
 async function sendOTPSMS(phone, otp) {
   const message = `Your HealthSync verification code is: ${otp}. Valid for 10 minutes. Do not share this code with anyone. - HealthSync`;
-  return await sendSMS(phone, message);
+  if (SMS_PROVIDER === 'twilio') return sendViaTwilio(phone, message);
+  return sendViaMSG91(phone, message);
 }
+
 async function sendPrescriptionReadySMS(phone, doctorName) {
   const message = `HealthSync: Your prescription from Dr. ${doctorName} is ready. View and download it from the HealthSync app. - HealthSync`;
-  return await sendSMS(phone, message); 
+  return await sendSMS(phone, message);
 }
 async function sendAppointmentReminderWhatsApp(appointment, patient, doctor) {
   const date = new Date(appointment.date).toLocaleDateString('en-IN', {
@@ -222,7 +224,7 @@ async function sendAppointmentConfirmationWhatsApp(appointment, patient, doctor)
 
   const message = `🏥 *HealthSync* - Booking Confirmed ✅
 
-Hello ${patient.name}! 
+Hello ${patient.name}!
 
 Your appointment has been successfully booked:
 

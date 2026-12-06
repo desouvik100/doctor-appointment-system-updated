@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import API_BASE_URL from '../api/config';
@@ -16,7 +17,7 @@ const FamilyHealthWallet = ({ user, onClose }) => {
 
   const fetchWallet = useCallback(async () => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/family-wallet`, {
@@ -36,7 +37,7 @@ const FamilyHealthWallet = ({ user, onClose }) => {
 
   const fetchAnalytics = useCallback(async () => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/family-wallet/analytics`, {
@@ -54,7 +55,7 @@ const FamilyHealthWallet = ({ user, onClose }) => {
 
   const fetchTaxReport = useCallback(async () => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/family-wallet/tax-report`, {
@@ -77,7 +78,7 @@ const FamilyHealthWallet = ({ user, onClose }) => {
 
   const handleAddMoney = async (amount) => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/family-wallet/add-money`, {
@@ -105,7 +106,7 @@ const FamilyHealthWallet = ({ user, onClose }) => {
 
   const handleAddMember = async (memberData) => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/family-wallet/members`, {

@@ -5,9 +5,9 @@ let router = express.Router();
 const BranchStaff = require('../models/BranchStaff');
 const HospitalBranch = require('../models/HospitalBranch');
 const User = require('../models/User');
-const AttendanceRecord = require('../models/AttendanceRecord'); 
+const AttendanceRecord = require('../models/AttendanceRecord');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { createSession } = require('../services/jwtTokenService');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
 const mongoose = require('mongoose');
 const attendanceAnalytics = require('../services/attendanceAnalytics');
@@ -28,7 +28,10 @@ router.post('/', verifyTokenWithRole(['admin', 'clinic', 'receptionist']), async
         return res.status(400).json({  success: false, message: 'User with this email already exists' });
       }
 
-      const hashedPassword = await bcrypt.hash(password || 'Branch@123', 10);
+      if (!require('../services/accountCredentials').validPassword(password)) {
+        return res.status(400).json({ message: 'A password of at least 8 characters and at most 72 bytes is required' });
+      }
+      const hashedPassword = await bcrypt.hash(password, 12);
       user = new User({
         name,
         email,
@@ -139,7 +142,7 @@ router.delete('/:id', verifyTokenWithRole(['admin', 'clinic', 'receptionist']), 
     branchStaff.isActive = false;
     await branchStaff.save();
     await HospitalBranch.findByIdAndUpdate(branchStaff.branchId, { $inc: { staffCount: -1 } });
-    await User.findByIdAndUpdate(branchStaff.userId, { branchId: null }); 
+    await User.findByIdAndUpdate(branchStaff.userId, { branchId: null });
 
     res.json({ success: true, message: 'Staff removed from branch' });
   } catch (error) {
@@ -174,11 +177,16 @@ router.post('/transfer', verifyTokenWithRole(['admin', 'clinic']), async (req, r
    res.status(500).json({  success: false, message: error.message });
   }
 });
-router.post('/login', async (req, res) => {
+router.post('/login', require('../middleware/rateLimiter').loginLimiter, async (req, res) => {
   try {
+    const authenticatedAt = new Date();
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email, isActive: true });
+    if (!require('../services/accountCredentials').validEmail(email) || typeof password !== 'string' ||
+        !password || Buffer.byteLength(password) > 72) {
+      return res.status(400).json({ success: false, message: 'Valid email and password required' });
+    }
+    const user = await User.findOne({ email: email.trim().toLowerCase(), isActive: true }).select('+password');
    if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
    }
@@ -191,8 +199,9 @@ router.post('/login', async (req, res) => {
       .populate('branchId', 'branchName branchCode city organizationId')
       .populate('organizationId', 'name');
 
-    const token = jwt.sign(
-     { 
+    if (!branchStaff) return res.status(403).json({ success: false, message: 'No active branch assignment' });
+    const { token, refreshToken } = await createSession(
+      {
         userId: user._id, 
         email: user.email, 
         role: user.role,
@@ -200,13 +209,13 @@ router.post('/login', async (req, res) => {
         branchId: user.branchId,
         branchStaffId: branchStaff?._id
       },
-      process.env.JWT_SECRET || 'healthsync-secret-key-2024',
-      {  expiresIn: '24h' }
+      authenticatedAt
     );
 
     res.json({
       success: true,
       token,
+      refreshToken,
       user: {
        id: user._id,
         name: user.name,
@@ -244,7 +253,7 @@ router.get('/my-branch', verifyToken, async (req, res) => {
     res.status(500).json({  success: false, message: error.message });
   }
 });
-router.get('/presence/:orgId', verifyToken, async (req, res) => { 
+router.get('/presence/:orgId', verifyToken, async (req, res) => {
   try {
     const orgId = mongoose.Types.ObjectId.isValid(req.params.orgId)
       ? new mongoose.Types.ObjectId(req.params.orgId)
@@ -350,7 +359,7 @@ router.get('/presence/:orgId', verifyToken, async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({  success: false, message: error.message }); 
+    res.status(500).json({  success: false, message: error.message });
   }
 });
 router.post('/check-in', verifyToken, async (req, res) => {
@@ -371,7 +380,7 @@ router.post('/check-in', verifyToken, async (req, res) => {
         branchId: staff.branchId,
         eventType: 'check_in',
         timestamp: checkInTime,
-        customStatus: staff.customStatus || null, 
+        customStatus: staff.customStatus || null,
         source: 'manual',
         ipAddress: req.ip || req.connection?.remoteAddress
       });
@@ -441,7 +450,7 @@ router.post('/check-out', verifyToken, async (req, res) => {
       message: 'Checked out successfully',
       checkOutTime: staff?.lastCheckOut || checkOutTime,
       shiftDuration: shiftDuration
-    }); 
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -455,7 +464,7 @@ router.post('/activity', verifyToken, async (req, res) => {
       {  lastActivity: new Date() }
     );
 
-    res.json({ success: true }); 
+    res.json({ success: true });
   } catch (error) {
     res.status(500).json({  success: false, message: error.message });
   }
@@ -511,7 +520,7 @@ router.get('/attendance/:orgId', verifyToken, async (req, res) => {
       success: true,
       records,
       pagination: {
-        currentPage: pageNum, 
+        currentPage: pageNum,
         totalPages,
         totalCount,
         limit: limitNum,
@@ -623,7 +632,7 @@ router.get('/analytics/:orgId', verifyToken, async (req, res) => {
       branchComparison,
       excessiveOvertime,
       patterns
-    ] = await Promise.all([ 
+    ] = await Promise.all([
      attendanceAnalytics.getAverageTimings(orgId, dateRange),
       attendanceAnalytics.getHoursWorked(orgId, dateRange, groupBy),
       attendanceAnalytics.getLateArrivals(orgId, dateRange, 0),
@@ -644,7 +653,7 @@ router.get('/analytics/:orgId', verifyToken, async (req, res) => {
         averageTimings,
         hoursWorked,
         lateArrivals,
-        earlyDepartures, 
+        earlyDepartures,
         overtimeReport,
        branchComparison,
         excessiveOvertime,

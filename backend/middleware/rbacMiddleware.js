@@ -1,6 +1,6 @@
 
 
-const jwt = require('jsonwebtoken');
+const jwt = require('../services/jwtTokenService');
 const { 
   hasPermission, 
   getDataScope, 
@@ -21,7 +21,7 @@ const authenticate = async (req, res, next) => {
     }
     
     const token = authHeader.split(' ')[1];
-   const decoded = jwt.verify(token, process.env.JWT_SECRET);
+   const decoded = await jwt.verifyAccessToken(token);
     req.user = {
       id: decoded.userId || decoded.doctorId || decoded.id,
       role: decoded.role || 'patient',
@@ -129,7 +129,7 @@ const enforceClinicIsolation = (clinicIdField = 'clinicId') => {
   return async (req, res, next) => {
     try {
       const userRole = req.user?.role;
-      const userClinicId = req.user?.clinicId; 
+      const userClinicId = req.user?.clinicId;
       if (userRole === 'superadmin') {
         return next();
       }
@@ -171,7 +171,7 @@ const enforceClinicIsolation = (clinicIdField = 'clinicId') => {
       });
     }
   };
-}; 
+};
 
 const enforceDepartmentIsolation = () => {
   return async (req, res, next) => {
@@ -276,7 +276,7 @@ const protect = (permissions, options = {}) => {
   }
   
   if (options.departmentIsolation) {
-    middlewares.push(enforceDepartmentIsolation()); 
+    middlewares.push(enforceDepartmentIsolation());
   }
   
   if (options.doctorPatientScope) {

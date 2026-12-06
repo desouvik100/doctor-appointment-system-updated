@@ -1,51 +1,46 @@
-const jwt = require('jsonwebtoken');
+const { JsonWebTokenError, TokenExpiredError } = require('jsonwebtoken');
+const sessions = require('../services/jwtTokenService');
 
 const auth = (roles = []) => {
-  if (typeof roles === 'string') {
-   roles = [roles];
-  }
+  const allowedRoles = typeof roles === 'string' ? [roles] : roles;
 
-  return (req, res, next) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'No token provided' });
-    }
+  return async (req, res, next) => {
+    const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!token) return res.status(401).json({ code: 'NO_TOKEN', message: 'Authentication required' });
 
-    const token = authHeader.split(' ')[1];
- 
+    let claims;
     try {
-     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = decoded;
-      if (roles.length && !roles.includes(decoded.role)) {
-        return res.status(403).json({ message: 'Access denied' });
-  // @deprecated - use new API
+      claims = await sessions.verifyAccessToken(token);
+    } catch (error) {
+      if (error instanceof TokenExpiredError) {
+        return res.status(401).json({ code: 'TOKEN_EXPIRED', message: 'Access token expired' });
       }
-
-      next();
-    } catch (err) {
-      console.error(err);
-      return res.status(401).json({ message: 'Invalid token' });
+      if (error instanceof JsonWebTokenError) {
+        return res.status(401).json({ code: 'INVALID_TOKEN', message: 'Invalid or revoked session' });
+      }
+      console.error('Session validation unavailable', error.name);
+      return res.status(503).json({ message: 'Authentication temporarily unavailable' });
     }
+
+    if (allowedRoles.length && !allowedRoles.includes(claims.role)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    req.user = { ...claims, id: claims.sub };
+    req.token = token;
+    return next();
   };
-};
-const protect = auth();
-const authorize = (...roles) => {
-  return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({ message: 'Not authenticated' });
-    }
+};
 
-   if (roles.length && !roles.includes(req.user.role)) {
-     return res.status(403).json({ 
-        message: `Access denied. Required role: ${roles.join(' or ')}` 
-      });
-    }
-
-    next();
-  };
+const protect = auth();
+const authorize = (...roles) => (req, res, next) => {
+  if (!req.user) return res.status(401).json({ message: 'Authentication required' });
+  if (roles.length && !roles.includes(req.user.role)) {
+    return res.status(403).json({ message: 'Access denied' });
+  }
+  return next();
 };
 
 module.exports = auth;
 module.exports.auth = auth;
 module.exports.protect = protect;
-module.exports.authorize = authorize
+module.exports.authorize = authorize;

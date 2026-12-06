@@ -21,7 +21,8 @@ const userSchema = new mongoose.Schema(
         message: 'Please enter a valid email address'
       }
     },
-   password: { 
+   password: {
+      select: false,
       type: String, 
       required: true 
     },
@@ -387,5 +388,14 @@ userSchema.index({ 'registeredClinics.clinicId': 1 })
 userSchema.index({ 'devices.fcmToken': 1 }, { sparse: true });
 
 userSchema.index({ name: 'text', email: 'text', phone: 'text' });
+
+for (const format of ['toJSON', 'toObject']) {
+  userSchema.set(format, {
+    transform(_document, output) {
+      delete output.password;
+      return output;
+    }
+  });
+}
 
 module.exports = mongoose.model('User', userSchema);

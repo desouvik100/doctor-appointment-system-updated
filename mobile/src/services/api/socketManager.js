@@ -1,11 +1,11 @@
+import { getAuthToken } from './apiClient';
 
 
 import { io } from 'socket.io-client';
 // import { debounce } from '../utils/helpers';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { API_URL } from '../../config/env';
-export const SOCKET_EVENTS = { 
+export const SOCKET_EVENTS = {
   CONNECTION: 'connection',
   DISCONNECT: 'disconnect',
   ERROR: 'error',
@@ -87,7 +87,7 @@ class SocketManager {
       console.log('🔌 [Socket] Already connected');
       return true;
     }
-    const authToken = token || await AsyncStorage.getItem('token');
+    const authToken = token || await getAuthToken();
     if (!authToken) {
       console.log('🔌 [Socket] No auth token available');
       return false;
@@ -96,7 +96,7 @@ class SocketManager {
     this.authToken = authToken;
     this.isConnecting = true;
     this.reconnectAttempts = 0;
- 
+
     return new Promise((resolve) => {
      try {
         const socketUrl = getSocketUrl();
@@ -152,7 +152,7 @@ class SocketManager {
           }
           this.isConnecting = false;
           
-          if (error.message === 'Authentication failed' || error.message?.includes('Authentication failed')) { 
+          if (error.message === 'Authentication failed' || error.message?.includes('Authentication failed')) {
             console.log('🔌 [Socket] Authentication handshake failed. Pausing reconnection scheduler.');
            this.isAuthPaused = true;
             this._clearReconnectTimer();
@@ -187,7 +187,7 @@ class SocketManager {
 
         this.socket.on('reconnect_failed', () => {
           console.log('🔌 [Socket] Reconnect failed, trying manual reconnect');
-          this._handleReconnect(); 
+          this._handleReconnect();
         });
         this.socket.on(SOCKET_EVENTS.ERROR, (error) => {
           if (__DEV__) {
@@ -250,7 +250,7 @@ class SocketManager {
     this._stopHeartbeat();
     this._removeAppStateListener();
     
-   if (this.socket) { 
+   if (this.socket) {
       try {
        this.socket.disconnect();
      } catch (error) {
@@ -369,14 +369,14 @@ class SocketManager {
     }
   }
 
-  _handleReconnect() { 
+  _handleReconnect() {
     if (this.isConnecting) {
       return;
     }
 
     if (this.isAuthPaused) {
       console.log('🔌 [Socket] Reconnection scheduler is paused — awaiting token refresh signal');
-      return; 
+      return;
     }
 
     if (this.reconnectAttempts >= RECONNECT_CONFIG.maxAttempts) {

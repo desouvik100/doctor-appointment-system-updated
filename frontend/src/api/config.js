@@ -1,3 +1,4 @@
+import { clearAuthState, getCredentials, setCredentials } from './sessionStorage';
 import axios from 'axios';
 
 // Web-only: Capacitor removed
@@ -34,68 +35,77 @@ if (process.env.NODE_ENV === 'production') {
   }, 1000);
 }
 
-// Helper to get token from localStorage
-const getStoredToken = () => {
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
-  const admin = JSON.parse(localStorage.getItem('admin') || '{}');
-  const receptionist = JSON.parse(localStorage.getItem('receptionist') || '{}');
-  const doctor = JSON.parse(localStorage.getItem('doctor') || '{}');
-  const doctorToken = localStorage.getItem('doctorToken');
-  return user.token || admin.token || receptionist.token || doctor.token || doctorToken;
+let renewal;
+const refreshCredentials = (current) => {
+  if (!renewal) {
+    renewal = axios.post(`${API_BASE_URL}/api/auth/token/refresh`, { refreshToken: current.refreshToken }, {
+      timeout: 10000
+    }).then(({ data }) => {
+      if (getCredentials() === current) setCredentials(data.token, data.refreshToken);
+    }).finally(() => { renewal = null; });
+  }
+  return renewal;
 };
 
-// Request interceptor - attach auth token
-axiosInstance.interceptors.request.use(
-  (config) => {
-    const token = getStoredToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+export async function signOut() {
+  if (renewal) {
+    try { await renewal; } catch { /* Revocation can still use the stored credential. */ }
+  }
+  const current = getCredentials();
+  if (!current) return;
+  try {
+    await axios.post(`${API_BASE_URL}/api/auth/logout`, { refreshToken: current.refreshToken }, {
+      headers: { Authorization: `Bearer ${current.token}` }, timeout: 10000
+    });
+  } finally {
+    clearAuthState();
+  }
+}
+
+axiosInstance.interceptors.request.use(async (config) => {
+  // Restrict bearer credentials to the configured HealthSync API origin.
+  const target = new URL(axiosInstance.getUri(config), window.location.href);
+  const apiOrigin = new URL(API_BASE_URL, window.location.href).origin;
+  if (target.origin !== apiOrigin) {
+    config.headers.delete('Authorization');
     return config;
-  },
-  (error) => Promise.reject(error)
-);
+  }
+  const current = getCredentials();
+  const authEntry = /^\/api\/(?:auth\/(?:[^/]+\/)?(?:login|google-signin|register|forgot-password|reset-password|setup-password|verify-reset-otp|send-registration-otp|verify-registration-otp)(?:\/|$)|otp(?:\/|$)|receptionists\/login|branch-staff\/login)/.test(target.pathname);
+  if (current && !authEntry && Date.now() >= current.renewAt) {
+    try { await refreshCredentials(current); }
+    catch (error) {
+      if (getCredentials() === current && error.response?.status === 401) {
+        clearAuthState();
+        window.location.reload();
+      }
+      throw error;
+    }
+  }
+  const token = getCredentials()?.token;
+  if (token && !authEntry) config.headers.set('Authorization', `Bearer ${token}`);
+  if (authEntry) config.headers.delete('Authorization');
+  return config;
+});
 
 // Response interceptor - handle auth errors
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const { token, refreshToken } = response.data || {};
+    const path = new URL(axiosInstance.getUri(response.config), window.location.href);
+    if (token && refreshToken && path.origin === new URL(API_BASE_URL, window.location.href).origin &&
+        /^\/api\/(?:auth\/|receptionists\/login|branch-staff\/login)/.test(path.pathname)) {
+      clearAuthState();
+      setCredentials(token, refreshToken);
+    }
+    return response;
+  },
   (error) => {
-    // Handle suspended users (403 with suspended flag)
-    if (error.response?.status === 403 && error.response?.data?.suspended) {
-      const reason = error.response?.data?.reason || 'Your account has been suspended';
-      localStorage.removeItem('user');
-      localStorage.removeItem('admin');
-      localStorage.removeItem('receptionist');
-      localStorage.removeItem('doctor');
-      alert(`Account Suspended\n\n${reason}\n\nPlease contact admin for assistance.`);
-      window.location.href = '/login';
-      return Promise.reject(error);
+    if (error.response?.status === 401 && getCredentials() &&
+        error.config?.headers?.get('Authorization') === `Bearer ${getCredentials().token}`) {
+      clearAuthState();
+      window.location.reload();
     }
-
-    // Handle force logout (401 with forceLogout flag)
-    if (error.response?.status === 401 && error.response?.data?.forceLogout) {
-      localStorage.removeItem('user');
-      localStorage.removeItem('admin');
-      localStorage.removeItem('receptionist');
-      localStorage.removeItem('doctor');
-      alert('Session Terminated\n\nYour session has been terminated by an administrator. Please log in again.');
-      window.location.href = '/login';
-      return Promise.reject(error);
-    }
-
-    if (error.response?.status === 401) {
-      const hasUser = localStorage.getItem('user') || localStorage.getItem('admin') ||
-                      localStorage.getItem('receptionist') || localStorage.getItem('doctor');
-      if (hasUser) {
-        localStorage.removeItem('user');
-        localStorage.removeItem('admin');
-        localStorage.removeItem('receptionist');
-        localStorage.removeItem('doctor');
-        localStorage.removeItem('doctorToken');
-        window.location.reload();
-      }
-    }
-
     return Promise.reject(error);
   }
 );

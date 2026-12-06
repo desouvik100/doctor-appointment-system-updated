@@ -1,3 +1,4 @@
+import { getAuthToken } from '../api/apiClient';
 
 
 // Based on requirements from ticket #426
@@ -6,7 +7,7 @@ import { Platform } from 'react-native';
 import apiClient from '../api/apiClient';
 let messaging = null;
 let PushNotification = null;
- 
+
 try {
   messaging = require('@react-native-firebase/messaging').default;
 } catch (e) {
@@ -35,7 +36,7 @@ class NotificationService {
        PushNotification.createChannel(
           {
             channelId: 'healthsync-channel',
-            channelName: 'HealthSync Notifications', 
+            channelName: 'HealthSync Notifications',
             channelDescription: 'Notifications for appointments, reminders, and updates',
             playSound: true,
             soundName: 'default',
@@ -99,7 +100,7 @@ class NotificationService {
   async registerTokenWithBackend(token) {
     try {
       await AsyncStorage.setItem('fcmToken', token);
-      const userToken = await AsyncStorage.getItem('token');
+      const userToken = await getAuthToken();
       const userData = await AsyncStorage.getItem('user');
       
      if (!userToken || !userData) {
@@ -269,7 +270,7 @@ class NotificationService {
   async updateNotificationSettings(settings) {
     try {
       await AsyncStorage.setItem('notificationSettings', JSON.stringify(settings));
-      const userToken = await AsyncStorage.getItem('token');
+      const userToken = await getAuthToken();
       if (userToken) {
         await apiClient.put('/notifications/settings', settings).catch(err => {
          console.log('Settings sync endpoint not available:', err.message);
@@ -286,7 +287,7 @@ class NotificationService {
     }
 
     PushNotification.localNotification({
-      channelId: 'healthsync-channel', 
+      channelId: 'healthsync-channel',
       title,
       message: body,
       data,
@@ -300,7 +301,7 @@ class NotificationService {
       largeIcon: '',
       smallIcon: 'ic_notification',
       bigText: body,
-      subText: 'HealthSync', 
+      subText: 'HealthSync',
       color: '#6C5CE7',
     });
     

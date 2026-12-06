@@ -42,7 +42,13 @@ const isValidPhone = (phone) => {
 };
 
 const sanitizeInputs = (req, res, next) => {
-  if (req.body) req.body = sanitizeObject(req.body);
+  if (req.body) {
+    const body = req.body;
+    req.body = sanitizeObject(body);
+    for (const field of ['password', 'currentPassword', 'newPassword']) {
+      if (typeof body[field] === 'string') req.body[field] = body[field];
+    }
+  }
   if (req.query) req.query = sanitizeObject(req.query);
   if (req.params) req.params = sanitizeObject(req.params);
   next();

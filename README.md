@@ -77,11 +77,14 @@ npx react-native run-android
 
 ## Security
 
-- JWT authentication (1h access + 7d refresh tokens)
-- bcrypt password hashing
-- Rate limiting (100 req/15min)
-- CORS whitelisting
-- Input sanitization
+- The API issues 15-minute access JWTs and rotating refresh credentials with a seven-day absolute session lifetime. MongoDB stores refresh credential hashes and session state.
+- Send the access token in the bearer header. Send the current refresh credential as `{ "refreshToken": "…" }` to `POST /api/auth/token/refresh` and replace both credentials with the response.
+- `POST /api/auth/logout` revokes the session identified by the access token or current refresh credential. `POST /api/auth/token/logout-all` revokes all sessions for the authenticated account.
+- Registration and password recovery use expiring, one-use email verification. Access validation checks the current account and session.
+- The browser keeps credentials in memory for the current page. Reloading the page requires signing in again. The mobile app uses Keychain-backed credential storage.
+- Set `JWT_SECRET` to a freshly generated random value of at least 32 bytes. Existing tokens from the previous format require a fresh sign-in. Before rotating a key used as an encryption fallback, pin the existing encryption key as `ENCRYPTION_KEY` to preserve access to encrypted data. Set `TRUST_PROXY_HOPS` only when the backend is reachable exclusively through that many trusted proxy hops.
+- Google sign-in accepts server-verified Google credentials for Gmail or Google Workspace accounts. Facebook and Apple sign-in are unavailable.
+- Run the focused integration suite with `node --test tests/authentication.integration.cjs` from `backend` against an isolated local MongoDB. Set `AUTH_TEST_MONGO_URI` for a non-default local port.
 
 ---
 

@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect } from "react";
 import axios from "../api/config";
 
@@ -112,6 +113,8 @@ function DoctorAuth({ onLogin, onBack }) {
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotOtp, setForgotOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [forgotProof, setForgotProof] = useState('');
+  const [setupOtp, setSetupOtp] = useState('');
   const [forgotStep, setForgotStep] = useState(1);
   const [forgotLoading, setForgotLoading] = useState(false);
 
@@ -155,16 +158,10 @@ function DoctorAuth({ onLogin, onBack }) {
         callback: async (r) => {
           if (r.access_token) {
             try {
-              const info = await (await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
-                headers: { Authorization: `Bearer ${r.access_token}` },
-              })).json();
-              const res = await axios.post("/api/auth/doctor/google-signin", {
-                email: info.email, name: info.name,
-                googleId: info.sub || info.id, profilePhoto: info.picture,
-              });
+              const res = await axios.post("/api/auth/doctor/google-signin", { accessToken: r.access_token });
               const d = { ...res.data.doctor, token: res.data.token };
-              localStorage.setItem("doctor", JSON.stringify(d));
-              localStorage.setItem("doctorToken", res.data.token);
+              authState.setItem("doctor", JSON.stringify(d));
+              authState.setItem("doctorToken", res.data.token);
               setSuccess(`Welcome, Dr. ${res.data.doctor.name?.split(" ")[0]}!`);
               setTimeout(() => onLogin(d), 500);
             } catch (e) { setError(e.response?.data?.message || "Google sign-in failed"); }
@@ -193,8 +190,8 @@ function DoctorAuth({ onLogin, onBack }) {
       const res = await axios.post("/api/auth/doctor/login", formData);
       clearTimeout(wakeUpTimer);
       const d = { ...res.data.doctor, token: res.data.token };
-      localStorage.setItem("doctor", JSON.stringify(d));
-      localStorage.setItem("doctorToken", res.data.token);
+      authState.setItem("doctor", JSON.stringify(d));
+      authState.setItem("doctorToken", res.data.token);
       onLogin(d);
     } catch (e) {
       clearTimeout(wakeUpTimer);
@@ -216,7 +213,7 @@ function DoctorAuth({ onLogin, onBack }) {
   const handleRegister = async (e) => {
     e.preventDefault(); setLoading(true); setError(""); setSuccess("");
     if (formData.password !== formData.confirmPassword) { setError("Passwords do not match"); setLoading(false); return; }
-    if (formData.password.length < 6) { setError("Password must be at least 6 characters"); setLoading(false); return; }
+    if (formData.password.length < 8) { setError("Password must be at least 8 characters"); setLoading(false); return; }
     if (!selectedClinicId && !formData.clinicName) { setError("Please select a clinic or enter a new clinic name"); setLoading(false); return; }
     if (!agreedToTerms || !agreedToPrivacy) { setError("You must agree to the Terms of Service and Privacy Policy"); setLoading(false); return; }
     try {
@@ -237,9 +234,9 @@ function DoctorAuth({ onLogin, onBack }) {
   // ── Password Setup ──────────────────────────────────────────────────────────
   const handlePasswordSetup = async (e) => {
     e.preventDefault(); setLoading(true); setError("");
-    if (formData.password.length < 6) { setError("Password must be at least 6 characters"); setLoading(false); return; }
+    if (formData.password.length < 8) { setError("Password must be at least 8 characters"); setLoading(false); return; }
     try {
-      await axios.post("/api/auth/doctor/setup-password", { email: setupEmail, password: formData.password });
+      await axios.post("/api/auth/doctor/setup-password", { email: setupEmail, otp: setupOtp, password: formData.password });
       setSuccess("Password set! You can now login.");
       setNeedsPasswordSetup(false); setFormData({ ...formData, email: setupEmail });
     } catch (e) { setError(e.response?.data?.message || "Failed to set password"); }
@@ -262,16 +259,16 @@ function DoctorAuth({ onLogin, onBack }) {
     setForgotLoading(true); setError("");
     try {
       const r = await axios.post("/api/auth/doctor/verify-reset-otp", { email: forgotEmail, otp: forgotOtp });
-      if (r.data.success) { setSuccess("OTP verified! Set your new password."); setForgotStep(3); }
+      if (r.data.success) { setForgotProof(r.data.proof); setSuccess("OTP verified! Set your new password."); setForgotStep(3); }
     } catch (e) { setError(e.response?.data?.message || "Invalid OTP"); }
     finally { setForgotLoading(false); }
   };
 
   const handleResetPassword = async () => {
-    if (!newPassword || newPassword.length < 6) { setError("Password must be at least 6 characters"); return; }
+    if (!newPassword || newPassword.length < 8) { setError("Password must be at least 8 characters"); return; }
     setForgotLoading(true); setError("");
     try {
-      const r = await axios.post("/api/auth/doctor/reset-password", { email: forgotEmail, newPassword });
+      const r = await axios.post("/api/auth/doctor/reset-password", { email: forgotEmail, proof: forgotProof, newPassword });
       if (r.data.success) { setSuccess("Password reset! You can now login."); resetForgot(); }
     } catch (e) { setError(e.response?.data?.message || "Failed to reset password"); }
     finally { setForgotLoading(false); }
@@ -430,9 +427,20 @@ function DoctorAuth({ onLogin, onBack }) {
               <Field label="Email">
                 <Input type="email" value={setupEmail} disabled icon="envelope" />
               </Field>
+              <button type="button" disabled={loading} onClick={async () => {
+                setLoading(true);
+                try {
+                  await axios.post('/api/auth/doctor/forgot-password', { email: setupEmail });
+                  setSuccess('Verification code sent');
+                } catch (err) { setError(err.response?.data?.message || 'Could not send verification code'); }
+                finally { setLoading(false); }
+              }}>Send verification code</button>
+              <Field label="Verification Code" required>
+                <Input value={setupOtp} onChange={(event) => setSetupOtp(event.target.value)} inputMode="numeric" required />
+              </Field>
               <Field label="Create Password" required>
                 <Input type={showPassword ? "text" : "password"} name="password" value={formData.password}
-                  onChange={handleChange} placeholder="Enter new password (min 6 characters)" icon="lock" required
+                  onChange={handleChange} placeholder="Enter new password (min 8 characters)" icon="lock" required
                   rightEl={<EyeToggle show={showPassword} onToggle={() => setShowPassword(!showPassword)} />} />
               </Field>
               <button type="submit" disabled={loading}

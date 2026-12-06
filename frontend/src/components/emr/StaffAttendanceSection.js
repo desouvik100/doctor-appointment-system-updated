@@ -1,3 +1,4 @@
+import authState from '../../api/sessionStorage';
 import { useState, useEffect } from 'react';
 import axios from '../../api/config';
 import toast from 'react-hot-toast';
@@ -48,9 +49,9 @@ const StaffAttendanceSection = ({ clinicId, subscriptionPlan = 'basic' }) => {
       let userId = null;
 
       // Web-only: read from localStorage
-      const receptionist = localStorage.getItem('receptionist');
-      const user = localStorage.getItem('user');
-      const token = localStorage.getItem('token');
+      const receptionist = authState.getItem('receptionist');
+      const user = authState.getItem('user');
+      const token = authState.getItem('token');
 
       if (receptionist) {
         const data = JSON.parse(receptionist);

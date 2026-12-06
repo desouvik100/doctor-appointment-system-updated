@@ -64,19 +64,19 @@ export const authService = {
     apiCall('POST', '/api/auth/verify-registration-otp', { email, otp }),
 
   sendPasswordResetOtp: (email) =>
-    apiCall('POST', '/api/auth/send-reset-otp', { email }),
+    apiCall('POST', '/api/auth/forgot-password', { email }),
 
   resetPassword: (email, otp, newPassword) =>
     apiCall('POST', '/api/auth/reset-password', { email, otp, newPassword }),
 
-  googleLogin: (credential) =>
-    apiCall('POST', '/api/auth/google', { credential }),
+  googleLogin: (idToken) =>
+    apiCall('POST', '/api/auth/google-signin', { idToken }),
 
-  refreshToken: () =>
-    apiCall('POST', '/api/auth/token/refresh', null, { silent: true }),
+  refreshToken: (refreshToken) =>
+    apiCall('POST', '/api/auth/token/refresh', { refreshToken }, { silent: true }),
 
-  logout: () =>
-    apiCall('POST', '/api/auth/logout', null, { silent: true }),
+  logout: (refreshToken) =>
+    apiCall('POST', '/api/auth/logout', { refreshToken }, { silent: true }),
 };
 
 // ─── User Services ─────────────────────────────────────────────────────────

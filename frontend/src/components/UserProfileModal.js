@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import { useState, useRef } from 'react';
 import axios from '../api/config';
 import toast from 'react-hot-toast';
@@ -88,7 +89,7 @@ const UserProfileModal = ({ user, onClose, onUpdate }) => {
           ...response.data.user,
           id: response.data.user.id || response.data.user._id
         };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        authState.setItem('user', JSON.stringify(updatedUser));
         if (onUpdate) onUpdate(updatedUser);
         toast.success('Profile updated successfully!');
       } else {
@@ -109,16 +110,15 @@ const UserProfileModal = ({ user, onClose, onUpdate }) => {
       toast.error("Passwords don't match");
       return;
     }
-    if (passwordData.newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters');
+    if (passwordData.newPassword.length < 8) {
+      toast.error('Password must be at least 8 characters');
       return;
     }
 
     try {
       setLoading(true);
-      await axios.post('/api/auth/reset-password', {
-        email: user?.email,
-        otp: 'skip', // For logged-in users, we might skip OTP
+      await axios.put('/api/users/change-password', {
+        currentPassword: passwordData.currentPassword,
         newPassword: passwordData.newPassword
       });
       toast.success('Password changed successfully!');
@@ -272,7 +272,7 @@ const UserProfileModal = ({ user, onClose, onUpdate }) => {
                   <i className="fas fa-shield-alt text-amber-500 mt-0.5"></i>
                   <div>
                     <h4 className="font-medium text-amber-800">Password Security</h4>
-                    <p className="text-sm text-amber-600">Use a strong password with at least 6 characters</p>
+                    <p className="text-sm text-amber-600">Use a strong password with at least 8 characters</p>
                   </div>
                 </div>
               </div>

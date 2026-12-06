@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearAuthTokens, setAuthFailureCallback } from '../services/api/apiClient';
+import { clearAuthTokens, getAuthToken, saveAuthToken, revokeSession, setAuthFailureCallback } from '../services/api/apiClient';
 import { signOutFromSocialProviders } from '../services/socialAuthService';
 import biometricService from '../services/biometricService';
 import { resetToRoute } from '../navigation/navigationRef';
@@ -31,7 +31,8 @@ export const UserProvider = ({ children }) => {
   const loadUser = async () => {
     try {
       const userData = await AsyncStorage.getItem('user');
-      const token = await AsyncStorage.getItem('token');
+      await AsyncStorage.multiRemove(['token', 'authToken', 'refreshToken']);
+      const token = await getAuthToken();
       
      if (userData && token) {
         const parsedUser = JSON.parse(userData);
@@ -46,9 +47,10 @@ export const UserProvider = ({ children }) => {
 
   const login = async (userData, token) => {
     try {
-      setUser({ ...userData, token });
-      await AsyncStorage.setItem('user', JSON.stringify(userData));
-      await AsyncStorage.setItem('token', token);
+      const { token: _access, refreshToken: _refresh, ...profile } = userData;
+      await saveAuthToken(token);
+      await AsyncStorage.setItem('user', JSON.stringify(profile));
+      setUser({ ...profile, token });
     } catch (error) {
      console.error('Error saving user:', error);
     }
@@ -57,7 +59,12 @@ export const UserProvider = ({ children }) => {
   const logout = async () => {
     try {
       setBookingDraft(null);
-      setUser(null); 
+      setUser(null);
+      try {
+        await revokeSession();
+      } catch {
+        ToastInstance.error('Signed out on this device. Server session revocation could not be confirmed.');
+      }
       await clearAuthTokens();
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('token');

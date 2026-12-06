@@ -1,7 +1,7 @@
 
 
 const { Server } = require('socket.io');
-const jwt = require('jsonwebtoken');
+const jwt = require('./jwtTokenService');
 const {
   SOCKET_CONFIG,
   SOCKET_EVENTS,
@@ -26,7 +26,7 @@ const initializeSocket = (httpServer) => {
         return next(new Error('Authentication required'));
       }
       
-      const decoded = jwt.verify(token, process.env.JWT_SECRET); 
+      const decoded = await jwt.verifyAccessToken(token);
       socket.userId = decoded.userId || decoded.doctorId || decoded.id;
       socket.userType = decoded.role || 'patient';
       socket.clinicId = decoded.clinicId || null;
@@ -36,9 +36,22 @@ const initializeSocket = (httpServer) => {
         return next(new Error('Invalid token'));
       }
       
+      const checkSession = async () => {
+        try {
+          await jwt.verifyAccessToken(token);
+        } catch {
+          socket.disconnect(true);
+        }
+      };
+      socket.use(async (_packet, done) => {
+        await checkSession();
+        if (socket.connected) done();
+      });
+      const timer = setInterval(checkSession, 30000);
+      socket.once('disconnect', () => clearInterval(timer));
       next();
     } catch (err) {
-      console.error('Socket authentication error:', error.message);
+      console.error('Socket authentication error:', err.name);
       next(new Error('Authentication failed'));
     }
   });
@@ -47,14 +60,14 @@ const initializeSocket = (httpServer) => {
     
     console.log(`🔌 Socket connected: ${socket.id} (User: ${userId}, Type: ${userType})`);
    if (!connectedUsers.has(userId)) {
-      connectedUsers.set(userId, new Set()); 
+      connectedUsers.set(userId, new Set());
     }
     connectedUsers.get(userId).add(socket.id);
     socketToUser.set(socket.id, { userId, userType, clinicId });
     socket.join(getUserRoom(userId));
     if (clinicId) {
       socket.join(getClinicRoom(clinicId));
-    } 
+    }
     if (doctorId) {
       socket.join(getDoctorRoom(doctorId));
     }
@@ -89,7 +102,7 @@ const initializeSocket = (httpServer) => {
       }
       socketToUser.delete(socket.id);
     });
-    socket.on(SOCKET_EVENTS.ERROR, (error) => { 
+    socket.on(SOCKET_EVENTS.ERROR, (error) => {
       console.error(`Socket error for ${socket.id}:`, error);
     });
   });
@@ -138,7 +151,7 @@ const emitToUser = (userId, event, data) => {
 
 const emitToClinic = (clinicId, event, data) => {
   if (!io) return;
-  io.to(getClinicRoom(clinicId)).emit(event, { 
+  io.to(getClinicRoom(clinicId)).emit(event, {
     ...data,
     timestamp: new Date().toISOString(),
   });

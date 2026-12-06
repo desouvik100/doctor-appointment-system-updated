@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -26,7 +27,7 @@ const AdminCommissionConfig = () => {
 
   const fetchConfig = async () => {
     try {
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       const response = await axios.get(`${API_URL}/commission/config`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -44,7 +45,7 @@ const AdminCommissionConfig = () => {
   const handleSave = async () => {
     try {
       setSaving(true);
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       await axios.put(`${API_URL}/commission/config`, config, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -58,7 +59,7 @@ const AdminCommissionConfig = () => {
 
   const calculatePreview = async () => {
     try {
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const token = authState.getItem('adminToken') || authState.getItem('token');
       const response = await axios.post(`${API_URL}/commission/calculate`, {
         consultationFee: previewFee,
         consultationType: previewType

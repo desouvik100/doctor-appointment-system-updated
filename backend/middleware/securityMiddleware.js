@@ -19,7 +19,7 @@ const getActionType = (req) => {
   const path = req.path.toLowerCase();
   
   if (path.includes('login') || path.includes('auth')) return 'login';
-  if (path.includes('export') || path.includes('pdf')) return 'export'; 
+  if (path.includes('export') || path.includes('pdf')) return 'export';
   if (path.includes('payment') || path.includes('wallet')) return 'payment';
   if (method === 'DELETE') return 'delete';
   if (method === 'PUT' || method === 'PATCH') return 'modification';
@@ -108,20 +108,15 @@ const securityMonitor = async (req, res, next) => {
   
   next();
 };
-const sanitizeBody = (body) => {
-  if (!body) return undefined;
-   
-  const sanitized = { ...body };
-  const sensitiveFields = ['password', 'token', 'otp', 'secret', 'creditCard', 'cvv'];
-  
-  sensitiveFields.forEach(field => {
-    if (sanitized[field]) {
-      sanitized[field] = '[REDACTED]';
-    }
-  });
-  
-  return sanitized;
+const sanitizeBody = (value) => {
+  if (Array.isArray(value)) return value.map(sanitizeBody);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+    key,
+    /password|token|otp|proof|secret|creditcard|cvv/i.test(key) ? '[REDACTED]' : sanitizeBody(entry)
+  ]));
 };
+
 const trackFailedLogin = async (req, res, next) => {
   const originalJson = res.json;
   
@@ -194,7 +189,7 @@ const securityRateLimit = (maxRequests = 100, windowMs = 60000) => {
 module.exports = {
   securityMonitor,
   trackFailedLogin,
-  monitorSensitiveOps, 
+  monitorSensitiveOps,
   securityRateLimit,
   checkBlockedIP,
   checkSuspendedUser

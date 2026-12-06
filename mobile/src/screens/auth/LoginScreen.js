@@ -26,7 +26,7 @@ const GoogleIcon = () => (
   </Svg>
 );
 
-const FacebookIcon = () => ( 
+const FacebookIcon = () => (
   <Svg width="18" height="18" viewBox="0 0 24 24">
     <Path fill="#1877F2" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
   </Svg>
@@ -82,7 +82,7 @@ const ErrorToast = ({ message }) => {
   useEffect(() => {
    Animated.spring(slideAnim, { toValue: 0, tension: 80, friction: 10, useNativeDriver: true }).start();
   }, [message]);
-  if (!message) return null; 
+  if (!message) return null;
   return (
     <Animated.View style={[styles.errorToast, { transform: [{ translateY: slideAnim }] }]}>
      <Text style={styles.errorToastIcon}>⚠️</Text>
@@ -96,7 +96,7 @@ const LoginScreen = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading]   = useState(false);
-  const [errorMsg, setErrorMsg] = useState(''); 
+  const [errorMsg, setErrorMsg] = useState('');
   const [biometricAvailable, setBiometricAvailable]       = useState(false);
   const [biometricType, setBiometricType]                 = useState(null);
   const [hasStoredCredentials, setHasStoredCredentials]   = useState(false);
@@ -145,7 +145,7 @@ const LoginScreen = ({ navigation }) => {
 
   const handleAnimationComplete = () => {
     setShowSuccessAnimation(false);
-    if (isEmailLogin && biometricAvailable && !hasStoredCredentials && email && password) { 
+    if (isEmailLogin && biometricAvailable && !hasStoredCredentials && email && password) {
       biometricService.enableBiometricLogin(email.trim().toLowerCase(), password).catch(err => console.warn('Biometric setup failed:', err.message));
    }
     navigation.replace('Main');
@@ -170,9 +170,7 @@ const LoginScreen = ({ navigation }) => {
     setSocialLoading(provider);
     clearError();
     try {
-      const fn = provider === 'google' ? socialAuthService.signInWithGoogle
-               : provider === 'facebook' ? socialAuthService.signInWithFacebook
-               : socialAuthService.signInWithApple;
+      const fn = socialAuthService.signInWithGoogle;
       const { user, token } = await fn();
       await login(user, token);
       const userId = user?.id || user?._id;
@@ -288,8 +286,6 @@ const LoginScreen = ({ navigation }) => {
             <View style={styles.socialStack}>
               {[
                 { id: 'google',   label: 'Continue with Google',   icon: <GoogleIcon />,       color: colors.textPrimary, bg: colors.surface },
-                { id: 'facebook', label: 'Continue with Facebook', icon: <FacebookIcon />,     color: '#1877F2',          bg: isDarkMode ? 'rgba(24, 119, 242, 0.1)' : '#F0F5FF' },
-                { id: 'apple',    label: 'Continue with Apple',    icon: <AppleIcon color={colors.textPrimary} />, color: colors.textPrimary, bg: colors.surface },
               ].map(s => (
                 <TouchableOpacity
                   key={s.id}
@@ -303,7 +299,7 @@ const LoginScreen = ({ navigation }) => {
                   ]}
                   onPress={() => handleSocial(s.id)}
                   disabled={socialLoading !== null}
-                  activeOpacity={0.8} 
+                  activeOpacity={0.8}
                 >
                  {socialLoading === s.id ? (
                     <ActivityIndicator size="small" color={s.color} />
@@ -355,7 +351,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF2F2', borderRadius: borderRadius.lg,
     borderWidth: 1, borderColor: '#FECACA',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    marginBottom: spacing.md, 
+    marginBottom: spacing.md,
   },
   errorToastIcon: { fontSize: 16, marginRight: spacing.sm },
   errorToastText: { flex: 1, fontSize: 14, color: '#DC2626', fontWeight: '500' },

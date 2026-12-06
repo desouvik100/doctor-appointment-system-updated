@@ -1,14 +1,11 @@
 
 const nodemailer = require('nodemailer');
 
-const otpStore = new Map();
+const otpChallenge = require('./otpChallenge');
 
 let emailServiceReady = false;
 let useResend = false;
 
-function generateOTP() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
 
 let transporter = null;
 
@@ -165,47 +162,17 @@ async function sendOTP(email, type = 'register') {
 
   const normalizedEmail = email.toLowerCase().trim();
   
-  console.log('🔔 sendOTP called for:', normalizedEmail, 'type:', type);
-
-  const otp = generateOTP();
-  const key = `${normalizedEmail}|${type}`;
-  const expiresAt = Date.now() + 10 * 60 * 1000; 
-
-  otpStore.set(key, { otp, expiresAt });
-
-  const isPhone = /^\+?[0-9]{10,15}$/.test(normalizedEmail);
-  if (isPhone) {
-    console.log('═══════════════════════════════════════');
-    console.log('🔐 PHONE OTP GENERATED & ROUTED');
-    console.log('Phone (normalized):', normalizedEmail);
-   console.log('Type:', type);
-    console.log('Key:', key);
-    console.log('OTP CODE:', otp);
-    console.log('Valid for: 10 minutes');
-    console.log('═══════════════════════════════════════');
-
+  const otp = await otpChallenge.issue(normalizedEmail, type);
+  if (/^\+?[0-9]{10,15}$/.test(normalizedEmail)) {
     try {
-      const smsService = require('./smsService');
-      await smsService.sendOTPSMS(normalizedEmail, otp)
-    } catch (smsError) {
-      console.warn('⚠️ Phone OTP SMS sending failed, but OTP is still valid:', smsError.message);
+      const result = await require('./smsService').sendOTPSMS(normalizedEmail, otp);
+      if (result?.success !== true || result.development) throw new Error('SMS delivery failed');
+      return { success: true };
+    } catch {
+      await otpChallenge.discard(normalizedEmail, type, otp);
+      throw new Error('OTP delivery failed');
     }
-
-    return {
-      success: true,
-      message: 'OTP generated successfully. Check your SMS or console logs.',
-      otp: otp, 
-    };
   }
-
-  console.log('═══════════════════════════════════════');
-  console.log('🔐 OTP GENERATED');
-  console.log('Email (normalized):', normalizedEmail);
-  console.log('Type:', type);
-  console.log('Key:', key);
-  console.log('OTP CODE:', otp)
-  console.log('Valid for: 10 minutes');
-  console.log('═══════════════════════════════════════');
 
   let subject, purpose, actionText;
   
@@ -447,75 +414,16 @@ async function sendOTP(email, type = 'register') {
   `;
 
   try {
-    const emailResult = await sendEmail({ to: normalizedEmail, subject, html, text });
-    if (emailResult.warning) {
-      console.warn('⚠️  Email service unavailable, but OTP is still valid');
-    }
-  } catch (emailError) {
-    console.warn('⚠️  Email sending failed, but OTP is still valid:', emailError.message);
+    const result = await sendEmail({ to: normalizedEmail, subject, html, text });
+    if (!result?.messageId || result.skipped) throw new Error('Email delivery failed');
+    return { success: true };
+  } catch {
+    await otpChallenge.discard(normalizedEmail, type, otp);
+    throw new Error('OTP delivery failed');
   }
-
-  return {
-    success: true,
-    message: 'OTP generated successfully. Check your email or use the OTP shown below.',
-    otp: otp,  
-  };
 }
 
-function verifyOTP(email, otp, type = 'register') {
-
-  const normalizedEmail = email?.toLowerCase().trim();
-  const normalizedOtp = otp?.toString().trim();
-  const key = `${normalizedEmail}|${type}`;
- 
-  console.log('═══════════════════════════════════════');
-  console.log('🔍 OTP VERIFICATION ATTEMPT');
-  console.log('Email (raw):', email);
-  console.log('Email (normalized):', normalizedEmail);
-  console.log('OTP (raw):', otp);
-  console.log('OTP (normalized):', normalizedOtp);
-  console.log('Type:', type);
-  console.log('Key:', key);
-  console.log('OTP Store keys:', Array.from(otpStore.keys()));
-  console.log('═══════════════════════════════════════');
-  
-  const record = otpStore.get(key);
-
-  if (!record) {
-    console.log('❌ No OTP record found for key:', key);
-    return {
-      success: false,
-      message: 'No OTP found for this email. Please request a new one.',
-    };
-  }
-
-  console.log('📋 Found OTP record:', { storedOtp: record.otp, expiresAt: new Date(record.expiresAt).toISOString() })
-
-  if (Date.now() > record.expiresAt) {
-    console.log('❌ OTP expired')
-    otpStore.delete(key);
-    return {
-      success: false,
-      message: 'OTP has expired. Please request a new one.',
-    };
-  }
-
-  if (record.otp !== normalizedOtp) {
-    console.log('❌ OTP mismatch - stored:', record.otp, 'received:', normalizedOtp);
-    return {
-      success: false,
-      message: 'Invalid OTP. Please try again.',
-    };
-  }
-
-  otpStore.delete(key);
-  console.log('✅ OTP verified successfully');
-
-  return {
-    success: true,
-    message: 'OTP verified successfully.',
-  };
-}
+const verifyOTP = otpChallenge.verify;
 
 async function sendTestEmail(to) {
   const subject = 'HealthSync - Email Service Test'

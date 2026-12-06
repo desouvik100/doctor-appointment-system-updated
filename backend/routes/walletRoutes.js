@@ -1,4 +1,4 @@
-const express = require('express'); 
+const express = require('express');
 const router = express.Router();
 const DoctorWallet = require('../models/DoctorWallet');
 const Doctor = require('../models/Doctor');
@@ -20,7 +20,7 @@ const logFinancialActivity = async (req, action, details) => {
         endpoint: req.originalUrl,
         method: req.method,
        ipAddress: req.ip || req.headers['x-forwarded-for'],
-        userAgent: req.headers['user-agent'], 
+        userAgent: req.headers['user-agent'],
         requestBody: { action, ...details }
       });
     }
@@ -39,12 +39,12 @@ router.get('/balance', async (req, res) => {
         currency: 'INR'
       });
     }
-    const jwt = require('jsonwebtoken');
+    const jwt = require('../services/jwtTokenService');
     const token = authHeader.split(' ')[1];
     
     let decoded;
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET);
+      decoded = await jwt.verifyAccessToken(token);
     } catch (tokenError) {
       return res.json({
         success: true,
@@ -69,7 +69,7 @@ router.get('/balance', async (req, res) => {
       balance: user.walletBalance || 0,
       currency: 'INR'
     });
-  } catch (error) { 
+  } catch (error) {
     console.error('Error fetching wallet balance:', error);
     res.json({
       success: true,
@@ -139,7 +139,7 @@ router.post('/add/create-order', verifyToken, async (req, res) => {
       receipt: `wallet_${req.user.id}_${Date.now()}`,
       notes: {
         userId: req.user.id.toString(),
-       purpose: 'wallet_topup', 
+       purpose: 'wallet_topup',
         topupAmount: amount.toString()
       }
     });
@@ -202,7 +202,7 @@ router.post('/add/verify', verifyToken, async (req, res) => {
       referenceId: razorpay_payment_id,
       balanceAfter: newBalance,
       createdAt: new Date()
-    }); 
+    });
 
     await user.save();
 
@@ -279,7 +279,7 @@ router.get('/loyalty-points', async (req, res) => {
   } catch (error) {
     console.error('Error fetching loyalty points:', error);
     res.json({
-      success: true, 
+      success: true,
       points: 0,
       pointsValue: 0,
       tier: 'Bronze'
@@ -343,7 +343,7 @@ router.get('/doctor/:doctorId/transactions', verifyToken, async (req, res) => {
     res.json({
       success: true,
       transactions: paginatedTransactions,
-     total: transactions.length, 
+     total: transactions.length,
      page: parseInt(page),
       totalPages: Math.ceil(transactions.length / limit)
     });
@@ -392,7 +392,7 @@ router.post('/doctor/:doctorId/withdraw', verifyToken, async (req, res) => {
       req.user.role !== 'superadmin' &&
      req.user.id !== req.params.doctorId
     ) {
-      return res.status(403).json({ success: false, message: 'Not authorized to create withdrawal requests for this doctor' }); 
+      return res.status(403).json({ success: false, message: 'Not authorized to create withdrawal requests for this doctor' });
     }
 
     const { amount, method, notes } = req.body;
@@ -532,7 +532,7 @@ router.put('/admin/withdrawals/:walletId/:requestId', verifyTokenWithRole(['admi
       if (doctor?.email) {
         const subject = action === 'approve' 
           ? `✅ Withdrawal Request Approved - ₹${request.amount}`
-          : `❌ Withdrawal Request Rejected`; 
+          : `❌ Withdrawal Request Rejected`;
         
         const html = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -588,14 +588,14 @@ router.get('/admin/all', verifyTokenWithRole(['admin', 'superadmin']), async (re
       .populate('doctorId', 'name email phone specialization clinicId')
       .sort({ pendingAmount: -1 });
     
-    const summary = { 
+    const summary = {
       totalDoctors: wallets.length,
       totalPendingPayouts: wallets.reduce((sum, w) => sum + w.pendingAmount, 0),
       totalEarnings: wallets.reduce((sum, w) => sum + w.totalEarnings, 0),
       totalPayouts: wallets.reduce((sum, w) => sum + w.totalPayouts, 0)
     };
     
-    res.json({ 
+    res.json({
       success: true,
       wallets: wallets.map(w => ({
         _id: w._id,
@@ -623,7 +623,7 @@ router.post('/admin/payout', verifyTokenWithRole(['admin', 'superadmin']), async
       return res.status(400).json({ 
         success: false, 
         message: 'Doctor ID, amount, and payment method are required' 
-      }); 
+      });
     }
     
     const wallet = await DoctorWallet.getOrCreateWallet(doctorId);
@@ -699,7 +699,7 @@ router.post('/admin/bonus', verifyTokenWithRole(['admin', 'superadmin']), async 
       status: 'completed',
       processedBy: adminId
     });
-     
+
     wallet.balance += amount;
     wallet.totalEarnings += amount;
     wallet.pendingAmount += amount;

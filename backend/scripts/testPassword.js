@@ -1,44 +1,26 @@
+require('dotenv').config();
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-require('dotenv').config();
 const User = require('../models/User');
 
-const testPassword = async () => {
+async function testPassword() {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD, MONGODB_URI } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD');
   try {
-    console.log('🔐 Testing admin password...'); 
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('✅ Connected to MongoDB');
-    const adminEmail = 'admin@healthsyncpro.in';
-    const testPassword = 'admin123';
-    
-    const admin = await User.findOne({ email: adminEmail });
-    
-    if (admin) {
-      console.log('✅ Admin user found');
-     console.log('🔐 Testing password:', testPassword);
-      const isMatch = await bcrypt.compare(testPassword, admin.password);
-      console.log('🔍 Password match result:', isMatch);
-      
-      if (isMatch) {
-        console.log('✅ Password is correct!');
-      } else {
-        console.log('❌ Password does not match!');
-        console.log('🔧 Creating new hash for comparison...');
-        const newHash = await bcrypt.hash(testPassword, 10);
-        const newMatch = await bcrypt.compare(testPassword, newHash);
-        console.log('🔍 New hash comparison:', newMatch);
-      }
-    } else {
-     console.log('❌ Admin user not found!');
+    await mongoose.connect(MONGODB_URI);
+    const admin = await User.findOne({
+      email: ADMIN_EMAIL.trim().toLowerCase(), role: 'admin'
+    }).select('+password');
+    if (!admin?.password || !await bcrypt.compare(ADMIN_PASSWORD, admin.password)) {
+      throw new Error('Admin credentials did not match');
     }
-    
+    console.log('Admin credentials matched');
+  } finally {
     await mongoose.disconnect();
-    console.log('✅ Disconnected from MongoDB');
-    
-  } catch (error) {
-   console.log('❌ Error:', error.message);
-    process.exit(1);
   }
-};
+}
 
-testPassword();
+testPassword().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

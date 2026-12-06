@@ -96,8 +96,8 @@ const RegisterScreen = ({ navigation })=>{
     }
     if (!formData.password) {
       newErrors.password = 'Password is required';
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+    } else if (formData.password.length < 8) {
+      newErrors.password = 'Password must be at least 8 characters';
     }
     if (!formData.confirmPassword) {
       newErrors.confirmPassword = 'Please confirm your password';
@@ -174,7 +174,7 @@ const RegisterScreen = ({ navigation })=>{
     }
   };
 
-  const handleAppleSignUp = async () => { 
+  const handleAppleSignUp = async () => {
     setSocialLoading('apple');
     try {
       const { user, token, isNewUser } = await socialAuthService.signInWithApple();
@@ -188,7 +188,7 @@ const RegisterScreen = ({ navigation })=>{
     } catch (error) {
       if (error.message !== 'Sign in cancelled') {
         Alert.alert('Apple Sign-Up Failed', error.message || 'Unable to sign up with Apple. Please try again.');
-      } 
+      }
     } finally {
       setSocialLoading(null);
     }
@@ -408,14 +408,14 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     ...typography.bodyLarge,
   },
-  formContainer: { 
+  formContainer: {
     flex: 1,
   },
   form: {
     gap: spacing.xs,
   },
   termsContainer: {
-    marginVertical: spacing.md, 
+    marginVertical: spacing.md,
   },
   termsText: {
     ...typography.bodySmall,

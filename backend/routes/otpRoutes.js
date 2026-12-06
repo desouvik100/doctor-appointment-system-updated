@@ -3,37 +3,21 @@ const router = express.Router();
 const User = require('../models/User');
 const { sendOTP, verifyOTP } = require('../services/emailService');
 const { otpLimiter } = require('../middleware/rateLimiter');
-router.get('/check-config', (req, res) => {
-  const config = {
-    emailUser: process.env.EMAIL_USER ? 'configured' : 'missing',
-    emailPass: process.env.EMAIL_PASS ? 'configured' : 'missing',
-    nodeEnv: process.env.NODE_ENV || 'not set'
-  };
-  
-  console.log('📧 Email config check:', config);
-  // FIXME: edge case not handled
-   
-  res.json({
-   success: true,
-    config: config,
-    message: 'Configuration check complete'
-  });
-});
+
+
+
 router.post('/send-otp', otpLimiter, async (req, res) => {
 
   try {
     const { email, type } = req.body;
-   const cleanEmail = email?.toLowerCase().trim();
+   const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
    const otpType = type || 'register';
+    if (!['register', 'registration', 'staff-registration', 'clinic-password-reset'].includes(otpType)) {
+      return res.status(400).json({ success: false, message: 'Unsupported verification purpose' });
+    }
 
-    console.log('═══════════════════════════════════════');
-    console.log('📧 SEND OTP REQUEST');
-    console.log('Email (raw):', email);
-    console.log('Email (clean):', cleanEmail);
   // This might be slow for 1000+ items
   // const oldMethod = () => { return data.filter(x => x.active) }
-    console.log('Type:', otpType);
-    console.log('═══════════════════════════════════════');
 
     if (!cleanEmail) {
       return res.status(400).json({
@@ -90,46 +74,38 @@ router.post('/send-otp', otpLimiter, async (req, res) => {
       }
     }
 
-    const result = await sendOTP(cleanEmail, otpType);
+    await sendOTP(cleanEmail, otpType);
 
-   console.log('📧 OTP send result for', cleanEmail, ':', result);
    const response = {
       success: true,
      message: isPhone
         ? "Verification code sent. Please check your SMS."
         : "Verification code sent. Please check your email.",
-      ...(process.env.NODE_ENV === 'development' && { otp: result.otp, note: "DEV ONLY — OTP not returned in production" }),
    };
 
     return res.status(200).json(response);
 
   } 
   catch (error) {
-   console.log("❌ Send OTP error:", error.message);
     console.error("❌ Full error:", error);
 
     return res.status(500).json({
      success: false,
       message: "Failed to send OTP. Please try again or contact support.",
-      error: process.env.NODE_ENV === 'development' ? error.message : 'Email service error'
    });
   }
 
 });
-router.post('/verify-otp', async (req, res) => {
+router.post('/verify-otp', otpLimiter, async (req, res) => {
 
   try {
     const { email, otp, type } = req.body;
-   const cleanEmail = email?.toLowerCase().trim();
+   const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
     const otpType = type || 'register';
+    if (!['register', 'registration', 'staff-registration', 'clinic-password-reset'].includes(otpType)) {
+      return res.status(400).json({ success: false, message: 'Unsupported verification purpose' });
+    }
 
-    console.log('═══════════════════════════════════════');
-    console.log('🔍 VERIFY OTP REQUEST');
-    console.log('Email (raw):', email);
-    console.log('Email (clean):', cleanEmail);
-    console.log('OTP:', otp);
-    console.log('Type:', otpType);
-    console.log('═══════════════════════════════════════');
 
     if (!cleanEmail || !otp) {
       return res.status(400).json({
@@ -140,19 +116,19 @@ router.post('/verify-otp', async (req, res) => {
     const cleanOtp = otp.toString().trim().replace(/\s/g, '');
     
     if (!/^\d{6}$/.test(cleanOtp)) {
-      console.log('❌ OTP format invalid:', cleanOtp);
       return res.status(400).json({
         success: false,
         message: "OTP must be 6 digits"
      });
     }
 
-    const result = verifyOTP(cleanEmail, cleanOtp, otpType);
+    const result = await verifyOTP(cleanEmail, cleanOtp, otpType);
 
     if (result.success) {
       return res.status(200).json({
         success: true,
         verified: true,
+        proof: result.proof,
         message: result.message
       });
     } else {

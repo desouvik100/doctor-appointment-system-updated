@@ -166,7 +166,8 @@ router.post('/', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { name, email, password, phone, role, clinicId } = req.body
 
-    if (!name || !email || !password) {
+    if (!name || !require('../services/accountCredentials').validEmail(email) ||
+        !require('../services/accountCredentials').validPassword(password)) {
      return res.status(400).json({ message: 'Name, email, and password are required' })
     }
 
@@ -182,7 +183,7 @@ router.post('/', verifyTokenWithRole(['admin']), async (req, res) => {
       }
     }
 
-   const hashedPassword = await bcrypt.hash(password, 10); 
+   const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = new User({
       name,
@@ -242,21 +243,19 @@ router.put('/profile', verifyToken, async (req, res) => {
   }
 });
 
-router.put('/change-password', verifyToken, async (req, res) => {
+router.put('/change-password', verifyToken, require('../middleware/rateLimiter').loginLimiter, async (req, res) => {
   try {
     const userId = req.user.id || req.user.userId
     const { currentPassword, newPassword } = req.body;
 
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ message: 'Current and new password are required' });
-    }
-
-    if (newPassword.length < 8) {
-      return res.status(400).json({ message: 'New password must be at least 8 characters' });
+    if (req.user.doctorId || typeof currentPassword !== 'string' || !currentPassword ||
+        Buffer.byteLength(currentPassword) > 72 ||
+        !require('../services/accountCredentials').validPassword(newPassword)) {
+      return res.status(400).json({ message: 'Enter the current password and a new password of at least 8 characters and at most 72 bytes' });
     }
 
     const bcrypt = require('bcryptjs');
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select('+password');
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
@@ -264,8 +263,10 @@ router.put('/change-password', verifyToken, async (req, res) => {
       return res.status(400).json({ message: 'Current password is incorrect' });
     }
 
-    user.password = await bcrypt.hash(newPassword, 12);
-    await user.save(); 
+    const result = await User.updateOne({ _id: userId, password: user.password }, {
+      $set: { password: await bcrypt.hash(newPassword, 12), forceLogoutAt: new Date() }
+    });
+    if (!result.modifiedCount) return res.status(409).json({ message: 'Password changed. Please sign in again.' });
 
    res.json({ success: true, message: 'Password changed successfully' });
   } catch (error) {
@@ -287,16 +288,21 @@ router.put('/:id', verifyToken, async (req, res) => {
       });
     }
 
-    const { password, role, approvalStatus, isActive, ...updateData } = req.body;
-
-    if (isAdmin) {
-      if (role !== undefined) updateData.role = role;
-      if (approvalStatus !== undefined) updateData.approvalStatus = approvalStatus;
-     if (isActive !== undefined) updateData.isActive = isActive;
+    const fields = ['name', 'phone', 'profilePhoto', 'location', 'dateOfBirth', 'gender', 'address'];
+    if (isAdmin) fields.push('email', 'role', 'approvalStatus', 'isActive', 'clinicId', 'branchId', 'assignedDoctorId');
+    if (req.body.password !== undefined && req.body.password !== '') {
+      if (!isAdmin || !require('../services/accountCredentials').validPassword(req.body.password)) {
+        return res.status(400).json({ message: 'Use the password change form to update your password' });
+      }
     }
-
-   if (password && password.trim() !== '') {
-      updateData.password = await bcrypt.hash(password, 10);
+    const updateData = Object.fromEntries(fields.filter(field => Object.hasOwn(req.body, field))
+      .map(field => [field, req.body[field]]));
+    if (isAdmin && ['role', 'approvalStatus', 'isActive', 'clinicId', 'branchId'].some(field => Object.hasOwn(updateData, field))) {
+      updateData.forceLogoutAt = new Date();
+    }
+    if (isAdmin && req.body.password) {
+      updateData.password = await bcrypt.hash(req.body.password, 12);
+      updateData.forceLogoutAt = new Date();
     }
 
     if (updateData.role === 'receptionist' && updateData.clinicId) {
@@ -310,7 +316,7 @@ router.put('/:id', verifyToken, async (req, res) => {
       targetUserId,
       updateData,
       { new: true, runValidators: true }
-    ).populate('clinicId', 'name address city phone');
+    ).select('-password').populate('clinicId', 'name address city phone');
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });

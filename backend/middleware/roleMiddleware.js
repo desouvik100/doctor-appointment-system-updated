@@ -1,6 +1,6 @@
 
 
-const jwt = require('jsonwebtoken');
+const jwt = require('../services/jwtTokenService');
 const ROLE_HIERARCHY = {
   superadmin: 100,
   admin: 80,
@@ -23,8 +23,8 @@ const authenticate = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
+    const decoded = await jwt.verifyAccessToken(token);
+    req.user = { ...decoded, id: decoded.sub };
     req.userId = decoded.userId || decoded.id || decoded._id;
     req.userRole = decoded.role || 'patient';
     req.clinicId = decoded.clinicId || null;
@@ -103,7 +103,7 @@ const checkClinicAccess = (clinicIdField = 'clinicId') => {
     }
     const requestedClinicId = req.params[clinicIdField] || 
                               req.body[clinicIdField] || 
-                              req.query[clinicIdField]; 
+                              req.query[clinicIdField];
     if (!requestedClinicId) {
       return next();
     }
@@ -124,7 +124,7 @@ const checkOwnership = (ownerField = 'userId') => {
     if (['superadmin', 'admin'].includes(req.userRole)) {
       return next();
     }
- 
+
     const resourceOwnerId = req.body[ownerField] || req.params[ownerField];
     
     if (resourceOwnerId && resourceOwnerId.toString() !== req.userId.toString()) {

@@ -1,274 +1,130 @@
-
-
 const jwt = require('jsonwebtoken');
-const crypto = require('crypto');
-const tokenBlacklist = new Map();
-const refreshTokenStore = new Map();
-const CONFIG = {
-  ACCESS_TOKEN_EXPIRY: '15m',      
-  REFRESH_TOKEN_EXPIRY: '7d',      
-  ACCESS_TOKEN_EXPIRY_MS: 15 * 60 * 1000,
-  REFRESH_TOKEN_EXPIRY_MS: 7 * 24 * 60 * 60 * 1000,
-  TOKEN_CLEANUP_INTERVAL: 60 * 60 * 1000, 
-  MAX_REFRESH_TOKENS_PER_USER: 5   
+const { createHash, randomBytes } = require('node:crypto');
+const mongoose = require('mongoose');
+const User = require('../models/User');
+const Doctor = require('../models/Doctor');
+
+const issuer = 'healthsync-pro';
+const audience = 'healthsync-api';
+const accessSeconds = 15 * 60;
+const sessionMs = 7 * 24 * 60 * 60 * 1000;
+const sessionSchema = new mongoose.Schema({
+  _id: String,
+  accountId: { type: String, required: true, index: true },
+  claims: mongoose.Schema.Types.Mixed,
+  refreshHash: { type: String, required: true, unique: true },
+  authenticatedAt: Date,
+  expiresAt: { type: Date, expires: 0 }
+});
+const Session = mongoose.model('AuthSession', sessionSchema);
+const opaqueToken = () => randomBytes(32).toString('hex');
+const hash = (token) => createHash('sha256').update(token).digest('hex');
+const validOpaque = (token) => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
+
+function getSigningSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || Buffer.byteLength(secret) < 32 ||
+      /^(?:your[-_]|change[-_]|replace[-_])/.test(secret)) {
+    throw new Error('JWT_SECRET must be at least 32 bytes');
+  }
+  return secret;
+}
+
+function activeSession(filter) {
+  return { ...filter, expiresAt: { $gt: new Date() } };
+}
+
+async function accountClaims(session) {
+  const { claims, accountId, authenticatedAt } = session;
+  const Model = claims.doctorId ? Doctor : User;
+  const account = await Model.findById(accountId)
+    .select('role email clinicId branchId departmentId assignedDoctorId isActive approvalStatus forceLogoutAt')
+    .lean();
+  const role = claims.doctorId ? 'doctor' : account?.role;
+  if (!account || account.isActive === false || role !== claims.role ||
+      (account.forceLogoutAt && account.forceLogoutAt >= authenticatedAt) ||
+      (['doctor', 'clinic', 'receptionist'].includes(role) &&
+       ['pending', 'rejected'].includes(account.approvalStatus))) {
+    throw new jwt.JsonWebTokenError('Account or session is unavailable');
+  }
+  return {
+    ...claims,
+    userId: claims.doctorId ? undefined : accountId,
+    doctorId: claims.doctorId ? accountId : undefined,
+    role,
+    email: account.email,
+    clinicId: account.clinicId?.toString() || null,
+    branchId: account.branchId?.toString() || null,
+    departmentId: account.departmentId?.toString(),
+    assignedDoctorId: account.assignedDoctorId?.toString()
+  };
+}
+
+function issueAccess(session, claims) {
+  return jwt.sign({ ...claims, sid: session._id, type: 'access' }, getSigningSecret(), {
+    algorithm: 'HS256', issuer, audience, subject: session.accountId,
+    expiresIn: accessSeconds, jwtid: opaqueToken()
+  });
+}
+
+async function createSession(claims, authenticatedAt) {
+  const session = {
+    _id: opaqueToken(), accountId: String(claims.doctorId || claims.userId), claims,
+    authenticatedAt, expiresAt: new Date(Date.now() + sessionMs)
+  };
+  const token = issueAccess(session, await accountClaims(session));
+  const refreshToken = opaqueToken();
+  await Session.create({ ...session, refreshHash: hash(refreshToken) });
+  return { token, refreshToken };
+}
+
+async function verifyAccessToken(token) {
+  const decoded = jwt.verify(token, getSigningSecret(), { algorithms: ['HS256'], issuer, audience });
+  if (decoded.type !== 'access' || !validOpaque(decoded.sid) || !decoded.sub || !decoded.exp) {
+    throw new jwt.JsonWebTokenError('Invalid access token');
+  }
+  const session = await Session.findOne(activeSession({ _id: decoded.sid, accountId: decoded.sub })).lean();
+  if (!session) throw new jwt.JsonWebTokenError('Session expired or revoked');
+  return { ...decoded, ...await accountClaims(session) };
+}
+
+async function refreshTokens(refreshToken) {
+  if (!validOpaque(refreshToken)) return null;
+  const filter = activeSession({ refreshHash: hash(refreshToken) });
+  const session = await Session.findOne(filter).lean();
+  if (!session) return null;
+
+  const token = issueAccess(session, await accountClaims(session));
+  const replacement = opaqueToken();
+  const result = await Session.updateOne(filter, { $set: { refreshHash: hash(replacement) } });
+  if (!result.modifiedCount) return null;
+  return { token, accessToken: token, refreshToken: replacement, expiresIn: accessSeconds * 1000 };
+}
+
+async function logout(token, refreshToken) {
+  let filter;
+  if (token) {
+    try {
+      const claims = await verifyAccessToken(token);
+      filter = { _id: claims.sid, accountId: claims.sub };
+    } catch (error) {
+      if (!(error instanceof jwt.JsonWebTokenError)) throw error;
+    }
+  }
+  if (!filter && validOpaque(refreshToken)) filter = { refreshHash: hash(refreshToken) };
+  if (filter) await Session.deleteOne(filter);
+}
+
+async function revokeAllUserTokens(accountId) {
+  await Session.deleteMany({ accountId: String(accountId) });
+}
+
+function getActiveSessions(accountId) {
+  return Session.find(activeSession({ accountId: String(accountId) }))
+    .select('authenticatedAt expiresAt').lean();
+}
+
+module.exports = {
+  getSigningSecret, createSession, verifyAccessToken, refreshTokens,
+  logout, revokeAllUserTokens, getActiveSessions
 };
-
-class JWTTokenService {
-  constructor() {
-    this.accessSecret = process.env.JWT_SECRET;
-    this.refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh';
-    this.startCleanupInterval();
-  }
-
-  generateAccessToken(payload) {
-    const tokenPayload = {
-      userId: payload.userId || payload.id,
-      doctorId: payload.doctorId,
-      role: payload.role,
-      email: payload.email,
-     clinicId: payload.clinicId,
-      branchId: payload.branchId,
-      type: 'access',
-      iat: Math.floor(Date.now() / 1000)
-    };
-
-    return jwt.sign(tokenPayload, this.accessSecret, {
-      expiresIn: CONFIG.ACCESS_TOKEN_EXPIRY,
-      issuer: 'healthsync-pro'
-    });
-  }
-
-  generateRefreshToken(payload) {
-    const tokenId = crypto.randomBytes(32).toString('hex');
-    const userId = payload.userId || payload.id || payload.doctorId;
-
-    const tokenPayload = {
-      userId,
-      tokenId,
-      type: 'refresh',
-      iat: Math.floor(Date.now() / 1000)
-    };
-
-   const token = jwt.sign(tokenPayload, this.refreshSecret, {
-      expiresIn: CONFIG.REFRESH_TOKEN_EXPIRY,
-      issuer: 'healthsync-pro'
-    });
-   this.storeRefreshToken(userId, tokenId, payload);
-
-    return { token, tokenId };
-  }
-
-  generateTokenPair(payload) {
-    const accessToken = this.generateAccessToken(payload);
-    const { token: refreshToken, tokenId } = this.generateRefreshToken(payload);
-
-    return {
-      accessToken,
-      refreshToken,
-      tokenId,
-      expiresIn: CONFIG.ACCESS_TOKEN_EXPIRY_MS,
-      refreshExpiresIn: CONFIG.REFRESH_TOKEN_EXPIRY_MS
-    };
-  }
-
-  verifyAccessToken(token) {
-    try {
-      if (this.isTokenBlacklisted(token)) {
-        return { valid: false, error: 'Token has been revoked' };
-      }
-
-      const decoded = jwt.verify(token, this.accessSecret, {
-        issuer: 'healthsync-pro'
-      });
-
-     if (decoded.type !== 'access') {
-        return { valid: false, error: 'Invalid token type' };
-     }
-
-      return { valid: true, decoded };
-   } catch (error) {
-     if (error.name === 'TokenExpiredError') {
-        return { valid: false, error: 'Token expired', expired: true };
-      }
-      return { valid: false, error: error.message };
-    }
-  }
-
-  async refreshTokens(refreshToken) {
-    try {
-      const decoded = jwt.verify(refreshToken, this.refreshSecret, {
-        issuer: 'healthsync-pro'
-      });
-
-      if (decoded.type !== 'refresh') {
-        return { success: false, error: 'Invalid token type' };
-      }
-      const storedToken = this.getStoredRefreshToken(decoded.userId, decoded.tokenId);
-      if (!storedToken) {
-        return { success: false, error: 'Refresh token not found or revoked' };
-      }
-      this.revokeRefreshToken(decoded.userId, decoded.tokenId);
-      const newTokens = this.generateTokenPair(storedToken.payload);
-
-      return {
-        success: true,
-        ...newTokens
-      };
-    } catch (error) {
-      if (error.name === 'TokenExpiredError') {
-        return { success: false, error: 'Refresh token expired' };
-      }
-      return { success: false, error: error.message };
-    }
-  }
-
-  blacklistToken(token) {
-    try {
-      const decoded = jwt.decode(token);
-      if (!decoded) return false;
-
-      const expiresAt = decoded.exp * 1000;
-      tokenBlacklist.set(token, {
-        blacklistedAt: Date.now(),
-        expiresAt
-      });
-
-      return true;
-    } catch (error) {
-      console.error('Error blacklisting token:', error);
-      return false;
-    }
-  }
-
-  isTokenBlacklisted(token) {
-    return tokenBlacklist.has(token);
-  }
-
-  storeRefreshToken(userId, tokenId, payload) {
-    const userKey = userId.toString();
-    
-    if (!refreshTokenStore.has(userKey)) {
-      refreshTokenStore.set(userKey, new Map());
-   }
-
-    const userTokens = refreshTokenStore.get(userKey);
-    if (userTokens.size >= CONFIG.MAX_REFRESH_TOKENS_PER_USER) {
-      const oldestKey = userTokens.keys().next().value;
-     userTokens.delete(oldestKey);
-    }
-
-    userTokens.set(tokenId, {
-      payload,
-      createdAt: Date.now(),
-      expiresAt: Date.now() + CONFIG.REFRESH_TOKEN_EXPIRY_MS
-    });
-  }
-
-  getStoredRefreshToken(userId, tokenId) {
-   const userKey = userId.toString();
-    const userTokens = refreshTokenStore.get(userKey);
-    
-    if (!userTokens) return null;
-    
-    const token = userTokens.get(tokenId);
-    if (!token || token.expiresAt < Date.now()) {
-      userTokens.delete(tokenId);
-      return null; 
-    }
-
-    return token;
-  }
-
-  revokeRefreshToken(userId, tokenId) {
-    const userKey = userId.toString();
-    const userTokens = refreshTokenStore.get(userKey);
-    
-    if (userTokens) {
-      userTokens.delete(tokenId);
-    }
-  }
- 
-  revokeAllUserTokens(userId) {
-    const userKey = userId.toString();
-    refreshTokenStore.delete(userKey);
-    console.log(`🔒 All tokens revoked for user: ${userId}`);
-  }
-
-  logout(accessToken, refreshToken = null) {
-    this.blacklistToken(accessToken);
-    if (refreshToken) {
-      try {
-        const decoded = jwt.decode(refreshToken);
-        if (decoded && decoded.userId && decoded.tokenId) {
-         this.revokeRefreshToken(decoded.userId, decoded.tokenId);
-        } 
-     } catch (error) {
-        console.error('Error revoking refresh token:', error);
-      }
-    }
-
-    return true;
-  }
-
-  logoutAll(userId, currentAccessToken) {
-    if (currentAccessToken) {
-      this.blacklistToken(currentAccessToken);
-   }
-   this.revokeAllUserTokens(userId);
-
-    return true;
-  }
-
-  cleanup() {
-    const now = Date.now();
-    let cleanedBlacklist = 0;
-    let cleanedRefresh = 0;
-   for (const [token, data] of tokenBlacklist.entries()) {
-      if (data.expiresAt < now) {
-        tokenBlacklist.delete(token);
-        cleanedBlacklist++;
-      }
-    }
-    for (const [userId, userTokens] of refreshTokenStore.entries()) {
-      for (const [tokenId, data] of userTokens.entries()) {
-        if (data.expiresAt < now) {
-          userTokens.delete(tokenId);
-          cleanedRefresh++;
-        }
-      }
-      if (userTokens.size === 0) {
-        refreshTokenStore.delete(userId);
-      }
-    }
-
-    if (cleanedBlacklist > 0 || cleanedRefresh > 0) {
-      console.log(`🧹 Token cleanup: ${cleanedBlacklist} blacklisted, ${cleanedRefresh} refresh tokens removed`);
-    } 
-  }
-
-  startCleanupInterval() {
-    setInterval(() => this.cleanup(), CONFIG.TOKEN_CLEANUP_INTERVAL);
-  }
-
-  getActiveSessions(userId) {
-    const userKey = userId.toString();
-    const userTokens = refreshTokenStore.get(userKey);
-    
-    if (!userTokens) return [];
-
-    const sessions = [];
-    for (const [tokenId, data] of userTokens.entries()) {
-      if (data.expiresAt > Date.now()) {
-        sessions.push({
-          tokenId,
-          createdAt: new Date(data.createdAt),
-          expiresAt: new Date(data.expiresAt),
-          device: data.payload.device || 'Unknown'
-        });
-      }
-    }
-
-    return sessions;
-  }
-}
-module.exports = new JWTTokenService(); 

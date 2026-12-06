@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 // frontend/src/components/AuthPremium.js
 // Premium SaaS Auth Page - Stripe/Notion inspired
 import React, { useState, useEffect } from "react";
@@ -42,6 +43,7 @@ function AuthPremium({ onLogin, onBack }) {
   // OTP verification states
   const [showOtpStep, setShowOtpStep] = useState(false);
   const [otp, setOtp] = useState("");
+  const [registrationProof, setRegistrationProof] = useState('');
   const [otpVerified, setOtpVerified] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const [otpTimer, setOtpTimer] = useState(0);
@@ -106,6 +108,7 @@ function AuthPremium({ onLogin, onBack }) {
       
       if (response.data.success) {
         toast.success("Email verified successfully!");
+        setRegistrationProof(response.data.proof);
         setOtpVerified(true);
         setShowOtpStep(false);
       }
@@ -143,8 +146,8 @@ function AuthPremium({ onLogin, onBack }) {
       toast.error("Please enter valid 6-digit OTP");
       return;
     }
-    if (!newPassword || newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (!newPassword || newPassword.length < 8) {
+      toast.error("Password must be at least 8 characters");
       return;
     }
     setLoading(true);
@@ -249,7 +252,6 @@ function AuthPremium({ onLogin, onBack }) {
     if (!GOOGLE_CLIENT_ID) {
       toast.error('Google Sign-In not configured. Please use email/password login.');
       console.error('❌ REACT_APP_GOOGLE_CLIENT_ID is not set:', GOOGLE_CLIENT_ID);
-      console.error('❌ All env vars:', process.env);
       return;
     }
 
@@ -323,7 +325,6 @@ function AuthPremium({ onLogin, onBack }) {
       console.log('🚀 Requesting access token...');
       tokenClient.requestAccessToken();
     } catch (error) {
-      console.error('❌ Google Sign-In exception:', error);
       toast.error('Google Sign-In failed. Please try email/password login.');
       setSocialLoading(null);
     }
@@ -332,52 +333,16 @@ function AuthPremium({ onLogin, onBack }) {
   // Handle Google access token
   const handleGoogleToken = async (accessToken) => {
     try {
-      // Get user info from Google
-      const userInfoResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` }
-      });
-      
-      if (!userInfoResponse.ok) {
-        throw new Error('Failed to get user info from Google');
-      }
-      
-      const userInfo = await userInfoResponse.json();
-      await processGoogleUser(userInfo);
-    } catch (error) {
-      console.error('Google token error:', error);
-      toast.error('Failed to get user info from Google');
-      setSocialLoading(null);
-    }
-  };
-
-  // Process Google user data
-  const processGoogleUser = async (googleUser) => {
-    try {
-      // Handle both web and native Google Sign-In data formats
-      const email = googleUser.email;
-      const name = googleUser.name || googleUser.given_name + ' ' + (googleUser.family_name || '');
-      const googleId = googleUser.googleId || googleUser.sub || googleUser.id;
-      const profilePhoto = googleUser.profilePhoto || googleUser.picture || googleUser.imageUrl;
-      
-      console.log('📤 Sending Google user data:', { email, name, googleId, hasPhoto: !!profilePhoto });
-      
-      // Try to login or register with Google
-      const response = await axios.post('/api/auth/google-signin', {
-        email,
-        name,
-        googleId,
-        profilePhoto
-      });
+      const response = await axios.post('/api/auth/google-signin', { accessToken });
 
       const userData = {
         ...response.data.user,
         token: response.data.token
       };
-      localStorage.setItem("user", JSON.stringify(userData));
+      authState.setItem("user", JSON.stringify(userData));
       toast.success(`Welcome${response.data.isNewUser ? '' : ' back'}, ${userData.name?.split(' ')[0]}!`);
       onLogin(userData, "patient");
     } catch (error) {
-      console.error('Google sign-in API error:', error);
       toast.error(error.response?.data?.message || 'Google sign-in failed');
     } finally {
       setSocialLoading(null);
@@ -433,7 +398,7 @@ function AuthPremium({ onLogin, onBack }) {
           ...response.data.user,
           token: response.data.token
         };
-        localStorage.setItem("user", JSON.stringify(userData));
+        authState.setItem("user", JSON.stringify(userData));
         toast.success("Welcome back!");
         onLogin(userData, "patient");
       } else {
@@ -453,8 +418,7 @@ function AuthPremium({ onLogin, onBack }) {
           email: formData.email,
           password: formData.password,
           phone: formData.phone,
-          role: 'patient',
-          otpVerified: true
+          proof: registrationProof
         });
         toast.dismiss('wakeup');
         // Combine token with user data for proper storage
@@ -462,13 +426,12 @@ function AuthPremium({ onLogin, onBack }) {
           ...response.data.user,
           token: response.data.token
         };
-        localStorage.setItem("user", JSON.stringify(userData));
+        authState.setItem("user", JSON.stringify(userData));
         toast.success("Account created successfully!");
         onLogin(userData, "patient");
       }
     } catch (error) {
       toast.dismiss('wakeup');
-      console.error('Login error:', error);
       // Handle suspended account
       if (error.response?.status === 403 && error.response?.data?.suspended) {
         toast.error(`Account Suspended: ${error.response?.data?.reason || 'Contact admin for assistance'}`);

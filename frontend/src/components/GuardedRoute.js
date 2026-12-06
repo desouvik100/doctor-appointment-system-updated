@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 /**
  * Guarded Route Component
  * Protects routes based on authentication and role
@@ -35,15 +36,15 @@ export const hasMinRole = (userRole, minRole) => {
 };
 
 /**
- * Get current user from localStorage
+ * Get current user from the current page session
  */
 export const getCurrentUser = () => {
   try {
     // Check all user types
-    const user = localStorage.getItem('user');
-    const admin = localStorage.getItem('admin');
-    const doctor = localStorage.getItem('doctor');
-    const receptionist = localStorage.getItem('receptionist');
+    const user = authState.getItem('user');
+    const admin = authState.getItem('admin');
+    const doctor = authState.getItem('doctor');
+    const receptionist = authState.getItem('receptionist');
 
     if (admin) {
       const parsed = JSON.parse(admin);

@@ -1,16 +1,17 @@
+import authState from '../api/sessionStorage';
 /**
  * useAuth — Authentication state hook
- * Reads from localStorage and provides auth utilities
+ * Reads from the current page session and provides auth utilities
  */
 import { useState, useCallback, useEffect } from 'react';
-import axios from '../api/config';
+import axios, { signOut } from '../api/config';
 import toast from 'react-hot-toast';
 
 const STORAGE_KEYS = ['user', 'admin', 'receptionist', 'doctor'];
 
 const readFromStorage = (key) => {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = authState.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     // Handle nested format { token, user: {...} }
@@ -41,7 +42,7 @@ export const useAuth = () => {
       : userType === 'doctor' ? 'doctor'
       : 'user';
 
-    localStorage.setItem(key, JSON.stringify(userData));
+    authState.setItem(key, JSON.stringify(userData));
 
     switch (key) {
       case 'admin':        setAdmin(userData);        break;
@@ -52,21 +53,19 @@ export const useAuth = () => {
   }, []);
 
   const logout = useCallback(async () => {
-    // Try to call logout API (non-blocking)
     try {
-      await axios.post('/api/auth/logout');
-    } catch { /* ignore */ }
-
-    // Clear all storage
-    STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
-    localStorage.removeItem('doctorToken');
+      await signOut();
+      toast.success('Signed out');
+    } catch {
+      toast.error('Signed out on this tab. Server session revocation could not be confirmed.');
+    }
 
     setUser(null);
     setAdmin(null);
     setReceptionist(null);
     setDoctor(null);
 
-    toast.success('Logged out successfully');
+
   }, []);
 
   const updateCurrentUser = useCallback((updates) => {
@@ -79,7 +78,7 @@ export const useAuth = () => {
     if (!current) return;
 
     const updated = { ...current, ...updates };
-    localStorage.setItem(key, JSON.stringify(updated));
+    authState.setItem(key, JSON.stringify(updated));
 
     switch (key) {
       case 'admin':        setAdmin(updated);        break;

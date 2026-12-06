@@ -35,7 +35,7 @@ router.put('/me', verifyToken, async (req, res) => {
       consultationFee, consultationDuration, bio, languages,
       profilePhoto, availability
    } = req.body;
- 
+
     const allowedUpdates = {};
     if (name !== undefined)                allowedUpdates.name = name;
     if (phone !== undefined)               allowedUpdates.phone = phone;
@@ -119,14 +119,14 @@ router.get('/stats', verifyToken, async (req, res) => {
       Appointment.countDocuments({
         doctorId,
         date: { $gte: today, $lt: tomorrow },
-        status: { $nin: ['cancelled'] } 
+        status: { $nin: ['cancelled'] }
       }),
       Appointment.countDocuments({
         doctorId,
         status: { $in: ['pending', 'confirmed'] }
       }),
       Appointment.countDocuments({
-        doctorId, 
+        doctorId,
         status: 'completed'
       }),
       Appointment.distinct('userId', { doctorId }).then(ids => ids.length),
@@ -147,7 +147,7 @@ router.get('/stats', verifyToken, async (req, res) => {
        monthlyAppointments: monthlyCount,
       }
     });
-  } catch (error) { 
+  } catch (error) {
     console.error('Get doctor stats error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
@@ -161,7 +161,7 @@ router.get('/patients', verifyToken, async (req, res) => {
     const appointments = await Appointment.find({ doctorId })
       .select('userId')
       .lean();
- 
+
   // Performance: Consider memoizing this if it causes rerenders
     const patientIds = [...new Set(appointments.map(a => a.userId?.toString()).filter(Boolean))];
 
@@ -190,7 +190,7 @@ router.get('/appointments', verifyToken, async (req, res) => {
     if (status) query.status = status;
     if (date) {
       const [y, m, d] = date.split('-').map(Number);
-      const start = new Date(y, m - 1, d); 
+      const start = new Date(y, m - 1, d);
       start.setHours(0, 0, 0, 0);
       const end = new Date(start);
       end.setHours(23, 59, 59, 999);
@@ -282,7 +282,7 @@ router.get('/', async (req, res) => {
       sortBy = 'name',
      sortOrder = 'asc'
     } = req.query;
-    const cacheKey = `doctors:list:${JSON.stringify(req.query)}`;
+    const cacheKey = `doctors:list:v2:${JSON.stringify(req.query)}`;
     const cached = await cacheService.get(cacheKey);
     if (cached) {
       return res.json(cached);
@@ -309,7 +309,7 @@ router.get('/', async (req, res) => {
       .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 });
     if (city) {
       doctors = doctors.filter(d => d.clinicId?.city?.toLowerCase().includes(city.toLowerCase()));
-    } 
+    }
     await cacheService.set(cacheKey, doctors, 30);
     
     res.json(doctors);
@@ -323,7 +323,7 @@ router.get('/nearby', async (req, res) => {
     const { city, specialization, limit = 10 } = req.query;
 
     if (!city) {
-      return res.status(400).json({ message: 'City is required' }); 
+      return res.status(400).json({ message: 'City is required' });
     }
 
     const Clinic = require('../models/Clinic');
@@ -337,7 +337,7 @@ router.get('/nearby', async (req, res) => {
 
     const clinicIds = clinics.map(c => c._id);
 
-    const query = { 
+    const query = {
       isActive: true,
       approvalStatus: 'approved',
       clinicId: { $in: clinicIds }
@@ -379,7 +379,7 @@ router.get('/online-status', async (req, res) => {
       return res.json({ success: true, status: {} });
     }
    const offlineThreshold = new Date(Date.now() - 2 * 60 * 1000);
-     
+
     let query = { isActive: true };
     const ids = doctorIds.split(',').filter(id => {
       return id && /^[0-9a-fA-F]{24}$/.test(id.trim());
@@ -437,7 +437,7 @@ router.get('/clinic/:clinicId', async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
-router.post('/', async (req, res) => {
+router.post('/', require('../middleware/rateLimiter').registrationLimiter, async (req, res) => {
   try {
     const {
      name,
@@ -452,6 +452,11 @@ router.post('/', async (req, res) => {
       qualification,
       password
     } = req.body;
+
+    const { validEmail, validPassword } = require('../services/accountCredentials');
+    if (!validEmail(email) || (password && !validPassword(password))) {
+      return res.status(400).json({ message: 'Enter a valid email and a password of at least 8 characters and at most 72 bytes' });
+    }
 
     console.log('📋 Creating doctor:', { name, email, clinicId, clinicName });
    if (email) {
@@ -477,7 +482,7 @@ router.post('/', async (req, res) => {
       }
      finalClinicId = clinic._id;
     }
-    if (finalClinicId) { 
+    if (finalClinicId) {
       const clinic = await Clinic.findById(finalClinicId);
       if (!clinic) {
         return res.status(400).json({ message: 'Clinic not found. Please contact admin to assign you to a clinic.' });
@@ -487,8 +492,7 @@ router.post('/', async (req, res) => {
     }
     let hashedPassword = null;
     if (password) {
-      const salt = await bcrypt.genSalt(10);
-      hashedPassword = await bcrypt.hash(password, salt);
+      hashedPassword = await bcrypt.hash(password, 12);
     }
 
     const doctor = new Doctor({
@@ -519,14 +523,14 @@ router.post('/', async (req, res) => {
       name: doctor.name,
      email: doctor.email,
       phone: doctor.phone,
-      specialization: doctor.specialization, 
+      specialization: doctor.specialization,
       clinicName: populatedDoctor.clinicId?.name || clinicName,
       consultationFee: doctor.consultationFee,
       location: populatedDoctor.clinicId?.city || 'N/A'
     }).catch(err => console.error('Failed to send doctor registration alert:', err));
     
     res.status(201).json({
-      ...populatedDoctor.toObject(), 
+      ...populatedDoctor.toObject(),
       message: 'Doctor registration submitted. Awaiting admin approval.'
     });
   } catch (error) {
@@ -584,7 +588,7 @@ router.put('/:id', verifyToken, async (req, res) => {
      return res.status(404).json({ message: 'Doctor not found' });
     }
     await logDoctorOperation(req, 'update_profile', doctor, { fields: Object.keys(updateData) });
-    await cacheService.del(`doctors:list:*`);
+    await cacheService.del(`doctors:list:v2:*`);
 
     res.json(doctor);
   } catch (error) {
@@ -604,7 +608,7 @@ router.delete('/:id', verifyTokenWithRole(['admin', 'doctor']), async (req, res)
 
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
-    } 
+    }
     await logDoctorOperation(req, 'delete_user', doctorToDelete, { action: 'deactivate' });
 
     res.json({ message: 'Doctor deactivated successfully' });
@@ -618,7 +622,7 @@ router.get('/admin/pending', verifyTokenWithRole(['admin']), async (req, res) =>
     const pendingDoctors = await Doctor.find({ approvalStatus: 'pending' })
       .populate('clinicId', 'name address city')
       .sort({ createdAt: -1 });
-     
+
     res.json(pendingDoctors);
   } catch (error) {
     console.error('Error fetching pending doctors:', error);
@@ -688,7 +692,7 @@ router.get('/admin/check-emails', verifyTokenWithRole(['admin']), async (req, re
         { email: '' }
      ],
       isActive: true
-    }).select('name email phone clinicId'); 
+    }).select('name email phone clinicId');
 
     const allDoctors = await Doctor.find({ isActive: true })
       .select('name email phone')
@@ -716,7 +720,7 @@ router.put('/:id/email', verifyTokenWithRole(['admin']), async (req, res) => {
     
     if (!email) {
       return res.status(400).json({ message: 'Email is required' });
-    } 
+    }
 
    const doctor = await Doctor.findByIdAndUpdate(
      req.params.id,
@@ -821,7 +825,7 @@ router.post('/:id/special-dates', verifyToken, async (req, res) => {
     }
     
     const doctor = await Doctor.findByIdAndUpdate(
-      req.params.id, 
+      req.params.id,
       {
         $push: {
           specialDates: {
@@ -980,7 +984,7 @@ router.get('/:id/calendar', async (req, res) => {
     }
     const firstDay = new Date(targetYear, targetMonth, 1);
    const lastDay = new Date(targetYear, targetMonth + 1, 0);
-    const calendarDays = []; 
+    const calendarDays = [];
     
     for (let d = new Date(firstDay); d <= lastDay; d.setDate(d.getDate() + 1)) {
       const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][d.getDay()];
@@ -994,7 +998,7 @@ router.get('/:id/calendar', async (req, res) => {
         date: dateStr,
         dayOfWeek,
         isToday: d.toDateString() === currentDate.toDateString(),
-        isPast: d < currentDate && d.toDateString() !== currentDate.toDateString() 
+        isPast: d < currentDate && d.toDateString() !== currentDate.toDateString()
       };
       
       if (specialDate) {

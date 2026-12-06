@@ -118,7 +118,7 @@ const doctorSchema = new mongoose.Schema(
       }]
     }],
     consultationSettings: { 
-      virtualConsultationEnabled: { type: Boolean, default: true }, 
+      virtualConsultationEnabled: { type: Boolean, default: true },
       inClinicConsultationEnabled: { type: Boolean, default: true },
       virtualConsultationFee: { type: Number, default: null }, 
       slotDuration: {  type: Number, default: 15 }, 
@@ -167,7 +167,7 @@ const doctorSchema = new mongoose.Schema(
     forceLogoutAt: {
       type: Date,
       default: null
-    }, 
+    },
     rating: { 
       type: Number,
       default: 0,
@@ -218,6 +218,7 @@ const doctorSchema = new mongoose.Schema(
       trim: true
     },
     password: {
+      select: false,
       type: String,
       default: null
     },
@@ -272,7 +273,7 @@ const doctorSchema = new mongoose.Schema(
       pausedUntil: {  type: Date, default: null },
       clinicPausedUntil: {  type: Date, default: null },
       onlinePausedAt: {  type: Date, default: null },
-      clinicPausedAt: { type: Date, default: null } 
+      clinicPausedAt: { type: Date, default: null }
     },
     blockedDays: [{ 
       date: {  type: Date, required: true },
@@ -293,7 +294,7 @@ const doctorSchema = new mongoose.Schema(
 );
 doctorSchema.index({ email: 1 });
 doctorSchema.index({  specialization: 1, isActive: 1 });
-doctorSchema.index({ clinicId: 1, isActive: 1 }); 
+doctorSchema.index({ clinicId: 1, isActive: 1 });
 doctorSchema.index({ approvalStatus: 1, isActive: 1 });
 doctorSchema.index({  rating: -1 });
 doctorSchema.index({ consultationFee: 1 });
@@ -301,5 +302,14 @@ doctorSchema.index({  availability: 1, isActive: 1 });
 doctorSchema.index({ isOnline: 1, lastActiveAt: -1 });
 doctorSchema.index({ createdAt: -1 });
 doctorSchema.index({  name: 'text', specialization: 'text', qualification: 'text' });
+
+for (const format of ['toJSON', 'toObject']) {
+  doctorSchema.set(format, {
+    transform(_document, output) {
+      delete output.password;
+      return output;
+    }
+  });
+}
 
 module.exports = mongoose.model('Doctor', doctorSchema)

@@ -1,3 +1,5 @@
+import authState, { clearAuthState } from './api/sessionStorage';
+import { signOut } from './api/config';
 import React, { useState, useEffect, useCallback, Suspense } from "react";
 import './simple-scroll-fix.css';
 import './index.css';
@@ -245,46 +247,46 @@ function App() {
   useEffect(() => {
     const isValidObject = (obj, keys) => obj && typeof obj === "object" && keys.every((k) => k in obj);
     const parseAndSet = (key, setter, keys) => {
-      const raw = localStorage.getItem(key);
+      const raw = authState.getItem(key);
       if (!raw) return;
       try {
         let parsed = JSON.parse(raw);
         // Handle nested user object format: { token, user: {...} }
         if (parsed.user && typeof parsed.user === 'object') {
           parsed = { ...parsed.user, token: parsed.token };
-          localStorage.setItem(key, JSON.stringify(parsed)); // Update to flat format
+          authState.setItem(key, JSON.stringify(parsed)); // Update to flat format
         }
         if (isValidObject(parsed, keys)) {
           setter(parsed);
         } else {
-          localStorage.removeItem(key);
+          authState.removeItem(key);
         }
       } catch {
-        localStorage.removeItem(key);
+        authState.removeItem(key);
       }
     };
 
     let hasValidUser = false;
     
     const tryParse = (key, setter, keys) => {
-      const raw = localStorage.getItem(key);
+      const raw = authState.getItem(key);
       if (!raw) return false;
       try {
         let parsed = JSON.parse(raw);
         // Handle nested user object format: { token, user: {...} }
         if (parsed.user && typeof parsed.user === 'object') {
           parsed = { ...parsed.user, token: parsed.token };
-          localStorage.setItem(key, JSON.stringify(parsed)); // Update to flat format
+          authState.setItem(key, JSON.stringify(parsed)); // Update to flat format
         }
         if (isValidObject(parsed, keys)) {
           setter(parsed);
           return true;
         } else {
-          localStorage.removeItem(key);
+          authState.removeItem(key);
           return false;
         }
       } catch {
-        localStorage.removeItem(key);
+        authState.removeItem(key);
         return false;
       }
     };
@@ -350,6 +352,10 @@ function App() {
   }, [user, admin, receptionist, doctor, toggleDarkMode, setCurrentView]);
 
   const handleLogin = (userData, userType) => {
+    setUser(null);
+    setAdmin(null);
+    setReceptionist(null);
+    setDoctor(null);
     if (userType === 'admin') {
       setAdmin(userData);
     } else if (userType === 'receptionist') {
@@ -363,18 +369,20 @@ function App() {
     addNotification(`Welcome ${userData.name}!`, 'success');
   };
 
-  const handleLogoutAll = () => {
+  const handleLogoutAll = async () => {
+    try {
+      await signOut();
+      toast.success('Signed out');
+    } catch {
+      toast.error('Signed out on this tab. Server session revocation could not be confirmed.');
+    }
+    clearAuthState();
     setUser(null);
     setAdmin(null);
     setReceptionist(null);
     setDoctor(null);
-    localStorage.removeItem("user");
-    localStorage.removeItem("admin");
-    localStorage.removeItem("receptionist");
-    localStorage.removeItem("doctor");
-    localStorage.removeItem("doctorToken");
     setCurrentView("landing", true); // Replace history on logout
-    toast.success('Logged out successfully');
+
   };
 
   // Smooth scroll to section

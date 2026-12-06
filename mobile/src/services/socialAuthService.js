@@ -42,7 +42,7 @@ export const signInWithGoogle = async () => {
     
     return { token, user: userData, isNewUser: response.data.isNewUser };
   } catch (error) {
-    console.error('Google Sign-In error:', error);
+    console.error('Google sign-in failed', error.code || error.name);
     console.error('Error code:', error.code);
     console.error('Error message:', error.message);
     if (error.code) {

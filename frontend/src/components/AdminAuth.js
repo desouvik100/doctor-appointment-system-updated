@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState } from "react";
 import axios from "../api/config";
 import "./AdminAuth.css";
@@ -27,17 +28,15 @@ function AdminAuth({ onLogin, onBack }) {
     try {
       console.log('Admin login attempt:', formData.email);
       const response = await axios.post("/api/auth/admin/login", formData);
-      console.log('Admin login response:', response.data);
       
       // Store both user data and token
       const adminData = {
         ...response.data.user,
         token: response.data.token
       };
-      localStorage.setItem("admin", JSON.stringify(adminData));
+      authState.setItem("admin", JSON.stringify(adminData));
       onLogin(adminData, "admin");
     } catch (error) {
-      console.error('Admin login error:', error.response?.data || error.message);
       if (error.response?.status === 403 && error.response?.data?.suspended) {
         setError(`Account Suspended: ${error.response?.data?.reason || 'Contact system administrator'}`);
       } else {

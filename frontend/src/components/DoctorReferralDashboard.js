@@ -1,3 +1,4 @@
+import { getCredentials } from '../api/sessionStorage';
 import React, { useState, useEffect, useCallback } from 'react';
 import API_BASE_URL from '../api/config';
 import toast from 'react-hot-toast';
@@ -14,9 +15,7 @@ const DoctorReferralDashboard = ({ doctor, onClose }) => {
 
   const fetchData = useCallback(async () => {
     try {
-      const token = localStorage.getItem('doctorToken') || localStorage.getItem('doctor');
-      const parsed = JSON.parse(token);
-      const authToken = parsed.token || parsed;
+      const authToken = getCredentials()?.token;
       
       const headers = { 'Authorization': `Bearer ${authToken}` };
       
@@ -53,9 +52,7 @@ const DoctorReferralDashboard = ({ doctor, onClose }) => {
 
   const shareOnWhatsApp = async () => {
     try {
-      const token = localStorage.getItem('doctorToken') || localStorage.getItem('doctor');
-      const parsed = JSON.parse(token);
-      const authToken = parsed.token || parsed;
+      const authToken = getCredentials()?.token;
       
       const response = await fetch(`${API_BASE_URL}/api/doctor-referral/share-code`, {
         headers: { 'Authorization': `Bearer ${authToken}` }

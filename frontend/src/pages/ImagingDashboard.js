@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 /**
  * Imaging Dashboard Page
  * Main entry point for DICOM viewer and imaging features
@@ -42,7 +43,7 @@ const ImagingDashboard = ({ user, onBack, patientId: propPatientId, studyId: pro
       
       setIsLoading(true);
       try {
-        const token = localStorage.getItem('token') || user?.token;
+        const token = authState.getItem('token') || user?.token;
         const response = await fetch(`/api/imaging/patients/${patientId}/studies`, {
           headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         });
@@ -131,7 +132,7 @@ const ImagingDashboard = ({ user, onBack, patientId: propPatientId, studyId: pro
   // Handle report save
   const handleReportSave = useCallback(async (reportData) => {
     try {
-      const token = localStorage.getItem('token') || user?.token;
+      const token = authState.getItem('token') || user?.token;
       const response = await fetch('/api/imaging/reports', {
         method: 'POST',
         headers: { 
@@ -320,7 +321,7 @@ const ImagingDashboard = ({ user, onBack, patientId: propPatientId, studyId: pro
               onUploadComplete={async (data) => {
                 // Refresh studies list after upload
                 try {
-                  const token = localStorage.getItem('token') || user?.token;
+                  const token = authState.getItem('token') || user?.token;
                   const response = await fetch(`/api/imaging/patients/${patientId}/studies`, {
                     headers: token ? { 'Authorization': `Bearer ${token}` } : {}
                   });

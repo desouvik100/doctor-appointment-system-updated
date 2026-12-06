@@ -8,6 +8,7 @@ const rateLimit = require('express-rate-limit');
 const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec } = require('./config/swagger');
 require('dotenv').config();
+require('./services/jwtTokenService').getSigningSecret();
 const { initializeScheduler } = require('./services/appointmentScheduler');
 const { initializeMedicineReminders } = require('./services/medicineReminderService');
 const { initializeScheduledEmails } = require('./services/adminEmailService');
@@ -26,8 +27,15 @@ if (process.env.JWT_SECRET === 'fallback_secret') {
   console.error('❌ FATAL: JWT_SECRET is set to the insecure default value. Please set a strong secret.');
   process.exit(1);
 }
- 
+
 const app = express();
+const proxyHops = process.env.TRUST_PROXY_HOPS;
+if (proxyHops !== undefined) {
+  if (!/^[0-9]+$/.test(proxyHops) || !Number.isSafeInteger(Number(proxyHops))) {
+    throw new Error('TRUST_PROXY_HOPS must be a non-negative integer');
+  }
+  app.set('trust proxy', Number(proxyHops));
+}
 const server = http.createServer(app);
 app.use(helmet({
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
@@ -96,7 +104,7 @@ app.use((req, res, next) => {
       record.count = 1;
      record.resetTime = now + RATE_LIMIT_WINDOW;
     } else {
-      record.count++; 
+      record.count++;
       if (record.count > RATE_LIMIT_MAX) {
         return res.status(429).json({ 
           message: 'Too many requests. Please try again later.',
@@ -194,7 +202,7 @@ const connectDB = async (retryCount = 0) => {
       return;
     }
    const delay = Math.min(5000 * (retryCount + 1), 30000);
-    console.error(`MongoDB connection error (attempt ${retryCount + 1}/${MAX_RETRIES}):`, error.message); 
+    console.error(`MongoDB connection error (attempt ${retryCount + 1}/${MAX_RETRIES}):`, error.message);
     console.log(`Retrying in ${delay / 1000}s...`);
     setTimeout(() => connectDB(retryCount + 1), delay);
   }
@@ -209,66 +217,6 @@ mongoose.connection.on('error', (err) => {
 connectDB();
 const { checkBlockedIP } = require('./middleware/securityMiddleware');
 app.use('/api', checkBlockedIP);
-app.use('/api', async (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return next(); 
-    }
-
-    const jwt = require('jsonwebtoken');
-    const token = authHeader.split(' ')[1];
-    
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const userId = decoded.userId || decoded.doctorId || decoded.id;
-      const tokenIssuedAt = decoded.iat ? new Date(decoded.iat * 1000) : null;
-      
-      if (userId) {
-        const User = require('./models/User');
-        const Doctor = require('./models/Doctor');
-        
-        let userRecord = null;
-        
-        if (decoded.doctorId) {
-          userRecord = await Doctor.findById(decoded.doctorId).select('isActive suspendReason forceLogoutAt').lean();
-        } else {
-          userRecord = await User.findById(userId).select('isActive suspendReason forceLogoutAt').lean();
-        }
-        
-        if (userRecord) {
-          if (userRecord.isActive === false) {
-            console.log(`🚫 Blocked suspended user: ${userId}`);
-            return res.status(403).json({
-              success: false,
-              message: 'Your account has been suspended',
-              reason: userRecord.suspendReason || 'Contact admin for more information',
-              suspended: true
-            });
-          }
-          if (userRecord.forceLogoutAt && tokenIssuedAt) {
-           const forceLogoutTime = new Date(userRecord.forceLogoutAt);
-            if (forceLogoutTime > tokenIssuedAt) {
-              console.log(`🔒 Force logout: Token issued at ${tokenIssuedAt.toISOString()}, force logout at ${forceLogoutTime.toISOString()}`);
-              return res.status(401).json({
-                success: false,
-                message: 'Your session has been terminated. Please log in again.',
-                forceLogout: true
-              });
-            }
-          }
-       }
-     }
-    } catch (jwtError) {
-    }
-    
-   next();
-  } catch (error) {
-    console.error('Security check middleware error:', error);
-    next(); 
-  // XXX needs optimization
-  }
-});
 app.use('/api', securityMonitor);
 app.use('/api/auth', trackFailedLogin);
 
@@ -285,7 +233,7 @@ app.get('/api/openapi.json', (req, res) => {
 
 console.log('📚 Swagger docs available at /api/docs');
 console.log('📄 OpenAPI JSON spec at /api/openapi.json');
-app.get('/api/health', async (req, res) => { 
+app.get('/api/health', async (req, res) => {
   const dbState = mongoose.connection.readyState;
   const dbStates = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
   let cacheStatus = 'unknown';
@@ -334,7 +282,7 @@ app.use('/api/reviews', require('./routes/reviewRoutes'));
 app.use('/api/prescriptions', require('./routes/prescriptionRoutes'));
 app.use('/api/favorites', require('./routes/favoritesRoutes'));
 app.use('/api/health', require('./routes/healthRoutes'));
-app.use('/api/notifications', require('./routes/notificationRoutes')); 
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/lab-reports', require('./routes/labReportRoutes'));
 app.use('/api/medicines', require('./routes/medicineRoutes'));
 app.use('/api/ambulance', require('./routes/ambulanceRoutes'));
@@ -376,21 +324,21 @@ app.use('/api/emr-advanced', require('./routes/emrAdvancedRoutes'));
 app.use('/api/imaging', require('./routes/imagingRoutes')); 
 app.use('/api/family-wallet', require('./routes/familyWalletRoutes')); 
 app.use('/api/health-reminders', require('./routes/healthReminderRoutes')); 
-app.use('/api/emergency-sos', require('./routes/emergencySOSRoutes'));  
+app.use('/api/emergency-sos', require('./routes/emergencySOSRoutes'));
 app.use('/api/offline-queue', require('./routes/offlineQueueRoutes')); 
 app.use('/api/doctor-referral', require('./routes/doctorReferralRoutes')); 
 app.use('/api/audit', require('./routes/auditRoutes')); 
 app.use('/api/balance-sheet', require('./routes/balanceSheetRoutes')); 
 app.use('/api/coupons', require('./routes/couponRoutes')); 
 app.use('/api/medical-files', require('./routes/medicalFileRoutes')); 
-app.use('/api/upload', require('./routes/uploadRoutes'));  
+app.use('/api/upload', require('./routes/uploadRoutes'));
 app.use('/api/drugs', require('./routes/drugInteractionRoutes')); 
 app.use('/api/pdf', require('./routes/pdfRoutes')); 
 app.use('/api/smart-alerts', require('./routes/smartAlertRoutes')); 
 app.use('/api/e-prescribe', require('./routes/ePrescribingRoutes')); 
 app.use('/api/schedule', require('./routes/scheduleRoutes')); 
 app.use('/api/pharmacy', require('./routes/pharmacyRoutes')); 
-app.use('/api/clinic-billing', require('./routes/billingRoutes'));  
+app.use('/api/clinic-billing', require('./routes/billingRoutes'));
 app.use('/api/staff-schedule', require('./routes/staffScheduleRoutes')); 
 app.use('/api/clinic-analytics', require('./routes/clinicAnalyticsRoutes')); 
 app.use('/api/advanced-queue', require('./routes/advancedQueueRoutes')); 
@@ -522,7 +470,7 @@ app.get('/terms', (req, res) => {
     </body>
     </html>
   `);
-}); 
+});
 app.get('/api/privacy', (req, res) => {
   res.send(`
     <!DOCTYPE html>
@@ -557,7 +505,7 @@ app.get('/api/delete-data', (req, res) => {
         <li>Click "Delete My Account"</li>
         <li>Confirm the deletion request</li>
       </ol>
-      <p>Alternatively, email us at support@healthsyncpro.in with subject "Data Deletion Request"</p> 
+      <p>Alternatively, email us at support@healthsyncpro.in with subject "Data Deletion Request"</p>
       <p>We will process your request within 30 days.</p>
     </body>
     </html>

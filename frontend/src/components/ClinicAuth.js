@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect } from "react";
 import axios from "../api/config";
 
@@ -87,6 +88,7 @@ function ClinicAuth({ onLogin, onBack }) {
   const [forgotOtp, setForgotOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [forgotProof, setForgotProof] = useState('');
   const [forgotStep, setForgotStep] = useState(1);
   const [forgotLoading, setForgotLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState(null);
@@ -186,7 +188,7 @@ function ClinicAuth({ onLogin, onBack }) {
       const res = await axios.post("/api/otp/verify-otp", { email: formData.email.toLowerCase().trim(), otp: otp.toString().trim(), type: 'staff-registration' });
       if (res.data.verified) {
         try {
-          await axios.post("/api/auth/receptionist/register", { ...formData, emailVerified: true });
+          await axios.post("/api/auth/receptionist/register", { ...formData, proof: res.data.proof });
           setSuccess("Registration submitted! Please wait for admin approval within 24-48 hours.");
           resetForm(); setShowOtpVerification(false); setOtp(""); setOtpSent(false);
           setTimeout(() => { setIsLogin(true); setSuccess(""); }, 5000);
@@ -229,10 +231,9 @@ function ClinicAuth({ onLogin, onBack }) {
         callback: async (r) => {
           if (r.access_token) {
             try {
-              const info = await (await fetch('https://www.googleapis.com/oauth2/v2/userinfo', { headers: { Authorization: `Bearer ${r.access_token}` } })).json();
-              const res = await axios.post('/api/auth/clinic/google-signin', { email: info.email, name: info.name, googleId: info.sub || info.id, profilePhoto: info.picture });
+              const res = await axios.post('/api/auth/clinic/google-signin', { accessToken: r.access_token });
               const userData = { ...res.data.user, token: res.data.token };
-              localStorage.setItem("receptionist", JSON.stringify(userData));
+              authState.setItem("receptionist", JSON.stringify(userData));
               setSuccess(`Welcome, ${res.data.user.name?.split(' ')[0]}!`);
               setTimeout(() => onLogin(userData), 500);
             } catch (e) { setError(e.response?.data?.message || 'Google sign-in failed'); }
@@ -249,7 +250,7 @@ function ClinicAuth({ onLogin, onBack }) {
     if (!validateEmail(forgotEmail)) { setError("Enter a valid email"); return; }
     setForgotLoading(true); setError("");
     try {
-      const res = await axios.post("/api/otp/send-otp", { email: forgotEmail, type: 'password-reset' });
+      const res = await axios.post("/api/otp/send-otp", { email: forgotEmail, type: 'clinic-password-reset' });
       setForgotStep(2); setSuccess("OTP sent to your email");
     } catch (e) { setError(e.response?.data?.message || "Failed to send OTP."); }
     finally { setForgotLoading(false); }
@@ -259,8 +260,8 @@ function ClinicAuth({ onLogin, onBack }) {
     if (!forgotOtp || forgotOtp.length !== 6) { setError("Enter a valid 6-digit OTP"); return; }
     setForgotLoading(true); setError("");
     try {
-      const res = await axios.post("/api/otp/verify-otp", { email: forgotEmail, otp: forgotOtp, type: 'password-reset' });
-      if (res.data.verified) { setForgotStep(3); setSuccess("OTP verified. Set your new password."); }
+      const res = await axios.post("/api/otp/verify-otp", { email: forgotEmail, otp: forgotOtp, type: 'clinic-password-reset' });
+      if (res.data.verified) { setForgotProof(res.data.proof); setForgotStep(3); setSuccess("OTP verified. Set your new password."); }
     } catch (e) { setError(e.response?.data?.message || "Invalid OTP"); }
     finally { setForgotLoading(false); }
   };
@@ -270,7 +271,7 @@ function ClinicAuth({ onLogin, onBack }) {
     if (newPassword !== confirmNewPassword) { setError("Passwords do not match"); return; }
     setForgotLoading(true); setError("");
     try {
-      const res = await axios.post("/api/auth/clinic/reset-password", { email: forgotEmail.toLowerCase().trim(), newPassword });
+      const res = await axios.post("/api/auth/clinic/reset-password", { email: forgotEmail.toLowerCase().trim(), proof: forgotProof, newPassword });
       if (res.data.success) {
         setSuccess("Password reset! You can now login."); setShowForgotPassword(false); setForgotStep(1);
         setForgotEmail(""); setForgotOtp(""); setNewPassword(""); setConfirmNewPassword("");
@@ -305,7 +306,7 @@ function ClinicAuth({ onLogin, onBack }) {
         const res = await axios.post("/api/auth/clinic/login", { email: formData.email, password: formData.password });
         clearTimeout(wakeUpTimer);
         const userData = { ...res.data.user, token: res.data.token };
-        localStorage.setItem("receptionist", JSON.stringify(userData));
+        authState.setItem("receptionist", JSON.stringify(userData));
         onLogin(userData);
       } else {
         clearTimeout(wakeUpTimer);

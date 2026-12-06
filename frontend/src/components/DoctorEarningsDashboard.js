@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -19,7 +20,7 @@ const DoctorEarningsDashboard = ({ doctorId }) => {
   const fetchEarningsData = useCallback(async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('doctorToken') || localStorage.getItem('token');
+      const token = authState.getItem('doctorToken') || authState.getItem('token');
       const headers = { Authorization: `Bearer ${token}` };
 
       const [earningsRes, payoutsRes, pendingRes] = await Promise.all([
@@ -50,7 +51,7 @@ const DoctorEarningsDashboard = ({ doctorId }) => {
 
   const handleExportCSV = async () => {
     try {
-      const token = localStorage.getItem('doctorToken') || localStorage.getItem('token');
+      const token = authState.getItem('doctorToken') || authState.getItem('token');
       const response = await axios.get(
         `${API_URL}/commission/reports/doctor/${doctorId}/export`,
         {

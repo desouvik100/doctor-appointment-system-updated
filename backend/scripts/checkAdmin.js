@@ -8,7 +8,7 @@ const checkAdmin = async () => {
     await mongoose.connect(process.env.MONGODB_URI);
    console.log('✅ Connected to MongoDB');
     const adminEmail = 'admin@healthsyncpro.in';
-    const admin = await User.findOne({ email: adminEmail });
+    const admin = await User.findOne({ email: adminEmail }).select('+password');
     
     if (admin) {
       console.log('✅ Admin user found!');
@@ -33,7 +33,7 @@ const checkAdmin = async () => {
     
   } catch (err) {
     console.error('❌ Error:', error.message);
-    process.exit(1); 
+    process.exit(1);
   }
 };
 checkAdmin()

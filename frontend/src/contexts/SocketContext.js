@@ -1,3 +1,4 @@
+import { getCredentials } from '../api/sessionStorage';
 /**
  * Socket Context - Real-time WebSocket connection for React Web
  * 
@@ -80,15 +81,10 @@ export const useSocket = () => {
 };
 
 /**
- * Get auth token from localStorage
+ * Get auth token from the current page session
  */
 const getAuthToken = () => {
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
-  const admin = JSON.parse(localStorage.getItem('admin') || '{}');
-  const receptionist = JSON.parse(localStorage.getItem('receptionist') || '{}');
-  const doctor = JSON.parse(localStorage.getItem('doctor') || '{}');
-  
-  return user.token || admin.token || receptionist.token || doctor.token || null;
+  return getCredentials()?.token ?? null;
 };
 
 /**
@@ -311,21 +307,17 @@ export const SocketProvider = ({ children }) => {
     };
   }, []);
 
-  // Listen for auth changes
   useEffect(() => {
-    const handleStorageChange = (e) => {
-      if (['user', 'admin', 'receptionist', 'doctor'].includes(e.key)) {
-        const token = getAuthToken();
-        if (token && !isConnected && !isConnecting) {
-          connect();
-        } else if (!token && isConnected) {
-          disconnect();
-        }
+    const syncSocket = () => {
+      const token = getAuthToken();
+      if (token && !isConnected && !isConnecting) {
+        connect();
+      } else if (!token && (isConnected || isConnecting)) {
+        disconnect();
       }
     };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener('healthsync:session', syncSocket);
+    return () => window.removeEventListener('healthsync:session', syncSocket);
   }, [isConnected, isConnecting, connect, disconnect]);
 
   const value = {

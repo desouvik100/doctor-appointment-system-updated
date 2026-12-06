@@ -7,7 +7,7 @@ setInterval(() => {
       rateLimitStore.delete(key);
     }
   }
-}, 5 * 60 * 1000);
+}, 5 * 60 * 1000).unref();
 
 const createRateLimiter = (options = {}) => {
   const {
@@ -72,22 +72,16 @@ const createRateLimiter = (options = {}) => {
   };
 };
 
-const loginLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,  
-  maxRequests: 5,             
-  message: 'Too many login attempts. Please try again after 15 minutes.',
-  keyGenerator: (req) => `login:${req.ip}:${req.body?.email || 'unknown'}`,
-  skipSuccessfulRequests: true,
-  onLimitReached: (req) => {
-    console.warn(`🚨 Login rate limit reached: IP=${req.ip}, Email=${req.body?.email}`);
-  }
+const authRateLimiter = require('./authRateLimiter');
+
+const loginLimiter = authRateLimiter({
+  scope: 'login', windowMs: 15 * 60000, perIdentity: 5, perIp: 50, refundSuccess: true,
+  message: 'Too many sign-in attempts. Please try again later.'
 });
- 
-const otpLimiter = createRateLimiter({
-  windowMs: 60 * 1000,       
-  maxRequests: 3,             
-  message: 'Too many OTP requests. Please wait before requesting again.',
-  keyGenerator: (req) => `otp:${req.ip}:${req.body?.phone || req.body?.email || 'unknown'}`
+
+const otpLimiter = authRateLimiter({
+  scope: 'otp', windowMs: 60000, perIdentity: 8, perIp: 40,
+  message: 'Too many verification requests. Please try again later.'
 });
 
 const bookingLimiter = createRateLimiter({
@@ -111,11 +105,9 @@ const paymentLimiter = createRateLimiter({
   keyGenerator: (req) => `payment:${req.userId || req.ip}`
 });
 
-const registrationLimiter = createRateLimiter({
-  windowMs: 60 * 60 * 1000,  
-  maxRequests: 5,             
-  message: 'Too many registration attempts. Please try again later.',
-  keyGenerator: (req) => `register:${req.ip}`
+const registrationLimiter = authRateLimiter({
+  scope: 'register', windowMs: 3600000, perIdentity: 5, perIp: 30,
+  message: 'Too many registration attempts. Please try again later.'
 });
 
 const searchLimiter = createRateLimiter({
@@ -130,7 +122,7 @@ const slotCheckLimiter = createRateLimiter({
   maxRequests: 20,            
   message: 'Too many slot availability checks.',
   keyGenerator: (req) => `slot:${req.userId || req.ip}`
-}); 
+});
 
 module.exports = {
   createRateLimiter,

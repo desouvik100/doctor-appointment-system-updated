@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState } from "react";
 import axios from "../api/config";
 import LocationSetupModal from './LocationSetupModal';
@@ -189,7 +190,7 @@ function Auth({ onLogin, onBack }) {
       if (otpResponse.data.success && otpResponse.data.verified) {
         const registerResponse = await axios.post("/api/auth/register", {
           ...formData,
-          emailVerified: true
+          proof: otpResponse.data.proof
         });
         
         if (registerResponse.data.user) {
@@ -197,14 +198,13 @@ function Auth({ onLogin, onBack }) {
           
           // Store token if provided
           if (registerResponse.data.token) {
-            localStorage.setItem("token", registerResponse.data.token);
-            axios.defaults.headers.common['Authorization'] = `Bearer ${registerResponse.data.token}`;
+            authState.setItem("token", registerResponse.data.token);
           }
           
           // New registration - always show location setup
           setLoggedInUserId(user.id || user._id);
           setPendingUser(user);
-          localStorage.setItem("user", JSON.stringify(user));
+          authState.setItem("user", JSON.stringify(user));
           setShowOtpVerification(false);
           setShowLocationSetup(true);
         }
@@ -226,7 +226,7 @@ function Auth({ onLogin, onBack }) {
     if (pendingUser) {
       // Update user in localStorage with location captured flag
       const updatedUser = { ...pendingUser, locationCaptured: true };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
+      authState.setItem("user", JSON.stringify(updatedUser));
       onLogin(updatedUser);
       setPendingUser(null);
     }
@@ -252,8 +252,7 @@ function Auth({ onLogin, onBack }) {
         };
         
         if (response.data.token) {
-          localStorage.setItem("token", response.data.token);
-          axios.defaults.headers.common['Authorization'] = `Bearer ${response.data.token}`;
+          authState.setItem("token", response.data.token);
         }
         
         setLoggedInUserId(user.id);
@@ -265,11 +264,11 @@ function Auth({ onLogin, onBack }) {
         if (locationStatus.needsLocationSetup) {
           // Store user temporarily and show location setup modal
           setPendingUser(user);
-          localStorage.setItem("user", JSON.stringify(user));
+          authState.setItem("user", JSON.stringify(user));
           setShowLocationSetup(true);
         } else {
           // Location already captured, proceed to dashboard
-          localStorage.setItem("user", JSON.stringify(user));
+          authState.setItem("user", JSON.stringify(user));
           onLogin(user);
         }
       } catch (error) {
@@ -352,7 +351,6 @@ function Auth({ onLogin, onBack }) {
         
         // Auto-fill OTP in development mode
         if (response.data.otp) {
-          console.log('🔐 Development Mode - OTP:', response.data.otp);
           setOtp(response.data.otp);
           toast.success(`Dev Mode: OTP is ${response.data.otp}`, { duration: 5000 });
         }
@@ -378,8 +376,8 @@ function Auth({ onLogin, onBack }) {
       return;
     }
 
-    if (!formData.password || formData.password.length < 6) {
-      setError("Password must be at least 6 characters long");
+    if (!formData.password || formData.password.length < 8) {
+      setError("Password must be at least 8 characters long");
       setLoading(false);
       return;
     }
@@ -1111,8 +1109,8 @@ function Auth({ onLogin, onBack }) {
             setShowLocationSetup(false);
             setPendingUser(null);
             setLoggedInUserId(null);
-            localStorage.removeItem("user");
-            localStorage.removeItem("token");
+            authState.removeItem("user");
+            authState.removeItem("token");
             if (onBack) onBack();
           }}
         />

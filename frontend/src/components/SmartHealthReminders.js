@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import React, { useState, useEffect, useCallback } from 'react';
 import API_BASE_URL from '../api/config';
 import toast from 'react-hot-toast';
@@ -14,7 +15,7 @@ const SmartHealthReminders = ({ user, onClose }) => {
 
   const fetchReminders = useCallback(async () => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const [allRes, dueRes, statsRes] = await Promise.all([
@@ -45,7 +46,7 @@ const SmartHealthReminders = ({ user, onClose }) => {
 
   const handleComplete = async (reminderId, action = 'marked_done') => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/health-reminders/${reminderId}/complete`, {
@@ -68,7 +69,7 @@ const SmartHealthReminders = ({ user, onClose }) => {
 
   const handleSnooze = async (reminderId, days = 3) => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/health-reminders/${reminderId}/snooze`, {
@@ -91,7 +92,7 @@ const SmartHealthReminders = ({ user, onClose }) => {
 
   const handleSetupCondition = async (condition, childDOB = null) => {
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const body = condition === 'child' ? { childDOB } : {};
@@ -374,7 +375,7 @@ const AddReminderModal = ({ onClose, onAdd }) => {
     }
 
     try {
-      const token = localStorage.getItem('user');
+      const token = authState.getItem('user');
       const parsed = JSON.parse(token);
       
       const response = await fetch(`${API_BASE_URL}/api/health-reminders`, {

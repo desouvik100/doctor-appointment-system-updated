@@ -1,9 +1,9 @@
 /**
- * Mobile Auth Storage - Capacitor Storage for JWT tokens
- * Uses @capacitor/preferences (formerly @capacitor/storage) for secure token storage
- * Falls back to localStorage for web
+ * Mobile and browser session helpers
+ * Notification identifiers can use device preferences. Authentication stays in memory.
  */
 
+import authState, { clearAuthState, getCredentials } from '../api/sessionStorage';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
@@ -23,6 +23,7 @@ const STORAGE_KEYS = {
 export const setStorageItem = async (key, value) => {
   const stringValue = typeof value === 'string' ? value : JSON.stringify(value);
   
+  if (key !== STORAGE_KEYS.FCM_TOKEN) return authState.setItem(key, stringValue);
   if (isNative) {
     await Preferences.set({ key, value: stringValue });
   } else {
@@ -34,6 +35,10 @@ export const setStorageItem = async (key, value) => {
  * Get item from storage
  */
 export const getStorageItem = async (key) => {
+  if (key !== STORAGE_KEYS.FCM_TOKEN) {
+    const value = authState.getItem(key);
+    try { return JSON.parse(value); } catch { return value; }
+  }
   if (isNative) {
     const { value } = await Preferences.get({ key });
     if (!value) return null;
@@ -57,6 +62,7 @@ export const getStorageItem = async (key) => {
  * Remove item from storage
  */
 export const removeStorageItem = async (key) => {
+  if (key !== STORAGE_KEYS.FCM_TOKEN) return authState.removeItem(key);
   if (isNative) {
     await Preferences.remove({ key });
   } else {
@@ -68,6 +74,7 @@ export const removeStorageItem = async (key) => {
  * Clear all storage
  */
 export const clearStorage = async () => {
+  clearAuthState();
   if (isNative) {
     await Preferences.clear();
   } else {
@@ -95,18 +102,7 @@ export const getFCMToken = () => getStorageItem(STORAGE_KEYS.FCM_TOKEN);
 /**
  * Get current auth token from any logged-in user type
  */
-export const getAuthToken = async () => {
-  const user = await getUser();
-  if (user?.token) return user.token;
-  
-  const admin = await getAdmin();
-  if (admin?.token) return admin.token;
-  
-  const receptionist = await getReceptionist();
-  if (receptionist?.token) return receptionist.token;
-  
-  return null;
-};
+export const getAuthToken = async () => getCredentials()?.token || null;
 
 /**
  * Check if user is authenticated

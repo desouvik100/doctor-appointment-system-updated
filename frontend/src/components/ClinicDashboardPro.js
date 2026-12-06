@@ -1,3 +1,4 @@
+import authState from '../api/sessionStorage';
 import { useState, useEffect, useMemo } from 'react';
 import axios from '../api/config';
 import toast from 'react-hot-toast';
@@ -525,11 +526,11 @@ const ClinicDashboardPro = ({ receptionist, onLogout }) => {
       if (res.data?.emrPlan) {
         setEmrPlan(res.data.emrPlan);
         // Update localStorage
-        const stored = localStorage.getItem('receptionist');
+        const stored = authState.getItem('receptionist');
         if (stored) {
           const data = JSON.parse(stored);
           data.emrPlan = res.data.emrPlan;
-          localStorage.setItem('receptionist', JSON.stringify(data));
+          authState.setItem('receptionist', JSON.stringify(data));
         }
       }
     } catch (err) {

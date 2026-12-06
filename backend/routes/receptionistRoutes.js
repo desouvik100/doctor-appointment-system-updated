@@ -1,18 +1,24 @@
 const express = require('express')
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { createSession } = require('../services/jwtTokenService');
 const User = require('../models/User');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
 const { verifyClinicAccess } = require('../middleware/clinicIsolation');
 const router = express.Router();
+const { loginLimiter, otpLimiter } = require('../middleware/rateLimiter');
+const { changePassword, validEmail } = require('../services/accountCredentials');
 
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   try {
+    const authenticatedAt = new Date();
     const { email, password } = req.body
 
-    const user = await User.findOne({ email, role: 'receptionist' })
+    if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
+      return res.status(400).json({ message: 'Valid email and password required' });
+    }
+    const user = await User.findOne({ email: email.trim().toLowerCase(), role: 'receptionist' }).select('+password');
     if (!user) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
@@ -30,14 +36,14 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
-    const token = jwt.sign(
+    const { token, refreshToken } = await createSession(
       { userId: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: '24h' }
+      authenticatedAt
     );
 
     res.json({
       token,
+      refreshToken,
       user: {
        id: user._id,
        name: user.name,
@@ -47,72 +53,13 @@ router.post('/login', async (req, res) => {
       }
     });
   } catch (e) {
-   console.error(error);
+   console.error(e);
     res.status(500).json({ message: 'Server error' });
   }
 })
 
-router.post('/reset-password', async (req, res) => {
-  try {
-    console.log('📧 Reset password request received:', { email: req.body.email });
-    
-    const { email, newPassword } = req.body
+router.post('/reset-password', otpLimiter, changePassword(User, 'clinic-password-reset', ['receptionist']));
 
-    if (!email || !newPassword) {
-      console.log('❌ Missing email or password');
-      return res.status(400).json({ 
-        success: false,
-        message: 'Email and new password are required' 
-      })
-    }
-
-    if (newPassword.length < 6) {
-      console.log('❌ Password too short');
-      return res.status(400).json({ 
-        success: false,
-        message: 'Password must be at least 6 characters' 
-      });
-    }
-
-    let user = await User.findOne({ email: email.toLowerCase().trim(), role: 'receptionist' });
-    
-    if (!user) {
-
-     user = await User.findOne({ email: email.toLowerCase().trim() });
-      if (user) {
-        console.log('Found user with role:', user.role);
-      }
-    } 
-    
-    if (!user) {
-      console.log('❌ No user found with email:', email);
-      return res.status(404).json({ 
-        success: false,
-        message: 'No account found with this email' 
-      }); 
-    }
-
-    console.log('✅ User found:', user.email, 'Role:', user.role);
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-    await User.findByIdAndUpdate(user._id, { password: hashedPassword });
-
-    console.log(`✅ Password reset successful for: ${email}`);
-
-    res.status(200).json({
-      success: true,
-      message: 'Password reset successfully'
-    })
-  } catch (error) {
-    console.error('❌ Error resetting password:', error.message)
-    console.error('Stack:', error.stack);
-    res.status(500).json({ 
-      success: false,
-      message: 'Server error: ' + error.message 
-    });
-  }
-});
 
 router.get('/appointments/:clinicId', verifyToken, verifyClinicAccess('clinicId'), async (req, res) => {
   try {
@@ -132,7 +79,7 @@ router.get('/appointments/:clinicId', verifyToken, verifyClinicAccess('clinicId'
 
     res.json(appointments);
   } catch (error) {
-    console.error(error);
+    console.error(e);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -155,7 +102,7 @@ router.put('/appointments/:id/status', async (req, res) => {
 
     res.json(appointment);
   } catch (error) {
-    console.error(error);
+    console.error(e);
     res.status(500).json({ message: 'Server error' });
   }
 });

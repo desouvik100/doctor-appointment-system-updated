@@ -33,7 +33,7 @@ const options = {
       { name: 'Prescriptions', description: 'Prescription management' },
       { name: 'Notifications', description: 'Push notifications' }
     ],
-   components: { 
+   components: {
       securitySchemes: {
        bearerAuth: {
           type: 'http',
@@ -67,7 +67,7 @@ const options = {
             message: { type: 'string', example: 'Authentication required' }
           }
         },
-        Error403: { 
+        Error403: {
           type: 'object',
           properties: {
             success: { type: 'boolean', example: false },
@@ -107,7 +107,8 @@ const options = {
         LoginResponse: {
           type: 'object',
           properties: {
-            token: { type: 'string', description: 'JWT access token' },
+            token: { type: 'string', description: '15-minute JWT access token' },
+            refreshToken: { type: 'string', description: 'Rotating opaque refresh credential' },
             user: { $ref: '#/components/schemas/User' }
           }
         },
@@ -117,6 +118,7 @@ const options = {
           properties: {
             message: { type: 'string' },
             token: { type: 'string' },
+            refreshToken: { type: 'string' },
             user: { $ref: '#/components/schemas/User' },
             loyaltyBonus: { type: 'number', nullable: true }
           }
@@ -130,7 +132,7 @@ const options = {
         }
       }
     }
-  }, 
+  },
   apis: ['./routes/*.js']
 };
 

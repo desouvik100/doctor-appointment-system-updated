@@ -1,3 +1,4 @@
+import authState from '../../api/sessionStorage';
 /**
  * DICOM File Uploader Component
  * Allows uploading DICOM files for a patient
@@ -101,9 +102,9 @@ const DicomUploader = ({ patientId, clinicId, onUploadComplete, onError }) => {
         formData.append('files', file);
       });
 
-      const token = localStorage.getItem('token') || 
-                    JSON.parse(localStorage.getItem('user') || '{}').token ||
-                    JSON.parse(localStorage.getItem('doctor') || '{}').token;
+      const token = authState.getItem('token') ||
+                    JSON.parse(authState.getItem('user') || '{}').token ||
+                    JSON.parse(authState.getItem('doctor') || '{}').token;
 
       const xhr = new XMLHttpRequest();
       
