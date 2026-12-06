@@ -192,9 +192,9 @@ const connectDB = async (retryCount = 0) => {
     console.log(`MongoDB Connected: ${conn.connection.host}`);
     console.log(`Connection Pool: min=${10}, max=${50}`);
   } catch (err) {
-   if (error.code === 8000 || error.codeName === 'AtlasError' || error.message?.includes('bad auth')) {
+   if (err.code === 8000 || err.codeName === 'AtlasError' || err.message?.includes('bad auth')) {
       console.error('❌ FATAL: MongoDB authentication failed. Check MONGODB_URI credentials in Render dashboard.');
-      console.error('   Error:', error.message);
+      console.error('   Error:', err.message);
       return;
     }
     if (retryCount >= MAX_RETRIES) {
@@ -202,7 +202,7 @@ const connectDB = async (retryCount = 0) => {
       return;
     }
    const delay = Math.min(5000 * (retryCount + 1), 30000);
-    console.error(`MongoDB connection error (attempt ${retryCount + 1}/${MAX_RETRIES}):`, error.message);
+    console.error(`MongoDB connection error (attempt ${retryCount + 1}/${MAX_RETRIES}):`, err.message);
     console.log(`Retrying in ${delay / 1000}s...`);
     setTimeout(() => connectDB(retryCount + 1), delay);
   }

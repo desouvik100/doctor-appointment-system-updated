@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -77,7 +78,7 @@ const AdminDoctorDetailScreen = ({ navigation, route })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -117,7 +118,7 @@ const AdminDoctorDetailScreen = ({ navigation, route })=>{
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
       >
         {(() => {
           const isApproved = doctor.approvalStatus === 'approved' || doctor.isApproved === true;
@@ -130,7 +131,7 @@ const AdminDoctorDetailScreen = ({ navigation, route })=>{
           <Text style={[styles.doctorName, { color: colors.textPrimary }]}>{doctor.name}</Text>
           <Text style={[styles.doctorSpec, { color: colors.textSecondary }]}>{doctor.specialization}</Text>
           <View style={[styles.statusBadge, { backgroundColor: isApproved ? '#10B98120' : '#F59E0B20' }]}>
-            <Text style={[styles.statusText, { color: isApproved ? '#10B981' : '#F59E0B' }]}>
+            <Text style={[styles.statusText, { color: isApproved ? palette.positive : '#F59E0B' }]}>
               {isApproved ? 'Approved' : 'Pending Approval'}
             </Text>
           </View>
@@ -222,10 +223,10 @@ const styles = StyleSheet.create({
   statLabel: { ...typography.labelSmall, marginTop: 2 },
   actionButtons: { gap: spacing.md },
   actionBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
-  approveBtn: { backgroundColor: '#10B981' },
+  approveBtn: { backgroundColor: palette.positive },
   approveBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
   deactivateBtn: { backgroundColor: '#EF444420' },
-  deactivateBtnText: { color: '#EF4444', fontWeight: '600', ...typography.bodyMedium },
+  deactivateBtnText: { color: palette.critical, fontWeight: '600', ...typography.bodyMedium },
 });
 
 export default AdminDoctorDetailScreen;

@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 
 
 import React, { useEffect, useRef } from 'react';
@@ -53,7 +54,7 @@ const SplashScreen = ({ onFinish }) => {
   return (
     <View style={styles.container}>
      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
-      <LinearGradient colors={['#0F172A', '#1E293B', '#0F172A']} style={styles.gradient}>
+      <LinearGradient colors={['#0F172A', palette.ink, '#0F172A']} style={styles.gradient}>
         <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
           <View style={styles.logoSection}>
             <Animated.View style={[styles.logoGlow, { opacity: glowAnim }]} />
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(148, 163, 184, 0.3)' },
   dotActive: { backgroundColor: '#6366F1', width: 24 },
   footer: { position: 'absolute', bottom: 40 },
-  footerText: { fontSize: 14, color: '#64748B' },
+  footerText: { fontSize: 14, color: palette.muted },
 });
 
 export default SplashScreen;

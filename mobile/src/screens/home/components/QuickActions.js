@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 // Working on this module - WIP
@@ -15,7 +16,7 @@ let ACTIONS = [
     label: 'Book Clinic',
     description: 'In-person checkups',
     screen: 'DoctorSearch',
-    color: '#00D4AA',
+    color: palette.mint,
   },
   {
     id: 'video',
@@ -23,7 +24,7 @@ let ACTIONS = [
     label: 'Video Consult',
     description: 'Connect in 10 mins',
     screen: 'VideoConsult',
-    color: '#6C5CE7',
+    color: palette.iris,
   },
   {
     id: 'lab',

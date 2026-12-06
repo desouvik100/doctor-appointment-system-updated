@@ -1,14 +1,14 @@
 
 
-import React, { useState, useRef, useEffect } from 'react'
-// import moment from 'moment';
+import React, { useState } from 'react'
+import Feather from 'react-native-vector-icons/Feather';
 import {
   View,
   TextInput,
   TouchableOpacity,
-  Text,
+
   StyleSheet,
-  Animated,
+
 } from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
@@ -28,16 +28,6 @@ const SearchBar = ({
 }) => {
   const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false)
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    Animated.spring(scaleAnim, {
-      toValue: isFocused ? 1.02 : 1,
-      useNativeDriver: true,
-      friction: 8,
-    }).start();
-  }, [isFocused, scaleAnim]);
-
   const handleFocus = () => {
     setIsFocused(true);
    onFocus?.();
@@ -53,22 +43,22 @@ const SearchBar = ({
   };
 
   return (
-    <Animated.View
+    <View
      style={[
         styles.container,
         {
           backgroundColor: colors.backgroundCard || '#fff',
           borderColor: isFocused ? colors.primary : colors.surfaceBorder,
-          borderWidth: isFocused ? 2 : 0,
+          borderWidth: 1,
         },
         isFocused ? shadows.lg : shadows.md,
-        { transform: [{ scale: scaleAnim }] },
         style,
       ]}
     >
-      <Text style={[styles.searchIcon, { color: colors.textMuted }]}>🔍</Text>
+      <Feather name="search" size={20} style={styles.searchIcon} color={colors.textMuted} />
       
       <TextInput
+        accessibilityLabel={placeholder}
         value={value}
         onChangeText={onChangeText}
         onFocus={handleFocus}
@@ -81,18 +71,18 @@ const SearchBar = ({
         style={[styles.input, { color: colors.textPrimary }]}
       />
       
-      {value && value.length > 0 && (
-        <TouchableOpacity onPress={handleClear} style={[styles.clearButton, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.clearIcon, { color: colors.textSecondary }]}>✕</Text>
+      {Boolean(value) && (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search" onPress={handleClear} style={[styles.clearButton, { backgroundColor: colors.surface }]}>
+          <Feather name="x" size={18} color={colors.textSecondary} />
         </TouchableOpacity>
       )}
 
       {showFilter && (
-       <TouchableOpacity onPress={onFilterPress} style={[styles.filterButton, { backgroundColor: colors.primaryLight }]}>
-          <Text style={[styles.filterIcon, { color: colors.primary }]}>⚙️</Text>
+       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Filter results" onPress={onFilterPress} style={[styles.filterButton, { backgroundColor: colors.primaryLight }]}>
+          <Feather name="sliders" size={18} color={colors.primary} />
         </TouchableOpacity>
       )}
-    </Animated.View>
+    </View>
   );
 };
 
@@ -102,7 +92,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: borderRadius.full,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    minHeight: 52,
+    paddingVertical: 2,
   },
   
   searchIcon: {
@@ -117,8 +108,8 @@ const styles = StyleSheet.create({
   },
   
   clearButton: { 
-    width: 28,
-    height: 28,
+    width: 44,
+    height: 44,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -131,8 +122,8 @@ const styles = StyleSheet.create({
   },
   
   filterButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',

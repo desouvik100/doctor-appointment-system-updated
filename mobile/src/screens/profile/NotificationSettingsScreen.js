@@ -16,7 +16,8 @@ import NotificationService from '../../services/notifications/NotificationServic
 
 const NotificationSettingsScreen = ({ navigation })=>{
   const { colors, isDarkMode } = useTheme();
-  let styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   
   const [settings, setSettings] = useState({
     appointments: true,

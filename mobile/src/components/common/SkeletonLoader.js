@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useEffect, useRef } from 'react';
@@ -14,25 +15,30 @@ const SkeletonLoader = ({
   const pulseAnim = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
-    Animated.loop(
+    const shimmer = Animated.loop(
       Animated.timing(shimmerAnim, {
         toValue: 1,
         duration: 1500,
        easing: Easing.linear,
-        useNativeDriver: true,
+        isInteraction: false, useNativeDriver: true,
       })
-    ).start();
-    Animated.loop(
+    );
+    const pulse = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 0.7, duration: 500, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0.4, duration: 500, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.7, duration: 500, isInteraction: false, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.4, duration: 500, isInteraction: false, useNativeDriver: true }),
       ])
-    ).start();
-  }, []);
+    );
+    shimmer.start();
+    pulse.start();
+    return () => {
+      shimmer.stop();
+      pulse.stop();
+    };
+  }, [shimmerAnim, pulseAnim]);
 
   const translateX = shimmerAnim.interpolate({
     inputRange: [0, 1],
-  // XXX needs optimization
    outputRange: [-200, 200], 
   });
 
@@ -122,27 +128,27 @@ const styles = StyleSheet.create({
   shimmerGradient: { width: 100, height: '100%' },
   card: { backgroundColor: '#fff', borderRadius: 20, padding: 16, marginBottom: 16, overflow: 'hidden' },
   cardRow: { flexDirection: 'row' },
-  avatar: { width: 80, height: 80, borderRadius: 20, backgroundColor: '#E2E8F0' },
+  avatar: { width: 80, height: 80, borderRadius: 20, backgroundColor: palette.line },
   cardContent: { flex: 1, marginLeft: 14, justifyContent: 'center' },
-  titleLine: { height: 18, backgroundColor: '#E2E8F0', borderRadius: 9, width: '70%', marginBottom: 10 },
-  subtitleLine: { height: 14, backgroundColor: '#E2E8F0', borderRadius: 7, width: '50%', marginBottom: 8 },
-  metaLine: { height: 12, backgroundColor: '#E2E8F0', borderRadius: 6, width: '80%' },
-  cardBottom: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  priceLine: { height: 24, backgroundColor: '#E2E8F0', borderRadius: 12, width: 80 },
-  buttonLine: { height: 40, backgroundColor: '#E2E8F0', borderRadius: 14, width: 100 },
+  titleLine: { height: 18, backgroundColor: palette.line, borderRadius: 9, width: '70%', marginBottom: 10 },
+  subtitleLine: { height: 14, backgroundColor: palette.line, borderRadius: 7, width: '50%', marginBottom: 8 },
+  metaLine: { height: 12, backgroundColor: palette.line, borderRadius: 6, width: '80%' },
+  cardBottom: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: palette.wash },
+  priceLine: { height: 24, backgroundColor: palette.line, borderRadius: 12, width: 80 },
+  buttonLine: { height: 40, backgroundColor: palette.line, borderRadius: 14, width: 100 },
   listItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, padding: 12, marginBottom: 12, overflow: 'hidden' },
-  listAvatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#E2E8F0' },
+  listAvatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: palette.line },
   listContent: { flex: 1, marginLeft: 12 },
-  listTitle: { height: 16, backgroundColor: '#E2E8F0', borderRadius: 8, width: '60%', marginBottom: 8 },
-  listSubtitle: { height: 12, backgroundColor: '#E2E8F0', borderRadius: 6, width: '40%' },
+  listTitle: { height: 16, backgroundColor: palette.line, borderRadius: 8, width: '60%', marginBottom: 8 },
+  listSubtitle: { height: 12, backgroundColor: palette.line, borderRadius: 6, width: '40%' },
   profile: { alignItems: 'center', backgroundColor: '#fff', borderRadius: 20, padding: 24, overflow: 'hidden' },
-  profileAvatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#E2E8F0', marginBottom: 16 },
-  profileName: { height: 24, backgroundColor: '#E2E8F0', borderRadius: 12, width: 150, marginBottom: 8 },
-  profileBio: { height: 14, backgroundColor: '#E2E8F0', borderRadius: 7, width: 200, marginBottom: 20 },
+  profileAvatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: palette.line, marginBottom: 16 },
+  profileName: { height: 24, backgroundColor: palette.line, borderRadius: 12, width: 150, marginBottom: 8 },
+  profileBio: { height: 14, backgroundColor: palette.line, borderRadius: 7, width: 200, marginBottom: 20 },
   profileStats: { flexDirection: 'row', gap: 16 },
-  statBox: { width: 80, height: 60, backgroundColor: '#E2E8F0', borderRadius: 12 },
+  statBox: { width: 80, height: 60, backgroundColor: palette.line, borderRadius: 12 },
   textBlock: { backgroundColor: '#fff', borderRadius: 16, padding: 16, overflow: 'hidden' },
-  textLine: { height: 14, backgroundColor: '#E2E8F0', borderRadius: 7, width: '100%', marginBottom: 10 },
+  textLine: { height: 14, backgroundColor: palette.line, borderRadius: 7, width: '100%', marginBottom: 10 },
 });
 
 export default SkeletonLoader; 

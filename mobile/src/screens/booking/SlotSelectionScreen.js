@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -108,7 +109,7 @@ const SlotCell = React.memo(({ timeStr, isBooked, isSelected, onSelect }) => {
   let text = colors.textPrimary; 
 
   if (isBooked) {
-    background = isDarkMode ? 'rgba(255, 255, 255, 0.02)' : '#F1F5F9';
+    background = isDarkMode ? 'rgba(255, 255, 255, 0.02)' : palette.wash;
     border = 'transparent';
     text = colors.textMuted;
   }
@@ -123,7 +124,7 @@ const SlotCell = React.memo(({ timeStr, isBooked, isSelected, onSelect }) => {
       >
         {isSelected ? (
          <LinearGradient
-            colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+            colors={colors.gradientPrimary || [palette.mint, palette.teal]}
             style={[
               styles.slotChip,
              {
@@ -717,7 +718,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
           <View style={styles.queueContainer}>
             <Text style={[styles.queueHeaderTitle, { color: colors.textPrimary }]}>Live Queue Status</Text>
             <LinearGradient
-              colors={isDarkMode ? ['rgba(30,36,51,0.5)', 'rgba(10,14,23,0.2)'] : ['#FFFFFF', '#F8FAFC']}
+              colors={isDarkMode ? ['rgba(30,36,51,0.5)', 'rgba(10,14,23,0.2)'] : ['#FFFFFF', palette.canvas]}
               style={[ 
                styles.queueCard,
                 {
@@ -747,7 +748,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                   </View>
 
                   <View style={styles.queueBarWrap}>
-                    <View style={[styles.queueBarTrack, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }]}>
+                    <View style={[styles.queueBarTrack, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : palette.line }]}>
                       <View style={[styles.queueBarFill, { width: `${queueProgress * 100}%`, backgroundColor: colors.primary }]} />
                     </View>
                     <Text style={[styles.queueBarLabel, { color: colors.textSecondary }]}>
@@ -791,7 +792,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+      <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]}
         style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <TouchableOpacity
           style={styles.backBtn}
@@ -815,7 +816,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
         </View>
         <View style={{ width: 36 }} />
       </LinearGradient>
-      <View style={[styles.progressWrap, { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F1F5F9' }]}>
+      <View style={[styles.progressWrap, { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.05)' : palette.wash }]}>
         {['Type', 'Details', 'Date'].map((label, i) => {
           const s = i + 1;
           const done = step > s;
@@ -825,7 +826,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
              <View style={styles.progressStep}>
                 {done || active ? (
                   <LinearGradient
-                    colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+                    colors={colors.gradientPrimary || [palette.mint, palette.teal]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.progressDot}
@@ -841,7 +842,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                     styles.progressDot,
                     {
                       backgroundColor: colors.surface,
-                      borderColor: isDarkMode ? 'rgba(255,255,255,0.12)' : '#E2E8F0',
+                      borderColor: isDarkMode ? 'rgba(255,255,255,0.12)' : palette.line,
                       borderWidth: 2,
                     }
                   ]}>
@@ -856,7 +857,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
              {i < 2 && (
                done ? (
                   <LinearGradient
-                   colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+                   colors={colors.gradientPrimary || [palette.mint, palette.teal]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={[styles.progressLine, { height: 4, borderRadius: 2 }]}
@@ -864,7 +865,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                 ) : (
                   <View style={[
                     styles.progressLine,
-                   { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#E2E8F0', height: 2, borderRadius: 1 }
+                   { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : palette.line, height: 2, borderRadius: 1 }
                   ]} />
                 )
              )}
@@ -877,9 +878,8 @@ const SlotSelectionScreen = ({ navigation, route }) => {
           {activeDoc?.profilePhoto ? (
             <Image source={{ uri: activeDoc.profilePhoto }} style={styles.doctorAvatar} />
           ) : (
-            <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} style={styles.doctorAvatarFallback}>
+            <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.doctorAvatarFallback}>
               <Text style={styles.doctorAvatarInitials}>
-  // XXX needs optimization
                 {(activeDoc?.name || 'D').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </Text>
             </LinearGradient>
@@ -908,7 +908,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
        {step === 2 && renderDetailsStep()}
         {step === 3 && renderDateSelection()}
       </ScrollView>
-     <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || '#F1F5F9' }]}>
+     <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || palette.wash }]}>
         {step === 1 && (
           <TouchableOpacity
             onPress={() => consultationType && setStep(2)}
@@ -917,7 +917,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             style={styles.actionBtnContainer}
           >
             <LinearGradient
-              colors={consultationType ? (colors.gradientPrimary || ['#00D4AA', '#00B894']) : ['#2A3142', '#2A3142']}
+              colors={consultationType ? (colors.gradientPrimary || [palette.mint, palette.teal]) : [palette.nightSoft, palette.nightSoft]}
               style={styles.actionBtnGradient}
             >
               <Text style={[styles.actionBtnText, { color: consultationType ? colors.textInverse : colors.textMuted }]}>
@@ -934,7 +934,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             style={styles.actionBtnContainer}
           >
             <LinearGradient
-              colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+              colors={colors.gradientPrimary || [palette.mint, palette.teal]}
              style={styles.actionBtnGradient}
             >
               <Text style={[styles.actionBtnText, { color: colors.textInverse }]}>
@@ -959,7 +959,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
               style={[styles.actionBtnContainer, { flex: 1.4 }]}
             >
              <LinearGradient
-                colors={selectedDate && selectedSlot ? (colors.gradientPrimary || ['#00D4AA', '#00B894']) : ['#2A3142', '#2A3142']}
+                colors={selectedDate && selectedSlot ? (colors.gradientPrimary || [palette.mint, palette.teal]) : [palette.nightSoft, palette.nightSoft]}
                 style={styles.actionBtnGradient}
               >
                 <Text style={[styles.actionBtnText, { color: selectedDate && selectedSlot ? colors.textInverse : colors.textMuted }]}>
@@ -1084,7 +1084,7 @@ const styles = StyleSheet.create({
   dateDay: { ...typography.labelSmall, marginBottom: 2 },
   dateNum: { fontSize: 22, lineHeight: 24 },
   dateMonth: { ...typography.labelSmall, marginTop: 2 },
-  todayDot: { position: 'absolute', bottom: 4, backgroundColor: '#00D4AA', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
+  todayDot: { position: 'absolute', bottom: 4, backgroundColor: palette.mint, borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
   todayDotText: { color: '#fff', fontSize: 6, fontWeight: '700' },
   closedBadge: { position: 'absolute', bottom: 4, fontSize: 8, fontWeight: '700' },
   slotSection: { marginTop: spacing.md, marginBottom: spacing.lg },
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
   slotSectionTitle: { ...typography.labelMedium, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: spacing.md, marginTop: spacing.lg },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   slotChip: { width: '31%', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  slotChipText: { fontSize: 11, fontFamily: 'Inter-SemiBold' },
+  slotChipText: { fontSize: 11, fontWeight: '600' },
   queueContainer: { marginTop: spacing.xl },
   queueHeaderTitle: { ...typography.bodyLarge, fontWeight: '700', marginBottom: spacing.md },
   queueCard: { borderRadius: borderRadius.xl, padding: spacing.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.03, shadowRadius: 10, elevation: 1 },

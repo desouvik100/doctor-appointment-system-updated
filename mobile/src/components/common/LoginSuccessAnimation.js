@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useEffect, useRef } from 'react';
@@ -17,7 +18,7 @@ import { typography, spacing, borderRadius } from '../../theme/typography';
 
 const { width, height } = Dimensions.get('window');
 
-const CONFETTI_COLORS = ['#00D4AA', '#6C5CE7', '#FF6B6B', '#FFD93D', '#4ECDC4', '#FF8C42', '#A8E6CF'];
+const CONFETTI_COLORS = [palette.mint, palette.iris, palette.coral, '#FFD93D', '#4ECDC4', '#FF8C42', '#A8E6CF'];
 const NUM_CONFETTI = 50;
 
 const LoginSuccessAnimation = ({ visible, userName, onAnimationComplete }) => {

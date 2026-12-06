@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -159,7 +160,6 @@ const BookingScreen = ({ navigation, route }) => {
       <LinearGradient colors={['rgba(26, 31, 46, 0.55)', 'rgba(10, 14, 23, 0.15)']}
         style={[styles.hero, { paddingTop: insets.top + spacing.md }]}>
         <View style={styles.heroRow}>
-  // XXX needs optimization
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
             <Text style={styles.backIcon}>←</Text>
          </TouchableOpacity>
@@ -185,7 +185,7 @@ const BookingScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           ) : (
             <View style={[styles.filterIconBtn, {  backgroundColor: 'rgba(0, 212, 170, 0.25)' }]}>
-              <Text style={[styles.filterIconText, { color: '#00D4AA' }]}>⚙️</Text>
+              <Text style={[styles.filterIconText, { color: palette.mint }]}>⚙️</Text>
             </View>
           )}
         </View>
@@ -204,7 +204,7 @@ const BookingScreen = ({ navigation, route }) => {
               return (
                 <TouchableOpacity key={dept.id} onPress={() => handleDeptSelect(dept)} activeOpacity={0.8}>
                   {active ? (
-                    <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} style={styles.pillActive}>
+                    <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.pillActive}>
                       <Text style={styles.pillIconActive}>{getDeptIcon(dept.name)}</Text>
                       <Text style={styles.pillTextActive}>{dept.name}</Text>
                     </LinearGradient>
@@ -239,7 +239,7 @@ const BookingScreen = ({ navigation, route }) => {
                     }
               ]}
             >
-              <Text style={[styles.filterChipText, { color: activeFilter === f.id ? (colors.textInverse || '#0A0E17') : colors.textSecondary }]}>
+              <Text style={[styles.filterChipText, { color: activeFilter === f.id ? (colors.textInverse || palette.night) : colors.textSecondary }]}>
                 {f.label}
               </Text>
             </TouchableOpacity>
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   pillIcon: {  fontSize: 14, marginRight: 5 },
   pillIconActive: { fontSize: 14, marginRight: 5 },
   pillText: { ...typography.labelSmall, fontWeight: '600' },
-  pillTextActive: { ...typography.labelSmall, fontWeight: '700', color: '#0A0E17' },
+  pillTextActive: { ...typography.labelSmall, fontWeight: '700', color: palette.night },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.xl, gap: spacing.sm, marginBottom: spacing.lg },
   filterChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2, borderRadius: borderRadius.full },
   filterChipText: { ...typography.labelSmall, fontWeight: '600' },

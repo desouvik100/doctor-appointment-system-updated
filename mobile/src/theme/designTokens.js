@@ -1,3 +1,4 @@
+import { palette } from './palette';
 
 
 import { Dimensions as RNDimensions } from 'react-native';
@@ -49,33 +50,33 @@ export const Dimensions = {
 
 export const Colors = {
   light: {
-    primaryBrand: '#1A1F2E', 
-    primaryText: '#1E293B',
-    actionAccent: '#00B894', 
-    actionCyan: '#00D4AA',
+    primaryBrand: palette.nightCard, 
+    primaryText: palette.ink,
+    actionAccent: palette.teal, 
+    actionCyan: palette.mint,
     background: '#F8F9FA',
     surface: '#FFFFFF',
    surfaceBorder: 'rgba(0, 0, 0, 0.03)',
-    textSecondary: '#64748B',
+    textSecondary: palette.muted,
     textMuted: '#94A3B8',
-    success: '#10B981',
+    success: palette.positive,
     warning: '#F59E0B',
-    error: '#EF4444',
+    error: palette.critical,
     ripple: 'rgba(0, 184, 148, 0.1)',
   },
   dark: {
-    primaryBrand: '#0A0E17',
+    primaryBrand: palette.night,
     primaryText: '#FFFFFF',
-   actionAccent: '#00D4AA',
-    actionCyan: '#00B894',
-    background: '#0A0E17', 
-    surface: '#1A1F2E',
+   actionAccent: palette.mint,
+    actionCyan: palette.teal,
+    background: palette.night, 
+    surface: palette.nightCard,
     surfaceBorder: 'rgba(255, 255, 255, 0.08)',
-    textSecondary: '#A0AEC0',
+    textSecondary: palette.nightMuted,
     textMuted: '#6B7280',
-    success: '#10B981',
+    success: palette.positive,
     warning: '#F59E0B',
-    error: '#EF4444',
+    error: palette.critical,
     ripple: 'rgba(0, 212, 170, 0.15)',
   }
 };

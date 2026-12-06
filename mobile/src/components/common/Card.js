@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React from 'react';
@@ -27,8 +28,8 @@ const Card = ({
   };
 
   const borderStyle = { 
-    borderWidth: isDarkMode ? 1 : 0,
-    borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
   };
 
   const getCardStyles = () => {
@@ -54,7 +55,7 @@ const Card = ({
         {
           backgroundColor: colors.backgroundCard,
           borderWidth: 1,
-          borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : colors.divider || '#E2E8F0',
+          borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : colors.divider || palette.line,
         }
       ];
     }
@@ -74,8 +75,8 @@ const Card = ({
         ...base,
        {
           backgroundColor: isDarkMode ? 'rgba(26, 31, 46, 0.45)' : 'rgba(255, 255, 255, 0.95)',
-          borderWidth: isDarkMode ? 1 : 0,
-          borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'transparent', 
+          borderWidth: 1,
+          borderColor: colors.surfaceBorder, 
           ...shadows.sm,
         }
       ];
@@ -86,13 +87,13 @@ const Card = ({
 
   const finalStyles = [getCardStyles(), style];
   const Wrapper = onPress ? TouchableOpacity : View;
-  const wrapperProps = onPress ? { onPress, activeOpacity: 0.9 } : {};
+  const wrapperProps = onPress ? { onPress, accessibilityRole: 'button', activeOpacity: 0.9 } : {};
 
   if (variant === 'gradient') {
     return (
       <Wrapper {...wrapperProps} style={finalStyles} {...props}>
         <LinearGradient
-          colors={colors.gradientCard || ['#232A3D', '#1A1F2E']}
+          colors={colors.gradientCard || [palette.nightElevated, palette.nightCard]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[StyleSheet.absoluteFill, { borderRadius: borderRadius.lg }]}

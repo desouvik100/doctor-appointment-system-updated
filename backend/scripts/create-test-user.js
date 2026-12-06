@@ -101,7 +101,7 @@ async function createTestUser() {
     process.exit(0);
 
   } catch (e) {
-   console.error('❌ Error:', error.message);
+   console.error('❌ Error:', e.message);
     process.exit(1);
   }
 }

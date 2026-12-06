@@ -37,8 +37,8 @@ router.get('/online/:doctorId/:date', async (req, res) => {
      totalAvailable: slots.filter(s => !s.isBooked && !s.isBlocked).length
     });
   } catch (err) {
-    console.error('Error fetching online slots:', error);
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Error fetching online slots:', err);
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 router.get('/online/:doctorId', async (req, res) => {

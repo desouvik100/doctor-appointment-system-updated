@@ -107,7 +107,7 @@ const migrateClinicData = async () => {
        migratedCount++;
         
       } catch (err) {
-        console.error(`❌ Failed to migrate clinic '${mongoClinic.name}':`, error.message);
+        console.error(`❌ Failed to migrate clinic '${mongoClinic.name}':`, err.message);
         errorCount++;
       }
     }

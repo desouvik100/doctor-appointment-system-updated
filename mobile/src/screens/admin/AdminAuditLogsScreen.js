@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
  
 
 // Working on this module - WIP
@@ -47,12 +48,12 @@ const AdminAuditLogsScreen = ({ navigation }) => {
 
   const getActionColor = (action) => {
     const actionLower = action?.toLowerCase() || '';
-    if (actionLower.includes('create') || actionLower.includes('add')) return '#10B981';
-    if (actionLower.includes('update') || actionLower.includes('edit')) return '#3B82F6';
-    if (actionLower.includes('delete') || actionLower.includes('remove')) return '#EF4444';
+    if (actionLower.includes('create') || actionLower.includes('add')) return palette.positive;
+    if (actionLower.includes('update') || actionLower.includes('edit')) return palette.info;
+    if (actionLower.includes('delete') || actionLower.includes('remove')) return palette.critical;
     if (actionLower.includes('login') || actionLower.includes('auth')) return '#8B5CF6';
-    if (actionLower.includes('approve')) return '#10B981';
-    if (actionLower.includes('reject')) return '#EF4444';
+    if (actionLower.includes('approve')) return palette.positive;
+    if (actionLower.includes('reject')) return palette.critical;
     return '#6B7280';
   };
 
@@ -133,7 +134,7 @@ const AdminAuditLogsScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -165,7 +166,7 @@ const AdminAuditLogsScreen = ({ navigation }) => {
         renderItem={renderLog}
         keyExtractor={(item, index) => item._id || `log-${index}`}
         contentContainerStyle={styles.listContent}
-       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📋</Text>
@@ -185,11 +186,10 @@ const styles = StyleSheet.create({
   backIcon: { fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
   headerRight: { width: 40 },
-  // XXX needs optimization
   countBadge: { ...typography.labelMedium },
   filterContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.xs },
   filterBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)' },
-  filterBtnActive: { backgroundColor: '#F39C12' },
+  filterBtnActive: { backgroundColor: palette.amber },
   filterBtnText: { ...typography.labelSmall },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   logCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },

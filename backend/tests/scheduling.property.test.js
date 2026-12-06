@@ -100,7 +100,7 @@ describe('Scheduling and Notifications - Property Tests', () => {
             _id: fc.string({ minLength: 5, maxLength: 20 }),
             patientId: fc.string({ minLength: 5, maxLength: 20 }),
             doctorId: fc.string({ minLength: 5, maxLength: 20 }),
-           dateTime: fc.date({ min: new Date(), max: new Date('2030-12-31') })
+           dateTime: fc.date({ noInvalidDate: true, min: new Date(), max: new Date('2030-12-31') })
           }),
           (appointment) => {
             const marked = markAsTelemedicine(appointment);
@@ -133,7 +133,7 @@ describe('Scheduling and Notifications - Property Tests', () => {
     test('confirmation notification is always scheduled', () => {
       fc.assert(
         fc.property(
-         fc.date({ min: new Date(), max: new Date('2030-12-31') }),
+         fc.date({ noInvalidDate: true, min: new Date(), max: new Date('2030-12-31') }),
           (appointmentDate) => {
             const appointment = {
               _id: 'apt_123',

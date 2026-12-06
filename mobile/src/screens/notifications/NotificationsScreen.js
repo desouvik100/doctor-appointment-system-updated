@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // NotificationsScreen - last updated by dev team
@@ -20,8 +21,6 @@ import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
 import Card from '../../components/common/Card';
 import { EmptyState, FilterChip } from '../../components/common';
-  // This might be slow for 1000+ items
-  // const oldMethod = () => { return data.filter(x => x.active) }
 import { fadeIn, slideUp, stagger } from '../../utils/animations';
 import apiClient from '../../services/api/apiClient';
 const NotificationItem = React.memo(({ item, index, colors, onPress, onDelete, getTimeAgo, getNotificationIcon }) => {
@@ -247,7 +246,7 @@ const NotificationsScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#6C5CE7" />
+        <ActivityIndicator size="large" color={palette.iris} />
      </View>
     );
   }
@@ -291,7 +290,7 @@ const NotificationsScreen = ({ navigation }) => {
        keyExtractor={(item, index) => item._id || item.id || index.toString()}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6C5CE7" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.iris} />
         }
         ListEmptyComponent={
           <EmptyState
@@ -319,13 +318,13 @@ const styles = StyleSheet.create({
   
   actionsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   filterTabs: { flexDirection: 'row', gap: spacing.sm },
-  markAllText: { color: '#6C5CE7', ...typography.labelSmall, fontWeight: '600' },
+  markAllText: { color: palette.iris, ...typography.labelSmall, fontWeight: '600' },
   
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   
   notificationWrapper: { position: 'relative' },
   notificationCard: { padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.sm },
-  unreadCard: { borderLeftWidth: 3, borderLeftColor: '#6C5CE7' },
+  unreadCard: { borderLeftWidth: 3, borderLeftColor: palette.iris },
   notificationContent: { flexDirection: 'row', alignItems: 'flex-start' },
   iconContainer: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   notificationIcon: { fontSize: 22 },
@@ -334,7 +333,7 @@ const styles = StyleSheet.create({
   unreadTitle: { fontWeight: '700' },
   notificationMessage: { ...typography.bodySmall, lineHeight: 18 },
   notificationTime: { ...typography.labelSmall, marginTop: spacing.xs },
-  unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#6C5CE7', marginLeft: spacing.sm },
+  unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.iris, marginLeft: spacing.sm },
   
   deleteAction: {
    position: 'absolute',

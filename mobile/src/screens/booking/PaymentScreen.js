@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -527,7 +528,7 @@ const PaymentScreen = ({ navigation, route })=>{
             </View>
             <Text style={[styles.methodSub, { color: active ? colors.primary : colors.textMuted }]}>{subtitle}</Text>
           </View>
-          <View style={[styles.checkCircle, { borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.1)' : '#E2E8F0'), backgroundColor: active ? colors.primary : 'transparent' }]}>
+          <View style={[styles.checkCircle, { borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.1)' : palette.line), backgroundColor: active ? colors.primary : 'transparent' }]}>
             {active ? <Text style={styles.checkMark}>✓</Text> : null}
           </View>
         </View>
@@ -539,7 +540,7 @@ const PaymentScreen = ({ navigation, route })=>{
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} style={[styles.trustHeader, { paddingTop: insets.top + spacing.md }]}>
+      <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={[styles.trustHeader, { paddingTop: insets.top + spacing.md }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Text style={styles.backIconWhite}>←</Text>
         </TouchableOpacity>
@@ -549,7 +550,7 @@ const PaymentScreen = ({ navigation, route })=>{
         </View>
         <View style={{ width: 36 }} />
       </LinearGradient>
-      <View style={[styles.trustBadgesRow, { backgroundColor: colors.success + '08', borderBottomWidth: 1, borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F1F5F9' }]}>
+      <View style={[styles.trustBadgesRow, { backgroundColor: colors.success + '08', borderBottomWidth: 1, borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.wash }]}>
         <View style={styles.trustBadge}><Text style={[styles.trustBadgeText, { color: colors.success }]}>🛡️ SSL Secured</Text></View>
        <View style={styles.trustDot} />
         <View style={styles.trustBadge}><Text style={[styles.trustBadgeText, { color: colors.success }]}>⚡ Razorpay Verified</Text></View>
@@ -558,7 +559,7 @@ const PaymentScreen = ({ navigation, route })=>{
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <LinearGradient colors={colors.gradientSecondary || ['#6C5CE7', '#5B4ED1']} style={styles.amountHero}>
+        <LinearGradient colors={colors.gradientSecondary || [palette.iris, palette.deepIris]} style={styles.amountHero}>
           <Text style={styles.amountLabel}>Total Payable Amount</Text>
           <Text style={styles.amountValue}>₹{totalAmount.toLocaleString('en-IN')}</Text>
           <Text style={styles.amountSub}>
@@ -586,7 +587,7 @@ const PaymentScreen = ({ navigation, route })=>{
                     style={[
                       styles.upiAppCard,
                       {
-                       borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0'),
+                       borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line),
                         backgroundColor: active ? (isDarkMode ? 'rgba(0, 212, 170, 0.08)' : '#E8F5E9') : colors.backgroundCard,
                       }
                     ]}
@@ -607,14 +608,14 @@ const PaymentScreen = ({ navigation, route })=>{
                 style={[
                   styles.upiAppCard,
                   {
-                    borderColor: selectedUpiApp === 'other' ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0'),
+                    borderColor: selectedUpiApp === 'other' ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line),
                     backgroundColor: selectedUpiApp === 'other' ? (isDarkMode ? 'rgba(0, 212, 170, 0.08)' : '#E8F5E9') : colors.backgroundCard,
                   }
                 ]}
                 onPress={() => setSelectedUpiApp('other')}
                 activeOpacity={0.8}
               >
-               <View style={[styles.moreAppsIcon, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC' }]}>
+               <View style={[styles.moreAppsIcon, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.canvas }]}>
                   <Text style={[styles.moreAppsEmoji, { color: colors.textSecondary }]}>⋯</Text>
                 </View>
                 <Text style={[styles.upiAppLabel, { color: selectedUpiApp === 'other' ? colors.primary : colors.textSecondary }]}>Other UPI</Text>
@@ -695,8 +696,8 @@ const PaymentScreen = ({ navigation, route })=>{
           </TouchableOpacity>
 
           {showCoupon && (
-            <View style={[styles.couponBox, { borderTopColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F1F5F9' }]}>
-              <View style={[styles.couponRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.03)' : '#F8FAFC', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0' }]}>
+            <View style={[styles.couponBox, { borderTopColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.wash }]}>
+              <View style={[styles.couponRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.03)' : palette.canvas, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line }]}>
                 <TextInput
                   style={[styles.couponInput, { color: colors.textPrimary }]}
                   placeholder="Enter code (e.g. HEALTH10)"
@@ -743,7 +744,7 @@ const PaymentScreen = ({ navigation, route })=>{
             </View>
          )}
           
-          <View style={[styles.breakdownDivider, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0' }]} />
+          <View style={[styles.breakdownDivider, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line }]} />
           
           <View style={styles.breakdownRow}>
             <Text style={[styles.breakdownTotal, { color: colors.textPrimary }]}>Total Payable</Text>
@@ -759,7 +760,7 @@ const PaymentScreen = ({ navigation, route })=>{
 
         <View style={{ height: 160 }} />
       </ScrollView>
-      <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', paddingBottom: insets.bottom + spacing.md }]}>
+      <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.wash, paddingBottom: insets.bottom + spacing.md }]}>
         <Animated.View style={{ transform: [{ scale: payBtnScale }] }}>
           <TouchableOpacity
             style={[styles.payBtn, { opacity: loading ? 0.8 : 1 }]}
@@ -767,7 +768,7 @@ const PaymentScreen = ({ navigation, route })=>{
             disabled={loading}
             activeOpacity={0.9}
           >
-           <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.payBtnGradient}>
+           <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.payBtnGradient}>
              {loading ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
@@ -829,7 +830,7 @@ const styles = StyleSheet.create({
   },
   trustBadge: {},
   trustBadgeText: { fontSize: 11, fontWeight: '700' },
-  trustDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#10B981', opacity: 0.3, marginHorizontal: 12 },
+  trustDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: palette.positive, opacity: 0.3, marginHorizontal: 12 },
 
   scrollContent: { paddingBottom: 20 },
   amountHero: {
@@ -911,7 +912,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
   },
-  shortfallBadgeText: { fontSize: 11, color: '#EF4444', fontWeight: '700' },
+  shortfallBadgeText: { fontSize: 11, color: palette.critical, fontWeight: '700' },
   addMoneyBtn: {
     borderRadius: borderRadius.lg,
     paddingHorizontal: 12,
@@ -1018,7 +1019,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   loadingFooterLock: { fontSize: 12 },
-  loadingFooterText: { fontSize: 11, color: '#A0AEC0', fontWeight: '600' },
+  loadingFooterText: { fontSize: 11, color: palette.nightMuted, fontWeight: '600' },
 });
 
 export default PaymentScreen;

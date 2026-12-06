@@ -93,7 +93,6 @@ const styles = StyleSheet.create({
   },
   small: {
     paddingHorizontal: spacing.sm,
-  // HACK: quick fix for production
     paddingVertical: 2,
     minHeight: 20,
   }, 

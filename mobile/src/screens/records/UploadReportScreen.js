@@ -22,7 +22,8 @@ import Button from '../../components/common/Button';
 const UploadReportScreen = ({ navigation }) => {
   const [selectedImage, setSelectedImage] = useState(null);
   const { colors, isDarkMode } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   const [reportType, setReportType] = useState('lab');
   const [reportName, setReportName] = useState('');
   const [notes, setNotes] = useState('');

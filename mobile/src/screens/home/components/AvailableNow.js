@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 import { formatDoctorFee } from '../../../utils/doctorFee';
 
 
@@ -91,7 +92,7 @@ const AvailableDoctorCard = ({ doc, index }) => {
         style={[
           styles.card,
           {
-            backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', 
+            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
             ...shadows.sm,
           },

@@ -15,13 +15,13 @@ import apiClient from '../../services/api/apiClient';
 const MedicalTimelineScreen = ({ navigation })=>{
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
-  let styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [timeline, setTimeline] = useState([]);
 
   const fetchTimeline = useCallback(async () => {
-  // XXX needs optimization
     try {
       const response = await apiClient.get(`/export/timeline/${user?.id || user?._id}`);
       setTimeline(response.data?.timeline || []);

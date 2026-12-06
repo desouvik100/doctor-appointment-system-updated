@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState } from 'react';
@@ -73,8 +74,8 @@ const ResetPasswordScreen = ({ navigation, route }) => {
   };
 
   const bgColors = isDarkMode
-    ? ['#0A0E17', '#121826', '#1A1F2E']
-    : ['#F8FAFC', '#F1F5F9', '#E2E8F0'];
+    ? [palette.night, palette.nightRaised, palette.nightCard]
+    : [palette.canvas, palette.wash, palette.line];
   const orb1Colors = isDarkMode
     ? ['rgba(0, 212, 170, 0.12)', 'transparent']
     : ['rgba(0, 212, 170, 0.06)', 'transparent'];
@@ -111,7 +112,7 @@ const ResetPasswordScreen = ({ navigation, route }) => {
           <View style={styles.header}>
             <View style={styles.iconContainer}>
               <LinearGradient
-                colors={colors.gradientPrimary || colors.primaryGradient || ['#00D4AA', '#00B894']}
+                colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]}
                 style={styles.iconGradient}
               >
                 <Text style={styles.icon}>🔒</Text> 

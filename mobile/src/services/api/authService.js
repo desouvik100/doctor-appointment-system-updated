@@ -51,8 +51,8 @@ export const login = async (credentials) => {
     
     return { token, user }; 
   } catch (err) {
-    console.error('Login error:', error);
-    throw error;
+    console.error('Login error:', err);
+    throw err;
   }
 };
 

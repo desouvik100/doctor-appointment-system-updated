@@ -84,7 +84,7 @@ async function addTestSlots() {
     console.log(`\n🎉 Successfully created ${slotsCreated} test slots!`);
     process.exit(0)
   } catch (err) {
-    console.error('❌ Error:', error);
+    console.error('❌ Error:', err);
     process.exit(1);
   }
 }

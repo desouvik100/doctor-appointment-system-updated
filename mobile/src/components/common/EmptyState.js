@@ -1,3 +1,4 @@
+import { useTheme } from '../../context/ThemeContext';
 
 
 import React from 'react';
@@ -11,9 +12,10 @@ const EmptyState = ({
   message = 'Start by adding something new',
   actionLabel,
   onAction,
-  // NOTE: temporary workaround
-  colors,
+  colors: suppliedColors,
 }) => {
+  const theme = useTheme();
+  const colors = suppliedColors || theme.colors;
   return (
     <View style={styles.container}>
       <Text style={styles.icon}>{icon}</Text>
@@ -22,7 +24,7 @@ const EmptyState = ({
       {actionLabel && onAction && (
         <Button
           variant="primary"
-          size="md"
+          size="medium"
           onPress={onAction}
          style={styles.button}
         >
@@ -42,7 +44,7 @@ const styles = StyleSheet.create({
    paddingVertical: spacing.xxxl,
   },
   icon: {
-    fontSize: 80,
+    fontSize: 44,
     marginBottom: spacing.xl,
     opacity: 0.8,
   },

@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 // Working on this module - WIP
@@ -16,9 +17,9 @@ import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { shadows } from '../../../theme/shadows';
 
 const SPECIALTIES = [
-  { id: 'cardiology', label: 'Cardiology', searchKey: 'Cardiologist', icon: '❤️', color: '#EF4444' },
-  { id: 'dental', label: 'Dental', searchKey: 'Dentist', icon: '🦷', color: '#3B82F6' },
-  { id: 'pediatrics', label: 'Pediatrics', searchKey: 'Pediatrician', icon: '👶', color: '#10B981' },
+  { id: 'cardiology', label: 'Cardiology', searchKey: 'Cardiologist', icon: '❤️', color: palette.critical },
+  { id: 'dental', label: 'Dental', searchKey: 'Dentist', icon: '🦷', color: palette.info },
+  { id: 'pediatrics', label: 'Pediatrics', searchKey: 'Pediatrician', icon: '👶', color: palette.positive },
   { id: 'orthopedics', label: 'Orthopedics', searchKey: 'Orthopedist', icon: '🦴', color: '#F59E0B' },
   { id: 'dermatology', label: 'Dermatology', searchKey: 'Dermatologist', icon: '🧴', color: '#EC4899' },
 ];
@@ -59,7 +60,7 @@ const SpecialtyChip = ({ item, index }) => {
         style={[
           styles.chip,
           {
-            backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
             ...shadows.sm,
           },
@@ -77,7 +78,6 @@ const SpecialtyChip = ({ item, index }) => {
 const PopularSpecialties = () => {
   const { colors } = useTheme();
 
-  // NOTE: temporary workaround
   return (
     <View style={styles.container}>
       <View style={styles.sectionHeader}>

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -46,7 +47,6 @@ const AdminAppointmentsScreen = ({ navigation }) => {
     setRefreshing(false);
   }, [fetchAppointments]);
 
-  // This might be slow for 1000+ items
   const filteredAppointments = appointments.filter(apt => {
     const matchesSearch = apt.patient?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          apt.doctor?.name?.toLowerCase().includes(searchQuery.toLowerCase());
@@ -56,10 +56,10 @@ const AdminAppointmentsScreen = ({ navigation }) => {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'completed': return '#10B981';
+      case 'completed': return palette.positive;
       case 'confirmed': return '#3498DB';
       case 'pending': return '#F59E0B';
-      case 'cancelled': return '#EF4444';
+      case 'cancelled': return palette.critical;
       default: return '#6B7280';
     }
   };
@@ -112,7 +112,7 @@ const AdminAppointmentsScreen = ({ navigation }) => {
   if (loading) {
    return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" /> 
+        <ActivityIndicator size="large" color={palette.amber} /> 
       </View>
     );
   }
@@ -149,7 +149,7 @@ const AdminAppointmentsScreen = ({ navigation }) => {
         renderItem={renderAppointment}
         keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📅</Text>
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   searchInput: { height: 48, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, ...typography.bodyMedium },
   filterContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
   filterBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)' },
-  filterBtnActive: { backgroundColor: '#F39C12' },
+  filterBtnActive: { backgroundColor: palette.amber },
   filterBtnText: { ...typography.labelSmall },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   appointmentCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },

@@ -20,6 +20,7 @@ import apiClient from '../../services/api/apiClient';
 const LabTestPaymentScreen = ({ navigation, route }) => {
   const { cart = [], total = 0 } = route.params || {};
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { user } = useUser();
   const [selectedMethod, setSelectedMethod] = useState('razorpay');
   const [loading, setLoading] = useState(false);
@@ -96,7 +97,7 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
    }
   };
 
-  const styles = makeStyles(colors);
+
 
   return (
     <View style={styles.container}>

@@ -18,7 +18,7 @@ export const getPaymentConfig = async () => {
       currency: data.currency || 'INR',
     };
   } catch (e) {
-    console.error('Error getting payment config:', error);
+    console.error('Error getting payment config:', e);
     return { success: false, paymentsEnabled: false, testMode: true, currency: 'INR' };
   }
 };

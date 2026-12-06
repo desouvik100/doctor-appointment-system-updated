@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 import React from 'react';
@@ -38,7 +39,6 @@ const ServiceCard = ({ item, index }) => {
   }));
 
   const handlePress = () => {
-  // NOTE: temporary workaround
     navigation.navigate(item.screen)
   };
 
@@ -55,7 +55,7 @@ const ServiceCard = ({ item, index }) => {
         style={[
           styles.card,
           {
-            backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
             ...shadows.sm,
           },

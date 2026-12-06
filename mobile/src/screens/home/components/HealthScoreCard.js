@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 import React, { useEffect } from 'react';
@@ -49,7 +50,7 @@ const HealthScoreCard = ({
       style={[
         styles.card, 
         { 
-          backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+          backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
           borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
           ...shadows.md,
         },
@@ -69,7 +70,7 @@ const HealthScoreCard = ({
       <View style={styles.contentRow}>
 
         <View style={styles.scoreContainer}>
-         <View style={[styles.circlePlaceholder, { borderColor: isDarkMode ? '#2A3142' : '#F1F5F9' }]}>
+         <View style={[styles.circlePlaceholder, { borderColor: isDarkMode ? palette.nightSoft : palette.wash }]}>
             <View style={styles.scoreTextWrapper}>
               <Text style={[styles.scoreNumber, { color: colors.textPrimary }]}>{wellnessScore}</Text>
               <Text style={[styles.scoreLabel, { color: colors.textMuted }]}>Score</Text>

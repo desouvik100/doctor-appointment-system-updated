@@ -1,3 +1,4 @@
+import { palette } from '../theme/palette';
 
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -15,6 +16,7 @@ import {
 } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { useNavigation } from '@react-navigation/native'
+import Feather from 'react-native-vector-icons/Feather';
 import LinearGradient from 'react-native-linear-gradient';
 import { shadows } from '../theme/shadows';
 import { typography, spacing, borderRadius } from '../theme/typography';
@@ -27,14 +29,14 @@ const Tab = createBottomTabNavigator();
 const { width, height } = Dimensions.get('window');
 
 const TAB_CONFIG = [
-  { name: 'Home', icon: '🏠', label: 'Home' },
-  { name: 'Book', icon: '➕', label: 'Book' }, 
-  { name: 'Appointments', icon: '📅', label: 'Appointments' },
+  { name: 'Home', icon: 'home', label: 'Home' },
+  { name: 'Book', icon: 'plus', label: 'Book' }, 
+  { name: 'Appointments', icon: 'calendar', label: 'Appointments' },
 ];
 
 const QUICK_ACTIONS = [
-  { id: 'Booking', label: 'Book Doctor', icon: '🩺', color: '#00D4AA', desc: 'Clinic appointments' },
-  { id: 'VideoConsult', label: 'Video Consult', icon: '🎥', color: '#6C5CE7', desc: 'Virtual doctor online' },
+  { id: 'Booking', label: 'Book Doctor', icon: '🩺', color: palette.mint, desc: 'Clinic appointments' },
+  { id: 'VideoConsult', label: 'Video Consult', icon: '🎥', color: palette.iris, desc: 'Virtual doctor online' },
   { id: 'LabTests', label: 'Lab Tests', icon: '🧪', color: '#FF7675', desc: 'Home sample pickup' },
   { id: 'Medicine', label: 'Medicines', icon: '💊', color: '#0984E3', desc: 'Express home delivery' },
   { id: 'Records', label: 'Reports', icon: '📄', color: '#FDCB6E', desc: 'E-prescriptions & files' },
@@ -42,86 +44,23 @@ const QUICK_ACTIONS = [
   { id: 'Wallet', label: 'Health Wallet', icon: '💰', color: '#27AE60', desc: 'Loyalty & balances' },
 ]; 
 
-const TabItem = ({ icon, label, focused, isCenter, colors, isDarkMode, rotation, onPress }) => {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    Animated.spring(scaleAnim, {
-      toValue: focused ? 1.1 : 1.0,
-      useNativeDriver: true,
-      friction: 8,
-      tension: 45,
-    }).start();
-  }, [focused]);
-
-  if (isCenter) {
-    const pressScale = useRef(new Animated.Value(1)).current;
-
-    const handlePressIn = () => {
-      Animated.spring(pressScale, {
-        toValue: 0.88,
-        useNativeDriver: true,
-      }).start();
-    };
-  // HACK: quick fix for production
-
-    const handlePressOut = () => {
-      Animated.spring(pressScale, {
-        toValue: 1,
-        friction: 4,
-        tension: 40,
-        useNativeDriver: true,
-      }).start();
-    };
-
-    return (
-      <TouchableWithoutFeedback 
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        onPress={onPress}
-     >
-        <View style={styles.centerButtonContainer}>
-          <Animated.View style={{ transform: [{ scale: pressScale }] }}>
-            <LinearGradient 
-              colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.centerButton, shadows.xl]}
-            >
-              <Animated.Text style={[styles.centerButtonIcon, { transform: [{ rotate: rotation }] }]}>
-                {icon}
-              </Animated.Text>
-            </LinearGradient>
-          </Animated.View>
-          <Text style={[styles.tabLabel, { color: colors.textMuted, marginTop: 4 }]}>{label}</Text>
-        </View>
-      </TouchableWithoutFeedback>
-    );
-  }
-
+const TabItem = ({ icon, label, focused, isCenter, colors, rotation }) => {
+  const ink = focused ? colors.primary : colors.textSecondary;
   return (
-    <Animated.View style={[styles.tabItem, { transform: [{ scale: scaleAnim }] }]}>
-     <View style={styles.iconContainer}>
-        {focused && (
-         <View style={[styles.activePill, { backgroundColor: colors.primary + '15' }]} />
-        )}
-        <Text style={[styles.tabIcon, { color: focused ? colors.primary : colors.textMuted, opacity: focused ? 1.0 : 0.75 }]}>
-          {icon}
-        </Text>
-      </View>
-      <Text
-        style={[
-          styles.tabLabel,
-          {
-            color: focused ? colors.primary : colors.textMuted,
-            fontFamily: focused ? 'Inter-Bold' : 'Inter-Regular',
-            fontWeight: focused ? '700' : '400',
-          },
-        ]} 
-      >
-        {label}
-      </Text>
-    </Animated.View>
+    <View style={isCenter ? styles.centerButtonContainer : styles.tabItem}>
+      {isCenter ? (
+        <LinearGradient colors={[palette.teal, palette.deepTeal]} style={[styles.centerButton, shadows.md]}>
+          <Animated.View style={{ transform: [{ rotate: rotation }] }}>
+            <Feather name="plus" size={26} color="#FFFFFF" />
+          </Animated.View>
+        </LinearGradient>
+      ) : (
+        <View style={styles.iconContainer}>
+          <Feather name={icon} color={ink} size={21} />
+        </View>
+      )}
+      <Text style={[styles.tabLabel, { color: ink, fontWeight: focused ? '700' : '500' }]}>{label}</Text>
+    </View>
   );
 };
 
@@ -200,6 +139,9 @@ const CustomTabBar = ({ state, descriptors, navigation, onOpenBookSheet, rotatio
             <TouchableOpacity
               key={route.key}
               onPress={onPress}
+              accessibilityRole={isCenter ? 'button' : 'tab'}
+              accessibilityLabel={isCenter ? 'Open booking options' : config.label}
+              accessibilityState={isCenter ? undefined : { selected: isFocused }}
               style={styles.tabButton}
               activeOpacity={isCenter ? 1.0 : 0.8}
             >
@@ -209,9 +151,7 @@ const CustomTabBar = ({ state, descriptors, navigation, onOpenBookSheet, rotatio
                 focused={isFocused}
                 isCenter={isCenter}
                 colors={colors}
-                isDarkMode={isDarkMode}
                 rotation={rotation}
-                onPress={onPress}
               />
             </TouchableOpacity>
           );
@@ -347,8 +287,8 @@ const BottomTabNavigator = ({ navigation: navProp }) => {
                   style={[
                     styles.gridItem,
                     { 
-                      backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.02)' : '#F8FAFC',
-                      borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.04)' : '#F1F5F9',
+                      backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.02)' : palette.canvas,
+                      borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.04)' : palette.wash,
                     },
                   ]}
                   onPress={() => handleAction(item.id)}
@@ -369,7 +309,7 @@ const BottomTabNavigator = ({ navigation: navProp }) => {
               style={[
                 styles.closeButton,
                 {
-                  backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : '#F1F5F9',
+                  backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : palette.wash,
                 },
               ]}
               onPress={closeSheet}

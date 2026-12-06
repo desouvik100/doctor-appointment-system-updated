@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -166,9 +167,9 @@ const DoctorScheduleScreen = ({ navigation }) => {
 
   const getAvailabilityColor = (status) => {
    switch (status) {
-      case 'Available': return '#10B981';
+      case 'Available': return palette.positive;
       case 'Busy': return '#F59E0B';
-      case 'On Leave': return '#EF4444';
+      case 'On Leave': return palette.critical;
       default: return '#6B7280';
     }
   };
@@ -181,7 +182,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#6C5CE7" />
+        <ActivityIndicator size="large" color={palette.iris} />
       </View>
     );
   }
@@ -194,7 +195,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>My Schedule</Text>
-        <TouchableOpacity onPress={handleSave} disabled={saving} style={[styles.saveBtn, { backgroundColor: '#6C5CE7' }]}>
+        <TouchableOpacity onPress={handleSave} disabled={saving} style={[styles.saveBtn, { backgroundColor: palette.iris }]}>
           {saving ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>Save</Text>}
         </TouchableOpacity>
       </View>
@@ -209,14 +210,14 @@ const DoctorScheduleScreen = ({ navigation }) => {
            style={[styles.tab, activeTab === tab.id && styles.tabActive]}
             onPress={() => setActiveTab(tab.id)}
           >
-            <Text style={[styles.tabText, { color: activeTab === tab.id ? '#6C5CE7' : colors.textSecondary }]}>{tab.label}</Text>
+            <Text style={[styles.tabText, { color: activeTab === tab.id ? palette.iris : colors.textSecondary }]}>{tab.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6C5CE7" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.iris} />}
       >
         <Card style={[styles.statusCard, { backgroundColor: colors.surface }]}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>🟢 Current Status</Text>
@@ -250,7 +251,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   value={vacationMode.isActive}
                   onValueChange={(val) => setVacationMode({ ...vacationMode, isActive: val })}
                   trackColor={{ false: colors.background, true: '#EF444440' }}
-                  thumbColor={vacationMode.isActive ? '#EF4444' : '#ccc'}
+                  thumbColor={vacationMode.isActive ? palette.critical : '#ccc'}
                 />
              </View>
               {vacationMode.isActive && (
@@ -302,7 +303,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                           value={isWorking}
                           onValueChange={() => toggleDay(day)}
                           trackColor={{ false: colors.background, true: '#10B98140' }}
-                          thumbColor={isWorking ? '#10B981' : '#ccc'}
+                          thumbColor={isWorking ? palette.positive : '#ccc'}
                         />
                       </View>
                     </View>
@@ -333,7 +334,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>🚫 Blocked Dates</Text>
-              <TouchableOpacity style={[styles.addBlockBtn, { backgroundColor: '#EF4444' }]} onPress={() => setShowBlockModal(true)}>
+              <TouchableOpacity style={[styles.addBlockBtn, { backgroundColor: palette.critical }]} onPress={() => setShowBlockModal(true)}>
                 <Text style={styles.addBlockBtnText}>+ Block Date</Text>
              </TouchableOpacity>
             </View>
@@ -377,7 +378,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   value={onlineSettings.enabled}
                   onValueChange={(val) => setOnlineSettings({ ...onlineSettings, enabled: val })}
                   trackColor={{ false: colors.background, true: '#3B82F640' }}
-                  thumbColor={onlineSettings.enabled ? '#3B82F6' : '#ccc'}
+                  thumbColor={onlineSettings.enabled ? palette.info : '#ccc'}
                 />
               </View>
            </Card>
@@ -393,10 +394,10 @@ const DoctorScheduleScreen = ({ navigation }) => {
                 {[0, 5, 10, 15, 20].map((mins) => (
                   <TouchableOpacity
                     key={mins}
-                    style={[styles.bufferBtn, { backgroundColor: bufferTime === mins ? '#6C5CE720' : colors.background, borderColor: bufferTime === mins ? '#6C5CE7' : colors.surfaceBorder }]}
+                    style={[styles.bufferBtn, { backgroundColor: bufferTime === mins ? '#6C5CE720' : colors.background, borderColor: bufferTime === mins ? palette.iris : colors.surfaceBorder }]}
                    onPress={() => setBufferTime(mins)} 
                   >
-                    <Text style={[styles.bufferBtnText, { color: bufferTime === mins ? '#6C5CE7' : colors.textSecondary }]}>{mins}m</Text>
+                    <Text style={[styles.bufferBtnText, { color: bufferTime === mins ? palette.iris : colors.textSecondary }]}>{mins}m</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -413,10 +414,10 @@ const DoctorScheduleScreen = ({ navigation }) => {
                 {[7, 14, 30, 60, 90].map((days) => (
                   <TouchableOpacity
                     key={days}
-                    style={[styles.advanceBtn, { backgroundColor: advanceBookingDays === days ? '#10B98120' : colors.background, borderColor: advanceBookingDays === days ? '#10B981' : colors.surfaceBorder }]}
+                    style={[styles.advanceBtn, { backgroundColor: advanceBookingDays === days ? '#10B98120' : colors.background, borderColor: advanceBookingDays === days ? palette.positive : colors.surfaceBorder }]}
                     onPress={() => setAdvanceBookingDays(days)}
                   >
-                    <Text style={[styles.advanceBtnText, { color: advanceBookingDays === days ? '#10B981' : colors.textSecondary }]}>{days}d</Text>
+                    <Text style={[styles.advanceBtnText, { color: advanceBookingDays === days ? palette.positive : colors.textSecondary }]}>{days}d</Text>
                   </TouchableOpacity>
                 ))}
              </View>
@@ -473,10 +474,10 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   {[10, 15, 20, 30, 45, 60].map((mins) => (
                     <TouchableOpacity
                       key={mins}
-                      style={[styles.durationBtn, { backgroundColor: slotForm.slotDuration === mins ? '#6C5CE720' : colors.background, borderColor: slotForm.slotDuration === mins ? '#6C5CE7' : colors.surfaceBorder }]}
+                      style={[styles.durationBtn, { backgroundColor: slotForm.slotDuration === mins ? '#6C5CE720' : colors.background, borderColor: slotForm.slotDuration === mins ? palette.iris : colors.surfaceBorder }]}
                       onPress={() => setSlotForm({ ...slotForm, slotDuration: mins })}
                     >
-                      <Text style={[styles.durationBtnText, { color: slotForm.slotDuration === mins ? '#6C5CE7' : colors.textSecondary }]}>{mins}</Text>
+                      <Text style={[styles.durationBtnText, { color: slotForm.slotDuration === mins ? palette.iris : colors.textSecondary }]}>{mins}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -499,7 +500,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
               <TouchableOpacity style={[styles.cancelBtn, { borderColor: colors.surfaceBorder }]} onPress={() => setShowSlotModal(false)}>
                 <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#6C5CE7' }]} onPress={saveSlot}>
+              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: palette.iris }]} onPress={saveSlot}>
                 <Text style={styles.submitBtnText}>Save Slot</Text>
              </TouchableOpacity>
             </View>
@@ -547,7 +548,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
                   value={blockForm.isFullDay}
                   onValueChange={(val) => setBlockForm({ ...blockForm, isFullDay: val })}
                   trackColor={{ false: colors.background, true: '#EF444440' }}
-                  thumbColor={blockForm.isFullDay ? '#EF4444' : '#ccc'}
+                  thumbColor={blockForm.isFullDay ? palette.critical : '#ccc'}
                />
               </View>
             </View>
@@ -556,7 +557,7 @@ const DoctorScheduleScreen = ({ navigation }) => {
               <TouchableOpacity style={[styles.cancelBtn, { borderColor: colors.surfaceBorder }]} onPress={() => setShowBlockModal(false)}>
                 <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#EF4444' }]} onPress={blockDate}>
+              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: palette.critical }]} onPress={blockDate}>
                 <Text style={styles.submitBtnText}>Block Date</Text>
               </TouchableOpacity>
             </View>
@@ -580,7 +581,7 @@ const styles = StyleSheet.create({
   
   tabsContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   tab: { flex: 1, paddingVertical: spacing.sm, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive: { borderBottomColor: '#6C5CE7' },
+  tabActive: { borderBottomColor: palette.iris },
   tabText: { ...typography.labelMedium, fontWeight: '600' },
   
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
@@ -632,7 +633,7 @@ const styles = StyleSheet.create({
   blockedReason: { ...typography.labelSmall },
   blockedType: { ...typography.labelSmall, fontStyle: 'italic' },
   unblockBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#EF444420', alignItems: 'center', justifyContent: 'center' },
-  unblockBtnText: { color: '#EF4444', fontSize: 16, fontWeight: '700' },
+  unblockBtnText: { color: palette.critical, fontSize: 16, fontWeight: '700' },
   
   settingCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
   settingHeader: { flexDirection: 'row', alignItems: 'center' },

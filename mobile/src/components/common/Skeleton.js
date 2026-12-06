@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
  
 
 import React, { useEffect, useRef } from 'react';
@@ -20,11 +21,13 @@ const Skeleton = ({
         Animated.timing(animatedValue, {
           toValue: 1,
           duration: 1000,
+          isInteraction: false,
           useNativeDriver: true,
         }),
         Animated.timing(animatedValue, {
           toValue: 0,
           duration: 1000,
+          isInteraction: false,
           useNativeDriver: true,
         }), 
       ])
@@ -40,7 +43,7 @@ const Skeleton = ({
 
   const skeletonStyles = [
     styles.base,
-   { backgroundColor: colors.surface || '#E2E8F0' },
+   { backgroundColor: colors.surface || palette.line },
     variant === 'circle' && styles.circle,
     variant === 'text' && styles.text,
    { width, height, opacity },
@@ -81,7 +84,6 @@ export const SkeletonCard = ({ style }) => {
 };
 
 export const SkeletonList = ({ items = 3, style }) => (
-  // TODO: refactor this
   <View style={style}>
    {Array.from({ length: items }).map((_, index) => (
       <SkeletonCard key={index} style={{ marginBottom: 16 }} />

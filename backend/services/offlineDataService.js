@@ -47,8 +47,8 @@ class OfflineDataService {
       
       return offlinePackage;
     } catch (err) {
-      console.error('Offline data fetch error:', error);
-      throw error;
+      console.error('Offline data fetch error:', err);
+      throw err;
     }
   }
   generatePatientAlerts(patient, visits, prescriptions) {

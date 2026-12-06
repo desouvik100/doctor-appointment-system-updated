@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect } from 'react';
@@ -27,7 +28,8 @@ import dayjs from 'dayjs';
 
 const AppointmentDetailsScreen = ({ navigation, route }) => {
   const { colors, isDarkMode } = useTheme();
-  let styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   
   const { appointment, appointmentId } = route.params || {};
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -161,7 +163,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <LinearGradient
-          colors={appointmentData.status === 'confirmed' ? (colors.gradientPrimary || ['#00D4AA', '#00B894']) : (colors.gradientSecondary || ['#6C5CE7', '#5B4ED1'])}
+          colors={appointmentData.status === 'confirmed' ? (colors.gradientPrimary || [palette.mint, palette.teal]) : (colors.gradientSecondary || [palette.iris, palette.deepIris])}
           style={styles.statusBanner}
        >
           <Text style={styles.statusIcon}>

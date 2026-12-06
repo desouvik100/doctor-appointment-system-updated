@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -18,7 +19,6 @@ import {
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
-  // HACK: quick fix for production
 import staffApi from '../../services/api/staffDashboardApi';
 
 let StaffQueueScreen = ({ navigation }) => {
@@ -89,7 +89,7 @@ let StaffQueueScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#FF6B6B" />
+        <ActivityIndicator size="large" color={palette.coral} />
       </View>
     );
   }
@@ -112,7 +112,7 @@ let StaffQueueScreen = ({ navigation }) => {
               key={doc._id}
               style={[
                 styles.doctorChip,
-                { backgroundColor: selectedDoctor?._id === doc._id ? '#FF6B6B' : colors.surface }
+                { backgroundColor: selectedDoctor?._id === doc._id ? palette.coral : colors.surface }
              ]}
               onPress={() => { setSelectedDoctor(doc); setLoading(true); }}
             >
@@ -129,7 +129,7 @@ let StaffQueueScreen = ({ navigation }) => {
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF6B6B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.coral} />}
       >
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { backgroundColor: '#F59E0B20' }]}>
@@ -137,18 +137,18 @@ let StaffQueueScreen = ({ navigation }) => {
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>Waiting</Text>
           </View>
           <View style={[styles.statCard, { backgroundColor: '#3B82F620' }]}>
-            <Text style={[styles.statValue, { color: '#3B82F6' }]}>{currentPatient ? 1 : 0}</Text>
+            <Text style={[styles.statValue, { color: palette.info }]}>{currentPatient ? 1 : 0}</Text>
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>In Progress</Text>
           </View>
           <View style={[styles.statCard, { backgroundColor: '#10B98120' }]}>
-            <Text style={[styles.statValue, { color: '#10B981' }]}>{completedPatients.length}</Text>
+            <Text style={[styles.statValue, { color: palette.positive }]}>{completedPatients.length}</Text>
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>Completed</Text>
           </View>
         </View>
         {currentPatient && (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Now Seeing</Text>
-            <View style={[styles.currentCard, { backgroundColor: '#3B82F620', borderColor: '#3B82F6' }]}>
+            <View style={[styles.currentCard, { backgroundColor: '#3B82F620', borderColor: palette.info }]}>
              <View style={styles.currentToken}>
                 <Text style={styles.currentTokenText}>#{currentPatient.tokenNumber}</Text>
               </View>
@@ -222,12 +222,12 @@ const styles = StyleSheet.create({
   section: { marginBottom: spacing.xl },
   sectionTitle: { ...typography.bodyLarge, fontWeight: '600', marginBottom: spacing.md },
   currentCard: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderRadius: borderRadius.lg, borderWidth: 2 },
-  currentToken: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#3B82F6', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
+  currentToken: { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.info, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   currentTokenText: { color: '#fff', ...typography.headlineSmall, fontWeight: '700' },
   currentInfo: { flex: 1 },
   currentName: { ...typography.bodyLarge, fontWeight: '600' },
   currentTime: { ...typography.bodySmall },
-  callNextBtn: { backgroundColor: '#FF6B6B', paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center', marginBottom: spacing.xl },
+  callNextBtn: { backgroundColor: palette.coral, paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center', marginBottom: spacing.xl },
   callNextBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyLarge },
   emptyCard: { padding: spacing.xxl, borderRadius: borderRadius.lg, alignItems: 'center' },
   emptyIcon: { fontSize: 40, marginBottom: spacing.md },

@@ -57,7 +57,7 @@ async function unsuspendUser(email) {
 
     process.exit(0);
   } catch (err) {
-    console.error('❌ Error:', error.message);
+    console.error('❌ Error:', err.message);
     process.exit(1);
   }
 }

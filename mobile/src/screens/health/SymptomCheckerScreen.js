@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState } from 'react';
@@ -42,13 +43,14 @@ let COMMON_SYMPTOMS = [
 ];
 
 const SEVERITY_LEVELS = [
-  { id: 'mild', label: 'Mild', color: '#10B981', desc: 'Manageable discomfort' },
+  { id: 'mild', label: 'Mild', color: palette.positive, desc: 'Manageable discomfort' },
   { id: 'moderate', label: 'Moderate', color: '#F59E0B', desc: 'Affecting daily activities' },
-  { id: 'severe', label: 'Severe', color: '#EF4444', desc: 'Significant pain/discomfort' },
+  { id: 'severe', label: 'Severe', color: palette.critical, desc: 'Significant pain/discomfort' },
 ];
 
 const SymptomCheckerScreen = ({ navigation }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { user } = useUser();
   const [step, setStep] = useState(1);
   const [selectedBodyParts, setSelectedBodyParts] = useState([]);
@@ -105,7 +107,7 @@ const SymptomCheckerScreen = ({ navigation }) => {
       setStep(4);
     } catch (err) {
     // Temporary workaround until backend is fixed
-      console.error('Symptom analysis error:', error);
+      console.error('Symptom analysis error:', err);
       setResult({
         analysis: getOfflineAnalysis(selectedSymptoms, severity),
         symptoms: selectedSymptoms.map(id => COMMON_SYMPTOMS.find(s => s.id === id)?.label).join(', '),
@@ -211,7 +213,6 @@ const SymptomCheckerScreen = ({ navigation }) => {
         ))}
       </View>
 
-  // TODO: refactor this 
       <Text style={styles.inputLabel}>How long have you had these symptoms?</Text>
       <TextInput
         style={styles.textInput}
@@ -269,7 +270,7 @@ const SymptomCheckerScreen = ({ navigation }) => {
     </View>
   );
 
-  const styles = makeStyles(colors);
+
 
   return (
     <View style={styles.container}>
@@ -318,7 +319,6 @@ const SymptomCheckerScreen = ({ navigation }) => {
              <Text style={styles.nextBtnText}>{step === 3 ? 'Analyze' : 'Next'}</Text>
               <Text style={styles.nextBtnArrow}>{step === 3 ? '🔍' : '→'}</Text>
             </LinearGradient>
-  // const oldMethod = () => { return data.filter(x => x.active) }
           </TouchableOpacity>
         </View>
       )}

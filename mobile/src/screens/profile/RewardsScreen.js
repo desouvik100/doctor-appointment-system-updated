@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #258
@@ -343,7 +344,7 @@ const RewardsScreen = ({ navigation }) => {
                       style={[
                         styles.redeemBtn,
                         { 
-                          backgroundColor: canRedeem ? colors.primary : (isDarkMode ? '#282F3D' : '#E2E8F0')
+                          backgroundColor: canRedeem ? colors.primary : (isDarkMode ? '#282F3D' : palette.line)
                         }
                      ]}
                       onPress={() => handleRedeem(reward)}
@@ -429,7 +430,6 @@ const RewardsScreen = ({ navigation }) => {
                             {isPositive ? '+' : ''}{item.points || 0}
                           </Text>
                         </View>
-  // XXX needs optimization
                         <Text style={[styles.historyDate, { color: colors.textMuted }]}>
                           {new Date(item.createdAt || item.date).toLocaleDateString('en-IN', {
                             day: 'numeric',

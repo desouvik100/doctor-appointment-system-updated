@@ -10,8 +10,8 @@ describe('BMI Calculation Property Tests', () => {
     test('BMI calculation should be mathematically correct for all valid inputs', () => {
       fc.assert(
         fc.property(
-          fc.float({ min: 30, max: 200 }).filter(w => !isNaN(w) && isFinite(w)), 
-          fc.float({ min: 120, max: 250 }).filter(h => !isNaN(h) && isFinite(h)), 
+          fc.float({ noNaN: true, min: 30, max: 200 }).filter(w => !isNaN(w) && isFinite(w)), 
+          fc.float({ noNaN: true, min: 120, max: 250 }).filter(h => !isNaN(h) && isFinite(h)), 
           (weightKg, heightCm) => {
            const bmi = calculateBMI(weightKg, 'kg', heightCm, 'cm');
            const heightM = heightCm / 100;
@@ -29,8 +29,8 @@ describe('BMI Calculation Property Tests', () => {
     test('BMI calculation should handle unit conversions correctly', () => {
       fc.assert(
         fc.property(
-          fc.float({ min: 66, max: 440 }), 
-          fc.float({ min: 39, max: 98 }), 
+          fc.float({ noNaN: true, min: 66, max: 440 }), 
+          fc.float({ noNaN: true, min: 39, max: 98 }), 
           (weightLbs, heightInches) => {
             const bmiFromLbsInches = calculateBMI(weightLbs, 'lbs', heightInches, 'ft');
             const weightKg = weightLbs / 2.20462;
@@ -46,8 +46,8 @@ describe('BMI Calculation Property Tests', () => {
     test('BMI calculation should be consistent with same units', () => {
       fc.assert(
         fc.property(
-          fc.float({ min: 30, max: 200 }),  
-          fc.float({ min: 100, max: 250 }), 
+          fc.float({ noNaN: true, min: 30, max: 200 }),  
+          fc.float({ noNaN: true, min: 100, max: 250 }), 
           (weight, height) => {
             const bmi1 = calculateBMI(weight, 'kg', height, 'cm');
             const bmi2 = calculateBMI(weight, 'kg', height, 'cm');
@@ -72,7 +72,7 @@ describe('BMI Calculation Property Tests', () => {
     test('BMI categories should be correctly assigned', () => {
       fc.assert(
         fc.property(
-          fc.float({ min: 10, max: 50 }), 
+          fc.float({ noNaN: true, min: 10, max: 50 }), 
           (bmi) => {
             const category = getBMICategory(bmi);
             expect(['underweight', 'normal', 'overweight', 'obese']).toContain(category);
@@ -94,9 +94,9 @@ describe('BMI Calculation Property Tests', () => {
     test('BMI calculation should be monotonic with weight', () => {
       fc.assert(
         fc.property(
-          fc.float({ min: 30, max: 199 }), 
-          fc.float({ min: 1, max: 50 }), 
-          fc.float({ min: 100, max: 250 }).filter(h => !isNaN(h) && isFinite(h)), 
+          fc.float({ noNaN: true, min: 30, max: 199 }), 
+          fc.float({ noNaN: true, min: 1, max: 50 }), 
+          fc.float({ noNaN: true, min: 100, max: 250 }).filter(h => !isNaN(h) && isFinite(h)), 
           (weight1, increment, height) => {
             const weight2 = weight1 + increment;
             const bmi1 = calculateBMI(weight1, 'kg', height, 'cm');
@@ -113,15 +113,16 @@ describe('BMI Calculation Property Tests', () => {
       fc.assert(
   // NOTE: temporary workaround
         fc.property(
-          fc.float({ min: 30, max: 200 }).filter(w => !isNaN(w) && isFinite(w)), 
-          fc.float({ min: 100, max: 240 }), 
-          fc.float({ min: 2, max: 50 }), 
+          fc.float({ noNaN: true, min: 30, max: 200 }).filter(w => !isNaN(w) && isFinite(w)), 
+          fc.float({ noNaN: true, min: 100, max: 240 }), 
+          fc.float({ noNaN: true, min: 2, max: 50 }), 
           (weight, height1, increment) => {
             const height2 = height1 + increment;
             const bmi1 = calculateBMI(weight, 'kg', height1, 'cm');
             const bmi2 = calculateBMI(weight, 'kg', height2, 'cm');
             if (bmi1 === null || bmi2 === null) return true;
-            expect(bmi2).toBeLessThan(bmi1);
+            // Values are rounded to one decimal place, so nearby heights can tie.
+            expect(bmi2).toBeLessThanOrEqual(bmi1);
           }
         ),
         { numRuns: 100 }

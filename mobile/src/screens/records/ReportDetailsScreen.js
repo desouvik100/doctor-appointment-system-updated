@@ -46,7 +46,7 @@ const ReportDetailsScreen = ({ navigation, route }) => {
         throw new Error('Failed to load report data');
       }
     } catch (e) {
-      console.error('Error fetching lab report details:', error);
+      console.error('Error fetching lab report details:', e);
       Alert.alert('Error', 'Could not load lab report details.');
       navigation.goBack();
     } finally {

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState } from 'react';
@@ -17,6 +18,7 @@ const Avatar = ({
   customBorderRadius,
 }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [imageError, setImageError] = useState(false);
   const imageSource = imageUrl ? { uri: imageUrl } : source;
  
@@ -40,8 +42,8 @@ const Avatar = ({
 
   const getStatusColor = () => {
     switch (status) {
-      case 'online': return colors.success?.[500] || colors.success || '#10B981';
-      case 'busy': return colors.error?.[500] || colors.error || '#EF4444';
+      case 'online': return colors.success?.[500] || colors.success || palette.positive;
+      case 'busy': return colors.error?.[500] || colors.error || palette.critical;
       case 'away': return colors.warning?.[500] || colors.warning || '#F59E0B';
       default: return colors.text?.tertiary || '#6B7280';
     }
@@ -57,8 +59,7 @@ const Avatar = ({
   const fontSize = avatarSize * 0.35;
   const hasValidSource = imageSource && imageSource.uri && !imageError;
 
-  const styles = makeStyles(colors);
-  // HACK: quick fix for production
+
 
   const renderAvatarContent = (borderRadiusValue) => {
     const finalRadius = customBorderRadius !== undefined ? customBorderRadius : borderRadiusValue;
@@ -83,7 +84,7 @@ const Avatar = ({
     );
     
     let illustration = '👤';
-    let gradientColors = ['#E0F7F4', '#00D4AA'];
+    let gradientColors = ['#E0F7F4', palette.mint];
     
     if (isDoctor) {
       illustration = isFemale ? '👩‍⚕️' : '👨‍⚕️';
@@ -169,7 +170,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   initials: {
    fontFamily: typography.labelLarge?.fontFamily,
-    color: colors.primary?.[500] || colors.primary || '#00D4AA',
+    color: colors.primary?.[500] || colors.primary || palette.mint,
     fontWeight: '700',
    textAlign: 'center',
     includeFontPadding: false,

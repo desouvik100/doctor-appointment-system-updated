@@ -22,6 +22,7 @@ import doctorService from '../../services/api/doctorService';
 
 const DoctorSearchScreen = ({ navigation, route }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const initialSpecialty = route.params?.specialty;
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -51,7 +52,6 @@ const DoctorSearchScreen = ({ navigation, route }) => {
 
   useEffect(() => {
     doctorService.getFavorites()
-  // This might be slow for 1000+ items
       .then(saved => setFavorites(saved.map(doctor => doctor._id || doctor.id).filter(Boolean)))
       .catch(() => setFavorites([]));
   }, []);
@@ -153,7 +153,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
     />
   ), [favorites, handleDoctorPress, toggleFavorite, handleBookPress]);
 
-  const styles = makeStyles(colors);
+
 
   const activeFilterCount = Object.values(filters).filter(v => v !== null).length;
 

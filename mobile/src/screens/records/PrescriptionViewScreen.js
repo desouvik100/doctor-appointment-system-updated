@@ -24,7 +24,8 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
   const { prescriptionId } = route.params || {};
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   const [prescription, setPrescription] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -55,7 +56,6 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
     if (!prescription) return;
     
    try {
-  // This might be slow for 1000+ items
       const medicines = prescription.medicines?.map(m => `• ${m.name} ${m.dosage || ''}`).join('\n') || '';
       await Share.share({
         message: `Prescription from Dr. ${prescription.doctorId?.name || 'Doctor'}\nDate: ${formatDate(prescription.createdAt)}\n\nMedicines:\n${medicines}\n\nDiagnosis: ${prescription.diagnosis || 'N/A'}`,

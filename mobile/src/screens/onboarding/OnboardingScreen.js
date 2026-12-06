@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -37,28 +38,28 @@ const OnboardingScreen = ({ navigation }) => {
       title: 'Find trusted doctors instantly',
       subtitle: 'Connect with 500+ top-rated specialists and view real-time clinic queue status before booking.',
      emoji: '🩺',
-      gradient: ['#00D4AA', '#00B894'],
+      gradient: [palette.mint, palette.teal],
     },
     {
       id: '2',
       title: 'Book appointments without waiting',
       subtitle: 'Join live digital queues, monitor your position, and schedule video or physical visits in seconds.',
       emoji: '📅',
-      gradient: ['#6C5CE7', '#5B4ED1'],
+      gradient: [palette.iris, palette.deepIris],
     },
     {
       id: '3',
       title: 'Secure medical records & AI support',
       subtitle: 'Store reports in a HIPAA-compliant vault and get 24/7 AI-powered answers for symptoms and vitals.',
       emoji: '🔒',
-      gradient: ['#FF6B6B', '#EE5A5A'],
+      gradient: [palette.coral, '#EE5A5A'],
     },
     {
       id: '4', 
       title: 'Permissions Setup',
       subtitle: 'We value your privacy. HealthSync requires the following permissions to function correctly:',
       emoji: '⚙️',
-      gradient: ['#00D4AA', '#5B4ED1'],
+      gradient: [palette.mint, palette.deepIris],
       isPermissionSlide: true,
     },
   ];
@@ -280,7 +281,7 @@ const OnboardingScreen = ({ navigation }) => {
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
       <View style={styles.header}>
        <View style={styles.logoRow}>
-          <LinearGradient colors={['#00D4AA', '#00B894']} style={styles.logoGradient}>
+          <LinearGradient colors={[palette.mint, palette.teal]} style={styles.logoGradient}>
             <Text style={styles.logoText}>+</Text>
           </LinearGradient>
           <Text style={[styles.logoBrand, { color: colors.textPrimary }]}>HealthSync</Text>
@@ -349,7 +350,7 @@ const OnboardingScreen = ({ navigation }) => {
           style={styles.nextButton}
        > 
           <LinearGradient
-            colors={slides[currentIndex]?.gradient || ['#00D4AA', '#00B894']}
+            colors={slides[currentIndex]?.gradient || [palette.mint, palette.teal]}
             style={styles.btnGradient}
           >
             <Text style={styles.btnText}>

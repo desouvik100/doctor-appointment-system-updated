@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect } from 'react';
@@ -111,7 +112,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+      <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]}
         style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Text style={styles.backIcon}>←</Text>
@@ -168,7 +169,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
         <View style={[styles.sectionCard, { backgroundColor: colors.surface }]}>
          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>APPOINTMENT SUMMARY</Text>
           {appointmentDetails.map(({ icon, label, value }) => (
-            <View key={label} style={[styles.detailItemRow, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F1F5F9' }]}>
+            <View key={label} style={[styles.detailItemRow, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.wash }]}>
               <View style={styles.detailLabelColumn}>
                 <Text style={styles.detailIcon}>{icon}</Text>
                 <Text style={[styles.detailLabelText, { color: colors.textMuted }]}>{label}</Text>
@@ -249,7 +250,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
 
         <View style={{ height: 100 }} />
       </ScrollView>
-      <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || '#F1F5F9' }]}>
+      <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || palette.wash }]}>
         <View style={styles.bottomPriceRow}>
           <View>
             <Text style={[styles.bottomPriceLabel, { color: colors.textMuted }]}>Total Payable</Text>
@@ -260,7 +261,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
             onPress={handleProceed}
             activeOpacity={0.85}
           >
-            <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} style={styles.proceedBtnGradient}> 
+            <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.proceedBtnGradient}> 
               <Text style={[styles.proceedBtnText, { color: colors.textInverse }]}>
                 Proceed to Payment →
               </Text>

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #159
@@ -116,7 +117,7 @@ const AdminEditDoctorScreen = ({ navigation, route })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     ); 
   }
@@ -200,10 +201,10 @@ const styles = StyleSheet.create({
   pickerItemText: { ...typography.bodyMedium },
   availabilityRow: { flexDirection: 'row', gap: spacing.sm },
   availabilityBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.md, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center' },
-  availabilityBtnActive: { backgroundColor: '#F39C12' },
+  availabilityBtnActive: { backgroundColor: palette.amber },
   availabilityText: { ...typography.labelMedium, color: '#666' },
   availabilityTextActive: { color: '#fff' },
-  submitBtn: { backgroundColor: '#F39C12', paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.xl },
+  submitBtn: { backgroundColor: palette.amber, paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.xl },
   submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: { color: '#fff', ...typography.bodyLarge, fontWeight: '600' },
 });

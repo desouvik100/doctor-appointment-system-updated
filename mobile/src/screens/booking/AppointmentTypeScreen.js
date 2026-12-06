@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect } from 'react';
@@ -77,7 +78,7 @@ const AppointmentTypeScreen = ({ navigation, route })=>{
      desc: 'Physical examination at the doctor\'s clinic',
       wait: '⏱ Avg wait: 20 min',
       timing: 'Mon–Sat · 9 AM – 7 PM',
-      color: '#00D4AA',
+      color: palette.mint,
     },
     {
       id: 'online',
@@ -86,7 +87,7 @@ const AppointmentTypeScreen = ({ navigation, route })=>{
       desc: 'Connect online via Google Meet from home',
       wait: '⚡ Connect instantly',
      timing: '24/7 Available Online',
-     color: '#6C5CE7',
+     color: palette.iris,
       recommended: true,
     },
   ]
@@ -122,7 +123,7 @@ const AppointmentTypeScreen = ({ navigation, route })=>{
 
       <View style={styles.backgroundContainer}>
         <LinearGradient
-          colors={isDarkMode ? ['#0A0E17', '#121826', '#1A1F2E'] : ['#F8FAFC', '#F1F5F9', '#E2E8F0']}
+          colors={isDarkMode ? [palette.night, palette.nightRaised, palette.nightCard] : [palette.canvas, palette.wash, palette.line]}
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.orb1}>
@@ -336,7 +337,6 @@ const styles = StyleSheet.create({
   recommendedBadgeText: {
    color: '#FFF',
    fontSize: 8,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -356,12 +356,11 @@ const styles = StyleSheet.create({
   },
   cardTitle: { 
     fontSize: 16,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
   },
   cardDesc: { 
     fontSize: 12,
-    fontFamily: 'Inter-Regular',
+    fontWeight: '400',
     marginTop: spacing.xs,
     lineHeight: 16,
   },
@@ -373,12 +372,11 @@ const styles = StyleSheet.create({
   },
   waitText: {
    fontSize: 10,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700', 
   },
   timingText: {
     fontSize: 10,
-   fontFamily: 'Inter-Regular',
+   fontWeight: '400',
   },
   checkIndicator: {
     position: 'absolute',

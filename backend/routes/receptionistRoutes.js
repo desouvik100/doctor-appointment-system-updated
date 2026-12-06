@@ -79,7 +79,7 @@ router.get('/appointments/:clinicId', verifyToken, verifyClinicAccess('clinicId'
 
     res.json(appointments);
   } catch (error) {
-    console.error(e);
+    console.error(error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -102,7 +102,7 @@ router.put('/appointments/:id/status', async (req, res) => {
 
     res.json(appointment);
   } catch (error) {
-    console.error(e);
+    console.error(error);
     res.status(500).json({ message: 'Server error' });
   }
 });

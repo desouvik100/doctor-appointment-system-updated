@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 import React, { useMemo } from 'react';
@@ -20,14 +21,14 @@ const INSIGHTS = [
    title: 'Start Hydrated',
     tip: 'Drinking water first thing in the morning boosts metabolism and cleanses your digestive tract.',
     action: 'Log Water 💧',
-    color: '#00D4AA',
+    color: palette.mint,
   },
   { 
    id: 'afternoon',
     title: 'Rest Your Eyes',
     tip: 'Follow the 20-20-20 rule: every 20 minutes, look at something 20 feet away for 20 seconds.',
     action: 'Take Break 👁️',
-    color: '#6C5CE7',
+    color: palette.iris,
   },
   {
     id: 'evening',
@@ -81,7 +82,7 @@ const HealthInsights = ({ userFirstName = 'there' }) => {
         style={[
           styles.card,
           { 
-            backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
             ...shadows.md,
          },

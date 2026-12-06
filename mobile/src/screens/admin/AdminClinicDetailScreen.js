@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -97,7 +98,7 @@ const AdminClinicDetailScreen = ({ navigation, route })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -129,7 +130,6 @@ const AdminClinicDetailScreen = ({ navigation, route })=>{
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Clinic Details</Text>
-  // XXX needs optimization
         <TouchableOpacity 
          style={styles.editBtn}
           onPress={() => navigation.navigate('AdminEditClinic', { clinicId, clinic })}
@@ -140,7 +140,7 @@ const AdminClinicDetailScreen = ({ navigation, route })=>{
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
       >
         <View style={[styles.profileCard, { backgroundColor: colors.surface }]}>
           <View style={styles.avatarLarge}>
@@ -149,7 +149,7 @@ const AdminClinicDetailScreen = ({ navigation, route })=>{
           <Text style={[styles.clinicName, { color: colors.textPrimary }]}>{clinic.name}</Text>
           <Text style={[styles.clinicAddress, { color: colors.textSecondary }]}>{clinic.address}</Text>
           <View style={[styles.statusBadge, { backgroundColor: isApproved ? '#10B98120' : '#F59E0B20' }]}>
-            <Text style={[styles.statusText, { color: isApproved ? '#10B981' : '#F59E0B' }]}>
+            <Text style={[styles.statusText, { color: isApproved ? palette.positive : '#F59E0B' }]}>
               {isApproved ? 'Active' : 'Pending Approval'}
             </Text>
           </View>
@@ -235,10 +235,10 @@ const styles = StyleSheet.create({
   doctorSpec: { ...typography.labelSmall },
   actionButtons: { gap: spacing.md },
   actionBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
-  approveBtn: { backgroundColor: '#10B981' },
+  approveBtn: { backgroundColor: palette.positive },
   approveBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
   deactivateBtn: { backgroundColor: '#EF444420' },
-  deactivateBtnText: { color: '#EF4444', fontWeight: '600', ...typography.bodyMedium },
+  deactivateBtnText: { color: palette.critical, fontWeight: '600', ...typography.bodyMedium },
 });
 
 export default AdminClinicDetailScreen;

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -135,7 +136,7 @@ const StaffEMRScreen = ({ navigation }) => {
           <View style={{ width: 40 }} />
         </View>
         {subscription ? (
-          <LinearGradient colors={['#10B981', '#059669']} style={styles.subBanner}>
+          <LinearGradient colors={[palette.positive, '#059669']} style={styles.subBanner}>
             <View style={styles.subBannerLeft}>
               <Text style={styles.subBannerIcon}>📋</Text>
               <View>
@@ -163,14 +164,14 @@ const StaffEMRScreen = ({ navigation }) => {
             icon="👥" 
             value={stats.totalPatients} 
             label="Total Patients" 
-            gradient={['#3B82F6', '#1D4ED8']}
+            gradient={[palette.info, '#1D4ED8']}
             onPress={() => navigation.navigate('StaffPatients')}
           />
           <StatCard 
             icon="📅" 
             value={stats.todayVisits} 
            label="Today's Visits" 
-            gradient={['#10B981', '#059669']}
+            gradient={[palette.positive, '#059669']}
             onPress={() => navigation.navigate('Appointments')}
           />
           <StatCard 
@@ -194,7 +195,7 @@ const StaffEMRScreen = ({ navigation }) => {
               style={[styles.actionCard, { backgroundColor: colors.surface }]}
               onPress={() => navigation.navigate('StaffPatients')}
             >
-              <LinearGradient colors={['#3B82F6', '#1D4ED8']} style={styles.actionIcon}>
+              <LinearGradient colors={[palette.info, '#1D4ED8']} style={styles.actionIcon}>
                 <Text style={styles.actionEmoji}>👤</Text>
               </LinearGradient>
               <Text style={[styles.actionLabel, { color: colors.textPrimary }]}>Register Patient</Text>
@@ -203,7 +204,7 @@ const StaffEMRScreen = ({ navigation }) => {
               style={[styles.actionCard, { backgroundColor: colors.surface }]}
               onPress={() => navigation.navigate('StaffQueue')}
             >
-              <LinearGradient colors={['#10B981', '#059669']} style={styles.actionIcon}>
+              <LinearGradient colors={[palette.positive, '#059669']} style={styles.actionIcon}>
                 <Text style={styles.actionEmoji}>✅</Text>
               </LinearGradient>
               <Text style={[styles.actionLabel, { color: colors.textPrimary }]}>Check-in Patient</Text>
@@ -217,7 +218,6 @@ const StaffEMRScreen = ({ navigation }) => {
               </LinearGradient>
               <Text style={[styles.actionLabel, { color: colors.textPrimary }]}>Book Appointment</Text>
             </TouchableOpacity>
-  // NOTE: temporary workaround
             <TouchableOpacity 
               style={[styles.actionCard, { backgroundColor: colors.surface }]}
              onPress={() => navigation.navigate('Appointments')}
@@ -260,7 +260,7 @@ const StaffEMRScreen = ({ navigation }) => {
                style={[styles.patientItem, { backgroundColor: colors.surface }]}
                 onPress={() => navigation.navigate('StaffPatientDetail', { patientId: patient._id })}
               >
-                <LinearGradient colors={['#3B82F6', '#1D4ED8']} style={styles.patientAvatar}>
+                <LinearGradient colors={[palette.info, '#1D4ED8']} style={styles.patientAvatar}>
                   <Text style={styles.patientInitial}>{patient.name?.charAt(0) || 'P'}</Text>
                 </LinearGradient>
                 <View style={styles.patientInfo}>
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   subBannerTitle: { color: '#fff', ...typography.bodyLarge, fontWeight: '700' },
   subBannerClinic: { color: 'rgba(255,255,255,0.8)', ...typography.bodySmall },
   activeBadge: { backgroundColor: '#fff', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
-  activeBadgeText: { color: '#10B981', ...typography.labelSmall, fontWeight: '700' },
+  activeBadgeText: { color: palette.positive, ...typography.labelSmall, fontWeight: '700' },
 
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.lg },
   statCard: { width: '47%', backgroundColor: '#fff', padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },

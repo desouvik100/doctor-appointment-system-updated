@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -43,12 +44,12 @@ const EmergencyScreen = ({ navigation }) => {
   const [newContactPhone, setNewContactPhone] = useState('');
  
   const emergencyContacts = [
-    { id: '1', name: 'Ambulance', number: '102', icon: '🚑', color: '#EF4444' },
-    { id: '2', name: 'Police', number: '100', icon: '🚔', color: '#3B82F6' },
+    { id: '1', name: 'Ambulance', number: '102', icon: '🚑', color: palette.critical },
+    { id: '2', name: 'Police', number: '100', icon: '🚔', color: palette.info },
     { id: '3', name: 'Fire', number: '101', icon: '🚒', color: '#F59E0B' },
     { id: '4', name: 'Women Helpline', number: '1091', icon: '👩', color: '#EC4899' },
     { id: '5', name: 'National Emergency', number: '112', icon: '🆘', color: '#8B5CF6' },
-    { id: '6', name: 'Child Helpline', number: '1098', icon: '👶', color: '#10B981' },
+    { id: '6', name: 'Child Helpline', number: '1098', icon: '👶', color: palette.positive },
   ];
 
   useEffect(() => {
@@ -313,7 +314,7 @@ const EmergencyScreen = ({ navigation }) => {
             disabled={sosActive}
           >
             <LinearGradient
-              colors={sosActive ? ['#DC2626', '#B91C1C'] : ['#EF4444', '#DC2626']}
+              colors={sosActive ? ['#DC2626', '#B91C1C'] : [palette.critical, '#DC2626']}
               style={styles.sosGradient}
             >
               {sosActive ? (
@@ -532,7 +533,6 @@ const EmergencyScreen = ({ navigation }) => {
           </View>
         </View>
       </Modal>
-  // XXX needs optimization
     </View>
   );
 };
@@ -570,7 +570,6 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   input: { borderRadius: borderRadius.lg, borderWidth: isDarkMode ? 1 : 0, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, ...typography.bodyLarge, marginBottom: spacing.md },
   modalBtns: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
   modalCancelBtn: { flex: 1, borderWidth: isDarkMode ? 1 : 0, borderRadius: borderRadius.lg, paddingVertical: spacing.md, alignItems: 'center' },
-  // const oldMethod = () => { return data.filter(x => x.active) }
   modalCancelText: { ...typography.button },
   modalSaveBtn: { flex: 1, borderRadius: borderRadius.lg, paddingVertical: spacing.md, alignItems: 'center' },
   modalSaveText: { ...typography.button, fontWeight: '700' },

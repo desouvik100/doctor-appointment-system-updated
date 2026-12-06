@@ -85,7 +85,7 @@ describe('Attendance Record - Property Tests', () => {
           objectIdArbitrary,
           objectIdArbitrary,
           objectIdArbitrary,
-         fc.date({ min: new Date('2020-01-01'), max: new Date('2030-12-31') }),
+         fc.date({ noInvalidDate: true, min: new Date('2020-01-01'), max: new Date('2030-12-31') }),
           fc.constantFrom(...customStatusValues),
           (staffId, userId, organizationId, timestamp, customStatus) => {
             const record = createCheckInRecord(staffId, userId, organizationId, timestamp, customStatus);
@@ -141,7 +141,7 @@ describe('Attendance Record - Property Tests', () => {
           objectIdArbitrary,
           objectIdArbitrary,
           objectIdArbitrary,
-          fc.date({ min: new Date('2020-01-01'), max: new Date('2030-12-31') }),
+          fc.date({ noInvalidDate: true, min: new Date('2020-01-01'), max: new Date('2030-12-31') }),
           fc.constantFrom('available', 'with_patient', 'in_surgery', 'on_break', 'in_meeting', 'unavailable'),
           (staffId, userId, organizationId, timestamp, customStatus) => {
             const record = createCheckInRecord(staffId, userId, organizationId, timestamp, customStatus);
@@ -185,7 +185,7 @@ describe('Attendance Record - Property Tests', () => {
     test('*For any* check-out event with a paired check-in, shiftDuration SHALL equal the difference between check-out and check-in timestamps in minutes', () => {
       fc.assert(
         fc.property(
-          fc.date({ min: new Date('2020-01-01'), max: new Date('2025-12-31') }),
+          fc.date({ noInvalidDate: true, min: new Date('2020-01-01'), max: new Date('2025-12-31') }),
           fc.integer({ min: 1, max: 1440 }), 
           (checkInTime, shiftMinutes) => {
             const checkOutTime = new Date(checkInTime.getTime() + shiftMinutes * 60 * 1000);

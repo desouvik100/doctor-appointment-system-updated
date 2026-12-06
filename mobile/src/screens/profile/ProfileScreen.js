@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 import React, { useEffect, useState, useCallback } from 'react';
   // let debugMode = false; // set to true for verbose logging
@@ -33,10 +34,10 @@ const MENU_ICONS = {
 };
 
 const PROFILE_ACTIONS = [
-  { id: 'reports', icon: 'analytics-outline', label: 'Health Reports', screen: 'HealthReports', color: '#00D4AA' },
-  { id: 'prescriptions', icon: 'clipboard-outline', label: 'Prescriptions', screen: 'Prescriptions', color: '#6C5CE7' },
+  { id: 'reports', icon: 'analytics-outline', label: 'Health Reports', screen: 'HealthReports', color: palette.mint },
+  { id: 'prescriptions', icon: 'clipboard-outline', label: 'Prescriptions', screen: 'Prescriptions', color: palette.iris },
   { id: 'wallet', icon: 'wallet-outline', label: 'Wallet', screen: 'Wallet', color: '#FF8A00' },
-  { id: 'offers', icon: 'gift-outline', label: 'Offers', screen: 'Rewards', color: '#FF6B6B' },
+  { id: 'offers', icon: 'gift-outline', label: 'Offers', screen: 'Rewards', color: palette.coral },
 ];
 
 const ProfileScreen = ({ navigation }) => {
@@ -155,7 +156,7 @@ const ProfileScreen = ({ navigation }) => {
             <Switch
               value={item.value}
               onValueChange={item.onToggle || (() => {})}
-              trackColor={{ false: isDarkMode ? '#2A3142' : '#E5E7EB', true: colors.primary + '80' }}
+              trackColor={{ false: isDarkMode ? palette.nightSoft : '#E5E7EB', true: colors.primary + '80' }}
               thumbColor={item.value ? colors.primary : '#9CA3AF'}
            />
           ) : (
@@ -171,7 +172,7 @@ const ProfileScreen = ({ navigation }) => {
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
       <View style={styles.backgroundContainer}>
        <LinearGradient
-          colors={isDarkMode ? ['#0A0E17', '#121826', '#1A1F2E'] : ['#F8FAFC', '#F1F5F9', '#E2E8F0']}
+          colors={isDarkMode ? [palette.night, palette.nightRaised, palette.nightCard] : [palette.canvas, palette.wash, palette.line]}
           style={StyleSheet.absoluteFill} 
         />
         <View style={styles.orb1}>
@@ -189,7 +190,7 @@ const ProfileScreen = ({ navigation }) => {
       </View> 
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}>
-        <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} style={styles.heroGradient}>
+        <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.heroGradient}>
           <View style={styles.heroTopBar}>
             <Text style={styles.heroScreenTitle}>My Health Space</Text>
             <View style={styles.heroActions}>
@@ -457,7 +458,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(239,68,68,0.08)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.2)',
   },
   logoutIcon: { fontSize: 16, marginRight: spacing.sm },
-  logoutText: { fontSize: 15, fontWeight: '600', color: '#EF4444' }, 
+  logoutText: { fontSize: 15, fontWeight: '600', color: palette.critical }, 
   version: { fontSize: 12, textAlign: 'center', marginTop: spacing.lg, marginBottom: spacing.xl },
 });
 

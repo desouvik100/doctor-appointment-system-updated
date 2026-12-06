@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // AdminClinicsScreen - last updated by dev team
@@ -48,7 +49,6 @@ let AdminClinicsScreen = ({ navigation }) => {
     setRefreshing(false);
   }, [fetchClinics]);
 
-  // This might be slow for 1000+ items
   const filteredClinics = clinics.filter(clinic => {
     const isApproved = clinic.approvalStatus === 'approved' || clinic.isApproved === true || clinic.approved === true;
     const matchesSearch = clinic.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -126,7 +126,7 @@ let AdminClinicsScreen = ({ navigation }) => {
           </Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: isApproved ? '#10B98120' : '#F59E0B20' }]}>
-          <Text style={[styles.statusText, { color: isApproved ? '#10B981' : '#F59E0B' }]}>
+          <Text style={[styles.statusText, { color: isApproved ? palette.positive : '#F59E0B' }]}>
             {isApproved ? 'Active' : 'Pending'}
           </Text>
         </View>
@@ -170,7 +170,7 @@ let AdminClinicsScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, {  backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -209,7 +209,7 @@ let AdminClinicsScreen = ({ navigation }) => {
        renderItem={renderClinic}
         keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
-       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>🏥</Text>
@@ -229,19 +229,14 @@ const styles = StyleSheet.create({
   backIcon: { fontSize: 24 },
   headerTitle: {  flex: 1, ...typography.headlineMedium, textAlign: 'center' },
   headerRight: {  width: 40 },
-  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F39C12', alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.amber, alignItems: 'center', justifyContent: 'center' },
   addIcon: {  fontSize: 24, color: '#fff', fontWeight: '600' },
   countBadge: { ...typography.labelMedium },
-  /* Deprecated: Use new API endpoint instead
-  const legacyFetch = async () => {
-    return await fetch('/api/old-endpoint')
-  }
-  */
   searchContainer: { paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   searchInput: { height: 48, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, ...typography.bodyMedium },
   filterContainer: {  flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
   filterBtn: {  paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)' },
-  filterBtnActive: { backgroundColor: '#F39C12' },
+  filterBtnActive: { backgroundColor: palette.amber },
   filterBtnText: { ...typography.labelMedium },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   clinicCard: {  padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
@@ -260,9 +255,9 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center' },
   approveBtn: { backgroundColor: '#10B98120' },
-  approveBtnText: { color: '#10B981', fontWeight: '600' },
+  approveBtnText: { color: palette.positive, fontWeight: '600' },
   rejectBtn: {  backgroundColor: '#EF444420' },
-  rejectBtnText: { color: '#EF4444', fontWeight: '600' },
+  rejectBtnText: { color: palette.critical, fontWeight: '600' },
   emptyContainer: { alignItems: 'center', paddingTop: 60 },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium },

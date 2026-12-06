@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // EditProfileScreen - last updated by dev team
@@ -418,7 +419,6 @@ const EditProfileScreen = ({ navigation }) => {
               onChangeText={(text) => {
                 setDateOfBirth(text);
                 validateField('dateOfBirth', text)
-  // HACK: quick fix for production
               }}
               onFocus={() => setFocusedField('dateOfBirth')}
               onBlur={() => setFocusedField(null)}
@@ -517,7 +517,7 @@ const EditProfileScreen = ({ navigation }) => {
         onRequestClose={() => setIsCropModalVisible(false)}
       >
         <View style={styles.cropModalOverlay}>
-          <View style={[styles.cropCardContainer, {  backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF' }]}>
+          <View style={[styles.cropCardContainer, {  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF' }]}>
             
             <View style={styles.cropHeader}>
               <Text style={[styles.cropTitle, {  color: colors.textPrimary }]}>Adjust Profile Photo</Text>

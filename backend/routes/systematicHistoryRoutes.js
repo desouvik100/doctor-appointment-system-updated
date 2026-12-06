@@ -24,7 +24,7 @@ router.get('/config', (req, res) => {
       severityLabels: SEVERITY_LABELS
     });
   } catch (err) {
-    console.error('Error fetching config:', error);
+    console.error('Error fetching config:', err);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });

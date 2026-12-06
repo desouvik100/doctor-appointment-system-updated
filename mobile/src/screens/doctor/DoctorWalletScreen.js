@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -86,8 +87,8 @@ const DoctorWalletScreen = ({ navigation })=>{
 
   const getTransactionColor = (type) => {
     switch (type?.toLowerCase()) {
-      case 'credit': case 'earning': return '#10B981';
-      case 'debit': case 'withdrawal': return '#EF4444';
+      case 'credit': case 'earning': return palette.positive;
+      case 'debit': case 'withdrawal': return palette.critical;
       case 'pending': return '#F59E0B';
       default: return '#6B7280';
     }
@@ -103,7 +104,7 @@ const DoctorWalletScreen = ({ navigation })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#6C5CE7" />
+        <ActivityIndicator size="large" color={palette.iris} />
       </View>
     );
   }
@@ -121,9 +122,9 @@ const DoctorWalletScreen = ({ navigation })=>{
 
       <ScrollView
        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6C5CE7" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.iris} />}
       >
-        <View style={[styles.balanceCard, { backgroundColor: '#6C5CE7' }]}>
+        <View style={[styles.balanceCard, { backgroundColor: palette.iris }]}>
           <Text style={styles.balanceLabel}>Available Balance</Text>
           <Text style={styles.balanceAmount}>₹{(wallet?.availableBalance || 0).toLocaleString()}</Text>
           <View style={styles.balanceRow}>
@@ -269,7 +270,7 @@ const styles = StyleSheet.create({
   modalBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
   cancelModalBtn: { backgroundColor: 'rgba(0,0,0,0.05)' },
   cancelModalBtnText: { color: '#6B7280', fontWeight: '600' },
-  confirmBtn: { backgroundColor: '#6C5CE7' },
+  confirmBtn: { backgroundColor: palette.iris },
   confirmBtnText: { color: '#fff', fontWeight: '600' },
 });
 export default DoctorWalletScreen;

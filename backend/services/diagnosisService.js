@@ -53,7 +53,7 @@ async function addDiagnosis(visitId, diagnosisData, addedBy) {
     
     if (existingIndex >= 0) {
       visit.diagnosis[existingIndex] = {
-        ...visit.diagnosis[existingIndex],
+        ...visit.diagnosis[existingIndex].toObject(),
         ...diagnosisEntry,
         updatedAt: new Date()
       };
@@ -70,16 +70,14 @@ async function addDiagnosis(visitId, diagnosisData, addedBy) {
     }
     await visit.save();
     try {
-      await EMRAuditLog.logAction({
+      await EMRAuditLog.log({
         userId: addedBy,
-        action: existingIndex >= 0 ? 'UPDATE_DIAGNOSIS' : 'ADD_DIAGNOSIS',
+        action: existingIndex >= 0 ? 'update' : 'diagnosis_add',
         entityType: 'EMRVisit',
         entityId: visitId,
         clinicId: visit.clinicId, 
-        details: {
-          patientId: visit.patientId,
-          diagnosis: diagnosisEntry
-        }
+        patientId: visit.patientId,
+        changes: { field: 'diagnosis', newValue: diagnosisEntry }
      });
     } catch (auditError) {
       console.error('Failed to log diagnosis action:', auditError);
@@ -146,9 +144,9 @@ async function updateDiagnosis(visitId, diagnosisCode, updateData, updatedBy) {
     if (diagnosisIndex === -1) {
       throw new Error('Diagnosis not found');
     }
-   const originalDiagnosis = { ...visit.diagnosis[diagnosisIndex] };
+   const originalDiagnosis = visit.diagnosis[diagnosisIndex].toObject();
     visit.diagnosis[diagnosisIndex] = {
-      ...visit.diagnosis[diagnosisIndex],
+      ...originalDiagnosis,
       ...updateData,
       updatedBy,
       updatedAt: new Date()
@@ -163,17 +161,14 @@ async function updateDiagnosis(visitId, diagnosisCode, updateData, updatedBy) {
     
     await visit.save();
     try {
-      await EMRAuditLog.logAction({
+      await EMRAuditLog.log({
         userId: updatedBy,
-        action: 'UPDATE_DIAGNOSIS',
+        action: 'update',
         entityType: 'EMRVisit',
         entityId: visitId,
        clinicId: visit.clinicId,
-        details: {
-          patientId: visit.patientId,
-          originalDiagnosis,
-          updatedDiagnosis: visit.diagnosis[diagnosisIndex]
-        }
+        patientId: visit.patientId,
+        changes: { field: 'diagnosis', oldValue: originalDiagnosis, newValue: visit.diagnosis[diagnosisIndex].toObject() }
       });
     } catch (auditError) {
       console.error('Failed to log diagnosis update:', auditError);
@@ -219,16 +214,14 @@ async function removeDiagnosis(visitId, diagnosisCode, removedBy) {
     
     await visit.save();
     try {
-      await EMRAuditLog.logAction({
+      await EMRAuditLog.log({
         userId: removedBy,
-        action: 'REMOVE_DIAGNOSIS',
+        action: 'delete',
         entityType: 'EMRVisit',
         entityId: visitId,
         clinicId: visit.clinicId,
-        details: {
-          patientId: visit.patientId,
-          removedDiagnosis
-        }
+        patientId: visit.patientId,
+        changes: { field: 'diagnosis', oldValue: removedDiagnosis.toObject() }
      }); 
     } catch (auditError) {
       console.error('Failed to log diagnosis removal:', auditError);

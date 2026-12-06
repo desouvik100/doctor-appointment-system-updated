@@ -73,14 +73,14 @@ describe('Date Range Query Filtering - Property Tests', () => {
               objectIdArbitrary,
               objectIdArbitrary,
               objectIdArbitrary,
-              fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
+              fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
               fc.constantFrom(...eventTypeValues)
             ),
             { minLength: 1, maxLength: 50 }
           ),
           fc.tuple(
-            fc.date({ min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
-            fc.date({ min: new Date('2024-07-01'), max: new Date('2024-12-31') })
+            fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
+            fc.date({ noInvalidDate: true, min: new Date('2024-07-01'), max: new Date('2024-12-31') })
           ),
          (recordData, [startDate, endDate]) => {
             const records = recordData.map(([staffId, userId, orgId, branchId, timestamp, eventType]) => 
@@ -107,14 +107,14 @@ describe('Date Range Query Filtering - Property Tests', () => {
               objectIdArbitrary,
               objectIdArbitrary,
               objectIdArbitrary,
-              fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
+              fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
               fc.constantFrom(...eventTypeValues)
             ),
             { minLength: 0, maxLength: 30 }
           ),
           fc.tuple(
-            fc.date({ min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
-            fc.date({ min: new Date('2024-07-01'), max: new Date('2024-12-31') })
+            fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
+            fc.date({ noInvalidDate: true, min: new Date('2024-07-01'), max: new Date('2024-12-31') })
           ),
           (recordData, [startDate, endDate]) => {
             const records = recordData.map(([staffId, userId, orgId, branchId, timestamp, eventType]) => 
@@ -213,7 +213,7 @@ describe('Date Range Query Filtering - Property Tests', () => {
               objectIdArbitrary,
               objectIdArbitrary,
               objectIdArbitrary,
-              fc.date({ min: new Date('2024-03-01'), max: new Date('2024-03-31') }),
+              fc.date({ noInvalidDate: true, min: new Date('2024-03-01'), max: new Date('2024-03-31') }),
              fc.constantFrom(...eventTypeValues)
             ),
             { minLength: 5, maxLength: 30 }
@@ -249,7 +249,7 @@ describe('Date Range Query Filtering - Property Tests', () => {
               objectIdArbitrary,
               objectIdArbitrary,
               objectIdArbitrary,
-              fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
+              fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
               fc.constantFrom(...eventTypeValues)
             ),
             { minLength: 1, maxLength: 20 }
@@ -291,14 +291,14 @@ describe('Date Range Query Filtering - Property Tests', () => {
              objectIdArbitrary,
               objectIdArbitrary,
               objectIdArbitrary,
-              fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
+              fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
               fc.constantFrom(...eventTypeValues)
            ),
             { minLength: 5, maxLength: 30 }
           ),
           fc.tuple(
-            fc.date({ min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
-            fc.date({ min: new Date('2024-07-01'), max: new Date('2024-12-31') })
+            fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
+            fc.date({ noInvalidDate: true, min: new Date('2024-07-01'), max: new Date('2024-12-31') })
           ),
           (targetStaffId, recordData, [startDate, endDate]) => {
             const records = recordData.map(([useTargetStaff, altStaffId, userId, orgId, branchId, timestamp, eventType]) => 
@@ -335,14 +335,14 @@ describe('Date Range Query Filtering - Property Tests', () => {
               objectIdArbitrary,
               objectIdArbitrary,
               objectIdArbitrary,
-              fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
+              fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
               fc.constantFrom(...eventTypeValues)
             ),
            { minLength: 5, maxLength: 30 }
           ),
           fc.tuple(
-            fc.date({ min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
-            fc.date({ min: new Date('2024-07-01'), max: new Date('2024-12-31') })
+            fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-06-30') }),
+            fc.date({ noInvalidDate: true, min: new Date('2024-07-01'), max: new Date('2024-12-31') })
           ),
           (targetBranchId, recordData, [startDate, endDate]) => {
             const records = recordData.map(([useTargetBranch, staffId, userId, orgId, altBranchId, timestamp, eventType]) => 

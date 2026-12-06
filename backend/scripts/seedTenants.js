@@ -128,4 +128,47 @@ const seedTenants = async () => {
         return;
       }
     }
-   for (const tenantData of sampleTenants) {\n      try {\n        
+   for (const tenantData of sampleTenants) {
+      try {
+        // Check if tenant already exists
+        const existing = await TenantManager.getTenantBySubdomain(tenantData.subdomain);
+        
+        if (existing) {
+          console.log(`⏭️  Tenant '${tenantData.subdomain}' already exists, skipping...`);
+          continue;
+        }
+        
+        // Provision new tenant
+        const tenant = await TenantManager.provisionTenant(tenantData);
+        console.log(`✅ Seeded tenant: ${tenant.name} (${tenant.subdomain})`);
+        
+      } catch (error) {
+        process.exitCode = 1;
+        console.error(`❌ Failed to seed tenant '${tenantData.subdomain}':`, error.message);
+      }
+    }
+    
+    console.log('🎉 Tenant seeding completed!');
+    
+    // Display summary
+    const allTenants = await TenantManager.getAllTenants();
+    console.log('\n📊 Tenant Summary:');
+    allTenants.forEach(tenant => {
+      console.log(`  - ${tenant.name} (${tenant.subdomain})`);
+    });
+    
+  } catch (error) {
+    console.error('❌ Seeding failed:', error.message);
+    process.exitCode = 1;
+  } finally {
+    await closePool();
+
+  }
+};
+
+// Run seeding if this file is executed directly
+if (require.main === module) {
+  seedTenants();
+}
+
+module.exports = { seedTenants, sampleTenants };

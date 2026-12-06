@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -44,10 +45,10 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
 
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
-      case 'confirmed': return '#10B981';
-      case 'pending': return '#F39C12';
-      case 'completed': return '#6C5CE7';
-      case 'cancelled': return '#EF4444';
+      case 'confirmed': return palette.positive;
+      case 'pending': return palette.amber;
+      case 'completed': return palette.iris;
+      case 'cancelled': return palette.critical;
       default: return '#6B7280';
     }
   };
@@ -101,14 +102,14 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
           style={[styles.actionBtn, { backgroundColor: '#6C5CE720' }]}
           onPress={() => navigation.navigate('DoctorAppointmentDetail', { appointmentId: item._id })}
         >
-          <Text style={[styles.actionBtnText, { color: '#6C5CE7' }]}>View Details</Text>
+          <Text style={[styles.actionBtnText, { color: palette.iris }]}>View Details</Text>
         </TouchableOpacity>
         {item.status === 'confirmed' && (
           <TouchableOpacity  
             style={[styles.actionBtn, { backgroundColor: '#10B98120' }]}
             onPress={() => navigation.navigate('DoctorAppointmentDetail', {  appointmentId: item._id, startConsultation: true })}
           >
-            <Text style={[styles.actionBtnText, {  color: '#10B981' }]}>Start Consultation</Text>
+            <Text style={[styles.actionBtnText, {  color: palette.positive }]}>Start Consultation</Text>
           </TouchableOpacity>
        )}
       </View>
@@ -119,7 +120,7 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
     <TouchableOpacity
       style={[
         styles.filterBtn,
-        {  backgroundColor: filter === value ? '#6C5CE7' : colors.surface }
+        {  backgroundColor: filter === value ? palette.iris : colors.surface }
       ]}
       onPress={() => setFilter(value)}
     >
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
   avatarText: { 
     fontSize: 18,
     fontWeight: '600',
-    color: '#6C5CE7',
+    color: palette.iris,
   },
   patientName: {
    ...typography.bodyMedium,

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -39,7 +40,8 @@ const dateRanges = [
 const VitalsHistoryScreen = ({ navigation }) => {
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   const [activeVital, setActiveVital] = useState('bp');
   const [dateRange, setDateRange] = useState('week');
   const [loading, setLoading] = useState(true);
@@ -61,7 +63,7 @@ const VitalsHistoryScreen = ({ navigation }) => {
       setVitalsData(historyRes.data.vitals || []);
       setLatestVitals(latestRes.data.latestVitals || {});
     } catch (e) {
-      console.error('Error fetching vitals:', error);
+      console.error('Error fetching vitals:', e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -125,8 +127,8 @@ const VitalsHistoryScreen = ({ navigation }) => {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'normal': return colors.success?.[500] || '#10B981';
-      case 'high': case 'critical': return colors.error?.[500] || '#EF4444';
+      case 'normal': return colors.success?.[500] || palette.positive;
+      case 'high': case 'critical': return colors.error?.[500] || palette.critical;
       case 'low': return colors.warning?.[500] || '#F59E0B';
       default: return colors.text?.tertiary || '#6B7280';
     }

@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 // Based on requirements from ticket #142
@@ -24,7 +25,7 @@ const DEFAULT_TIPS = [
     title: 'Stay Hydrated',
     description: 'Drink at least 8 glasses of water daily for optimal health.',
     icon: '💧',
-    gradient: ['#00d4aa', '#00b894'],
+    gradient: [palette.mint, palette.teal],
     category: 'Wellness',
   },
   { 
@@ -32,7 +33,7 @@ const DEFAULT_TIPS = [
     title: 'Regular Exercise',
     description: '30 minutes of moderate exercise can boost your mood and energy.',
     icon: '🏃',
-    gradient: ['#6c5ce7', '#a29bfe'],
+    gradient: [palette.iris, palette.lavender],
     category: 'Fitness',
   },
   {
@@ -48,7 +49,7 @@ const DEFAULT_TIPS = [
     title: 'Mindful Eating',
     description: 'Include colorful vegetables in every meal for essential nutrients.',
     icon: '🥗',
-    gradient: ['#00b894', '#55efc4'],
+    gradient: [palette.teal, '#55efc4'],
     category: 'Nutrition',
   },
   {
@@ -134,7 +135,6 @@ const styles = StyleSheet.create({
     ...typography.labelMedium,
   },
   scrollContent: {
-  // FIXME: edge case not handled
    paddingHorizontal: spacing.xl,
     gap: spacing.md,
   },

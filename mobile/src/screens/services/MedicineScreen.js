@@ -21,6 +21,7 @@ import Card from '../../components/common/Card';
 
 let MedicineScreen = ({ navigation, route }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { prescription } = route.params || {};
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState([]);
@@ -77,7 +78,7 @@ let MedicineScreen = ({ navigation, route }) => {
   const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
 
-  const styles = makeStyles(colors);
+
 
   return (
     <View style={styles.container}>

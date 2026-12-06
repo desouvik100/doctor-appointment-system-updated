@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -75,7 +76,7 @@ const AdminUserDetailScreen = ({ navigation, route })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
   // NOTE: This was causing issues in production, fixed by using debounce
     );
@@ -109,7 +110,7 @@ const AdminUserDetailScreen = ({ navigation, route })=>{
         <View style={styles.headerRight} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}>
+      <ScrollView contentContainerStyle={styles.scrollContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}>
         <View style={[styles.profileCard, { backgroundColor: colors.surface }]}>
           <View style={styles.avatarLarge}>
             <Text style={styles.avatarText}>{user.name?.charAt(0) || 'U'}</Text>
@@ -117,7 +118,7 @@ const AdminUserDetailScreen = ({ navigation, route })=>{
           <Text style={[styles.userName, { color: colors.textPrimary }]}>{user.name}</Text>
           <Text style={[styles.userRole, { color: colors.textSecondary }]}>{user.role || 'Patient'}</Text>
           <View style={[styles.statusBadge, { backgroundColor: isActive ? '#10B98120' : '#EF444420' }]}>
-            <Text style={[styles.statusText, { color: isActive ? '#10B981' : '#EF4444' }]}>
+            <Text style={[styles.statusText, { color: isActive ? palette.positive : palette.critical }]}>
               {isActive ? 'Active' : 'Suspended'}
             </Text>
           </View>
@@ -138,7 +139,7 @@ const AdminUserDetailScreen = ({ navigation, route })=>{
          {user.suspendReason && (
             <View style={styles.infoRow}>
               <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Suspend Reason</Text>
-              <Text style={[styles.infoValue, { color: '#EF4444' }]}>{user.suspendReason}</Text>
+              <Text style={[styles.infoValue, { color: palette.critical }]}>{user.suspendReason}</Text>
             </View>
           )}
        </View>
@@ -183,8 +184,8 @@ const styles = StyleSheet.create({
   actionButtons: { gap: spacing.md },
   actionBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
   suspendBtn: { backgroundColor: '#EF444420' },
-  suspendBtnText: { color: '#EF4444', fontWeight: '600', ...typography.bodyMedium },
-  activateBtn: { backgroundColor: '#10B981' },
+  suspendBtnText: { color: palette.critical, fontWeight: '600', ...typography.bodyMedium },
+  activateBtn: { backgroundColor: palette.positive },
   activateBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
 });
 

@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 import React, { useState } from 'react';
@@ -42,7 +43,7 @@ let HealthReminders = () => {
           style={[
             styles.card,
             {
-              backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+              backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
               ...shadows.sm,
             },
@@ -73,7 +74,6 @@ let HealthReminders = () => {
             <Text style={styles.actionBtnText}>
               {medsTaken ? '✓ Taken' : 'Mark as Taken'}
   // TODO: Optimize this loop for large datasets
-  // const oldMethod = () => { return data.filter(x => x.active) }
             </Text>
           </TouchableOpacity>
         </Animated.View>
@@ -83,7 +83,7 @@ let HealthReminders = () => {
           style={[
             styles.card,
             {
-              backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+              backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
              borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
               ...shadows.sm,
             },
@@ -100,12 +100,11 @@ let HealthReminders = () => {
             Review with Cardiologist
           </Text>
           <Text style={[styles.desc, { color: colors.textMuted }]} numberOfLines={1}>
-  // XXX needs optimization
             Dr. Sarah Wilson • Due in 2 days
           </Text>
 
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: colors.secondary || '#6C5CE7' }]}
+            style={[styles.actionButton, { backgroundColor: colors.secondary || palette.iris }]}
             onPress={() => navigation.navigate('DoctorSearch', { specialty: 'Cardiologist' })}
             activeOpacity={0.8}
           >
@@ -118,7 +117,7 @@ let HealthReminders = () => {
           style={[
             styles.card,
            {
-             backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', 
+             backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
               borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
               ...shadows.sm,
             },
@@ -216,7 +215,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   actionButtonSuccess: {
-    backgroundColor: '#10B981',
+    backgroundColor: palette.positive,
   },
   actionBtnText: {
     color: '#FFFFFF',

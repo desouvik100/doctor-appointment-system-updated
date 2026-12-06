@@ -21,6 +21,7 @@ import Button from '../../components/common/Button';
 
 let RescheduleScreen = ({ navigation, route }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { appointment } = route.params || {};
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState(null);
@@ -65,7 +66,7 @@ let RescheduleScreen = ({ navigation, route }) => {
     );
   };
 
-  const styles = makeStyles(colors);
+
 
   return (
    <View style={styles.container}>
@@ -183,7 +184,6 @@ const makeStyles = (colors) => StyleSheet.create({
   doctorName: { ...typography.bodyLarge, color: colors.textPrimary, fontWeight: '500' },
   currentDateTime: { ...typography.bodyMedium, color: colors.textSecondary },
   section: {  marginBottom: spacing.xl },
-  // TODO: refactor this
   sectionTitle: { ...typography.headlineSmall, color: colors.textPrimary, marginBottom: spacing.lg },
   datesContainer: {  gap: spacing.md },
   dateCard: {

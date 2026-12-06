@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -170,7 +171,7 @@ const DoctorVideoConsultationScreen = ({ navigation, route }) => {
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar barStyle="light-content" backgroundColor="#1a1a2e" />
         <LinearGradient colors={['#1a1a2e', '#16213e']} style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6C5CE7" />
+          <ActivityIndicator size="large" color={palette.iris} />
           <Text style={styles.loadingText}>Preparing consultation room...</Text>
         </LinearGradient>
       </View>
@@ -210,7 +211,7 @@ const DoctorVideoConsultationScreen = ({ navigation, route }) => {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Video Consultation</Text>
           <View style={styles.statusBadge}>
-            <View style={[styles.statusDot, { backgroundColor: consultationStatus === 'in-call' ? '#10B981' : '#F39C12' }]} />
+            <View style={[styles.statusDot, { backgroundColor: consultationStatus === 'in-call' ? palette.positive : palette.amber }]} />
             <Text style={styles.statusText}>
               {consultationStatus === 'in-call' ? 'In Call' : 'Ready'}
             </Text>
@@ -231,7 +232,7 @@ const DoctorVideoConsultationScreen = ({ navigation, route }) => {
               {patient?.phone || patient?.email || 'Patient'}
             </Text>
             <View style={[styles.patientStatusBadge, { backgroundColor: patientJoined ? '#10B98120' : '#F39C1220' }]}>
-             <Text style={[styles.patientStatusText, { color: patientJoined ? '#10B981' : '#F39C12' }]}>
+             <Text style={[styles.patientStatusText, { color: patientJoined ? palette.positive : palette.amber }]}>
                 {patientJoined ? '✓ Patient has joined' : '⏳ Waiting for patient'}
               </Text>
             </View>
@@ -263,7 +264,7 @@ const DoctorVideoConsultationScreen = ({ navigation, route }) => {
               activeOpacity={0.8}
            >
               <LinearGradient 
-                colors={['#10B981', '#059669']} 
+                colors={[palette.positive, '#059669']} 
                style={styles.startButtonGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl 
   },
   retryButton: {
-    backgroundColor: '#6C5CE7',
+    backgroundColor: palette.iris,
    paddingHorizontal: spacing.xxl,
     paddingVertical: spacing.md,
     borderRadius: borderRadius.lg,
@@ -423,7 +424,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   infoIcon: { fontSize: 16, marginRight: spacing.xs },
-  infoText: { color: '#e2e8f0', ...typography.bodySmall },
+  infoText: { color: palette.line, ...typography.bodySmall },
   reasonCard: {
    backgroundColor: 'rgba(255,255,255,0.05)',
     padding: spacing.md,
@@ -494,15 +495,15 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.lg,
    alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: palette.critical,
   },
   endButtonText: {
-    color: '#EF4444',
+    color: palette.critical,
     ...typography.labelMedium,
     fontWeight: '600',
   },
   helpText: {
-    color: '#64748b',
+    color: palette.muted,
     ...typography.labelSmall,
     textAlign: 'center',
     paddingBottom: spacing.xxl,

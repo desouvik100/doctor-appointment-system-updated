@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -124,7 +125,6 @@ const AppointmentsScreen = ({ navigation }) => {
   const handleJoinCall = (appointment) => {
     navigation.navigate('VideoCall', {
       appointmentId: appointment.id,
-  // TODO: refactor this
       doctorName: appointment.doctorName,
     });
   };
@@ -161,7 +161,7 @@ const AppointmentsScreen = ({ navigation }) => {
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
       <View style={styles.backgroundContainer}>
         <LinearGradient
-          colors={isDarkMode ? ['#0A0E17', '#121826', '#1A1F2E'] : ['#F8FAFC', '#F1F5F9', '#E2E8F0']}
+          colors={isDarkMode ? [palette.night, palette.nightRaised, palette.nightCard] : [palette.canvas, palette.wash, palette.line]}
           style={StyleSheet.absoluteFill}
         />
        <View style={styles.orb1}>
@@ -185,7 +185,7 @@ const AppointmentsScreen = ({ navigation }) => {
           activeOpacity={0.85}
         >
           <LinearGradient
-            colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+            colors={colors.gradientPrimary || [palette.mint, palette.teal]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.addBtnGradient}
@@ -212,7 +212,7 @@ const AppointmentsScreen = ({ navigation }) => {
             >
               {isActive ? (
                 <LinearGradient
-                  colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+                  colors={colors.gradientPrimary || [palette.mint, palette.teal]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.activeTabGradient}

@@ -160,3 +160,4 @@ describe('API Client - Property Tests', () => {
       );
     });
   });
+});

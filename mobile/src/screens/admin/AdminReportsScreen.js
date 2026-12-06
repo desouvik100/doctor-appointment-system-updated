@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
  
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -68,7 +69,7 @@ const AdminReportsScreen = ({ navigation })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -86,7 +87,7 @@ const AdminReportsScreen = ({ navigation })=>{
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
       >
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Overview</Text>
         <View style={styles.statsGrid}>
@@ -99,7 +100,6 @@ const AdminReportsScreen = ({ navigation })=>{
           <>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>By Specialization</Text>
             <View style={[styles.card, { backgroundColor: colors.surface }]}>
-  // This might be slow for 1000+ items
               {specStats.slice(0, 5).map((spec, index) => (
                <View key={index} style={[styles.specRow, index < specStats.length - 1 && styles.specRowBorder]}>
                   <Text style={[styles.specName, { color: colors.textPrimary }]}>{spec._id || spec.specialization}</Text>
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   demoRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   demoLabel: { width: 60, ...typography.labelSmall },
   demoBar: { flex: 1, height: 8, backgroundColor: 'rgba(0,0,0,0.05)', borderRadius: 4, marginHorizontal: spacing.sm },
-  demoBarFill: { height: '100%', backgroundColor: '#F39C12', borderRadius: 4 },
+  demoBarFill: { height: '100%', backgroundColor: palette.amber, borderRadius: 4 },
   demoValue: { width: 40, textAlign: 'right', ...typography.labelSmall },
   exportButtons: { flexDirection: 'row', gap: spacing.md },
   exportBtn: { flex: 1, padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },

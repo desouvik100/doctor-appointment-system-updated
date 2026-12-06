@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -143,7 +144,6 @@ const StaffBookAppointmentScreen = ({ navigation, route })=>{
             </View>
           ) : (
            <View style={styles.doctorList}>
-  // This might be slow for 1000+ items
               {doctors.map(doc => (
                 <TouchableOpacity
                   key={doc._id}
@@ -176,7 +176,7 @@ const StaffBookAppointmentScreen = ({ navigation, route })=>{
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Available Slots</Text>
             {loadingSlots ? ( 
-              <ActivityIndicator color="#FF6B6B" />
+              <ActivityIndicator color={palette.coral} />
             ) : slots.length === 0 ? (
               <Text style={[styles.noSlots, { color: colors.textMuted }]}>No slots available for this date</Text>
             ) : (
@@ -260,14 +260,14 @@ const styles = StyleSheet.create({
   sectionTitle: { ...typography.bodyLarge, fontWeight: '600', marginBottom: spacing.md },
   selectedCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, borderRadius: borderRadius.lg },
   selectedName: { ...typography.bodyMedium, fontWeight: '600' },
-  changeBtn: { color: '#FF6B6B', fontWeight: '600' },
+  changeBtn: { color: palette.coral, fontWeight: '600' },
   selectBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, borderRadius: borderRadius.lg },
   selectBtnText: { ...typography.bodyMedium },
   selectIcon: { fontSize: 24, color: '#ccc' },
   doctorList: { gap: spacing.sm },
   doctorOption: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderRadius: borderRadius.lg },
   doctorAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#6C5CE720', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  doctorAvatarText: { color: '#6C5CE7', fontWeight: '700' },
+  doctorAvatarText: { color: palette.iris, fontWeight: '700' },
   doctorInfo: { flex: 1 },
   doctorName: { ...typography.bodyMedium, fontWeight: '600' },
   doctorSpec: { ...typography.labelSmall },
@@ -275,16 +275,16 @@ const styles = StyleSheet.create({
   noSlots: { ...typography.bodyMedium, textAlign: 'center', paddingVertical: spacing.lg },
   slotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   slotBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: 'transparent' }, 
-  slotBtnActive: { backgroundColor: '#FF6B6B', borderColor: '#FF6B6B' },
+  slotBtnActive: { backgroundColor: palette.coral, borderColor: palette.coral },
   slotText: { ...typography.bodySmall },
   slotTextActive: { color: '#fff', fontWeight: '600' },
   typeRow: { flexDirection: 'row', gap: spacing.sm },
   typeBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center', borderWidth: 1, borderColor: 'transparent' },
-  typeBtnActive: { backgroundColor: '#FF6B6B20', borderColor: '#FF6B6B' },
+  typeBtnActive: { backgroundColor: '#FF6B6B20', borderColor: palette.coral },
   typeText: { ...typography.bodySmall },
-  typeTextActive: { color: '#FF6B6B', fontWeight: '600' },
+  typeTextActive: { color: palette.coral, fontWeight: '600' },
   textArea: { padding: spacing.lg, borderRadius: borderRadius.lg, ...typography.bodyMedium, minHeight: 80, textAlignVertical: 'top' },
-  submitBtn: { backgroundColor: '#FF6B6B', paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },
+  submitBtn: { backgroundColor: palette.coral, paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },
   submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: { color: '#fff', ...typography.bodyLarge, fontWeight: '600' },
 });

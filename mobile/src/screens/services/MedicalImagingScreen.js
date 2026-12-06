@@ -40,7 +40,6 @@ const MedicalImagingScreen = ({ navigation })=>{
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedReport, setSelectedReport] = useState(null);
-  // XXX needs optimization
   const [filterType, setFilterType] = useState('all');
   const [selectedImage, setSelectedImage] = useState(null);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);

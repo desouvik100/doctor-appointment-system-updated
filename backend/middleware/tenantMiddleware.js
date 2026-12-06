@@ -44,4 +44,75 @@ const identifyTenant = async (req, res, next) => {
       code: 'TENANT_ERROR'
     });
   }
-};\n\n\nconst ensureTenantContext = (req, res, next) => {\n  if (!req.tenantId) {\n    return res.status(400).json({\n      error: 'Missing tenant context',\n      message: 'Tenant identification is required for this operation',\n      code: 'MISSING_TENANT_CONTEXT'\n    });\n  }\n  \n  
+};
+
+
+const ensureTenantContext = (req, res, next) => {
+  if (!req.tenantId) {
+    return res.status(400).json({
+      error: 'Missing tenant context',
+      message: 'Tenant identification is required for this operation',
+      code: 'MISSING_TENANT_CONTEXT'
+    });
+  }
+  
+  // Add helper function to request for tenant-aware queries
+  req.addTenantFilter = (query, params = []) => {
+    const tenantFilter = query.includes('WHERE') 
+      ? ` AND tenant_id = $${params.length + 1}`
+      : ` WHERE tenant_id = $${params.length + 1}`;
+    
+    return {
+      query: query + tenantFilter,
+      params: [...params, req.tenantId]
+    };
+  };
+  
+  next();
+};
+
+/**
+ * Middleware for admin-only tenant operations
+ */
+const requireTenantAdmin = (req, res, next) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({
+      error: 'Access denied',
+      message: 'Admin privileges required for tenant operations',
+      code: 'INSUFFICIENT_PRIVILEGES'
+    });
+  }
+  
+  next();
+};
+
+/**
+ * Middleware to validate tenant access for user
+ */
+const validateTenantAccess = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      error: 'Authentication required',
+      message: 'User must be authenticated to access tenant resources',
+      code: 'AUTHENTICATION_REQUIRED'
+    });
+  }
+  
+  // Check if user belongs to the current tenant
+  if (req.user.tenantId !== req.tenantId) {
+    return res.status(403).json({
+      error: 'Tenant access denied',
+      message: 'User does not have access to this tenant',
+      code: 'TENANT_ACCESS_DENIED'
+    });
+  }
+  
+  next();
+};
+
+module.exports = {
+  identifyTenant,
+  ensureTenantContext,
+  requireTenantAdmin,
+  validateTenantAccess
+};

@@ -10,7 +10,8 @@ const ProgressStepper = ({
   currentStep = 0,
 }) => {
   const { colors } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
 
   return (
     <View style={styles.container}>

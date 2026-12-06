@@ -5,10 +5,11 @@ const Clinic = require('../models/Clinic');
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const { SUBSCRIPTION_PLANS, calculateExpiryDate } = require('../config/emrConfig');
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET
-});
+function createPaymentOrder(options) {
+  const { RAZORPAY_KEY_ID: key_id, RAZORPAY_KEY_SECRET: key_secret } = process.env;
+  if (!key_id || !key_secret) throw new Error('Subscription payments are unavailable');
+  return new Razorpay({ key_id, key_secret }).orders.create(options);
+}
 
 class EMRSubscriptionService {
 
@@ -53,7 +54,7 @@ class EMRSubscriptionService {
         }
       };
       
-      const order = await razorpay.orders.create(orderOptions);
+      const order = await createPaymentOrder(orderOptions);
       const subscription = new EMRSubscription({
         clinicId,
         plan: planId,
@@ -213,7 +214,7 @@ class EMRSubscriptionService {
         }
       };
       
-      const order = await razorpay.orders.create(orderOptions);
+      const order = await createPaymentOrder(orderOptions);
       
       return {
        orderId: order.id,
@@ -288,7 +289,7 @@ class EMRSubscriptionService {
         }
       };
       
-      const order = await razorpay.orders.create(orderOptions);
+      const order = await createPaymentOrder(orderOptions);
       
       return {
         orderId: order.id,

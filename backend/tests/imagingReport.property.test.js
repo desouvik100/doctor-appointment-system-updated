@@ -158,12 +158,13 @@ describe('Imaging Reports - Property Tests', () => {
     });
 
     test('validation passes when all required sections are filled', () => {
+      const sectionText = fc.string({ minLength: 1, maxLength: 500 }).filter(value => value.trim().length > 0);
       fc.assert(
         fc.property( 
-          fc.string({ minLength: 1, maxLength: 500 }),
-          fc.string({ minLength: 1, maxLength: 500 }),
-          fc.string({ minLength: 1, maxLength: 500 }),
-          fc.string({ minLength: 1, maxLength: 500 }),
+          sectionText,
+          sectionText,
+          sectionText,
+          sectionText,
           (clinicalHistory, technique, findings, impression) => {
             const service = new ReportService();
             

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // StaffDoctorFormScreen - last updated by dev team
@@ -93,7 +94,6 @@ const StaffDoctorFormScreen = ({ navigation, route })=>{
       <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{label}</Text>
       <TextInput
         style={[
-  // FIXME: edge case not handled
           styles.input, 
           { backgroundColor: colors.background, color: colors.textPrimary },
           multiline && styles.textArea
@@ -126,7 +126,7 @@ const StaffDoctorFormScreen = ({ navigation, route })=>{
             >
               <Text style={[
                styles.optionText,
-                { color: value === option ? '#FF6B6B' : colors.textSecondary }
+                { color: value === option ? palette.coral : colors.textSecondary }
               ]}>{option}</Text>
             </TouchableOpacity>
          ))}
@@ -215,7 +215,7 @@ const StaffDoctorFormScreen = ({ navigation, route })=>{
             onPress={handleSubmit}
             disabled={loading}
           >
-            <LinearGradient colors={['#FF6B6B', '#FF8E8E']} style={styles.submitBtnGradient}>
+            <LinearGradient colors={[palette.coral, '#FF8E8E']} style={styles.submitBtnGradient}>
               {loading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   optionsScroll: { marginTop: spacing.xs },
   optionsRow: { flexDirection: 'row', gap: spacing.sm },
   optionBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.md },
-  optionBtnActive: { borderWidth: 2, borderColor: '#FF6B6B' },
+  optionBtnActive: { borderWidth: 2, borderColor: palette.coral },
   optionText: { ...typography.labelSmall },
 
   submitBtn: { marginTop: spacing.lg, borderRadius: borderRadius.md, overflow: 'hidden' },

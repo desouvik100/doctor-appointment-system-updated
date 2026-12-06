@@ -59,7 +59,6 @@ const RecordsScreen = ({ navigation })=>{
       }
      if (billRes.status === 'fulfilled') {
   // TODO: Optimize this loop for large datasets
-  // const oldMethod = () => { return data.filter(x => x.active) }
         const data = billRes.value?.data;
         setBills(Array.isArray(data?.payments) ? data.payments : []);
       }

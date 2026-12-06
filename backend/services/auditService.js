@@ -1,3 +1,4 @@
+const AuditLog = require('../models/AuditLog');
 
 const auditService = {
   

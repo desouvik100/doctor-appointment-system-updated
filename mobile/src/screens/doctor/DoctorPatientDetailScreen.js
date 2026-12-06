@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -78,7 +79,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
   if (loading) {
     return (
      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#6C5CE7" />
+        <ActivityIndicator size="large" color={palette.iris} />
       </View>
     );
   }
@@ -113,7 +114,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6C5CE7" />}
+       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.iris} />}
       >
         <View style={[styles.profileCard, { backgroundColor: colors.surface }]}>
           <View style={styles.avatarLarge}>
@@ -150,7 +151,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
             {patient.allergies && patient.allergies.length > 0 && (
               <View style={styles.infoRow}>
                 <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Allergies</Text>
-                <Text style={[styles.infoValue, { color: '#EF4444' }]}>{patient.allergies.join(', ')}</Text>
+                <Text style={[styles.infoValue, { color: palette.critical }]}>{patient.allergies.join(', ')}</Text>
               </View>
             )}
             {patient.chronicConditions && patient.chronicConditions.length > 0 && (
@@ -210,7 +211,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
                       {new Date(record.date || record.createdAt).toLocaleDateString()}
                     </Text>
                     <View style={[styles.historyBadge, { backgroundColor: '#6C5CE720' }]}>
-                      <Text style={[styles.historyBadgeText, { color: '#6C5CE7' }]}>{record.type || 'Visit'}</Text>
+                      <Text style={[styles.historyBadgeText, { color: palette.iris }]}>{record.type || 'Visit'}</Text>
                     </View>
                   </View>
                   <Text style={[styles.historyTitle, { color: colors.textPrimary }]}>{record.diagnosis || record.title || 'Consultation'}</Text>
@@ -248,12 +249,12 @@ const styles = StyleSheet.create({
   emptyText: { ...typography.bodyMedium },
   profileCard: { padding: spacing.xl, borderRadius: borderRadius.xl, alignItems: 'center', marginBottom: spacing.lg },
   avatarLarge: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#6C5CE720', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  avatarText: { fontSize: 32, fontWeight: '700', color: '#6C5CE7' },
+  avatarText: { fontSize: 32, fontWeight: '700', color: palette.iris },
   patientName: { ...typography.headlineMedium, marginBottom: spacing.xs },
   patientInfo: { ...typography.bodyMedium },
   tabContainer: { flexDirection: 'row', marginBottom: spacing.lg, gap: spacing.sm },
   tabBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center' },
-  tabBtnActive: { backgroundColor: '#6C5CE7' },
+  tabBtnActive: { backgroundColor: palette.iris },
   tabBtnText: { ...typography.labelMedium, fontWeight: '600' },
   infoCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.lg },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
   historyNotes: { ...typography.bodySmall },
   actionButtons: { gap: spacing.md, marginTop: spacing.md },
   actionBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
-  prescriptionBtn: { backgroundColor: '#6C5CE7' },
+  prescriptionBtn: { backgroundColor: palette.iris },
   prescriptionBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
 });
 

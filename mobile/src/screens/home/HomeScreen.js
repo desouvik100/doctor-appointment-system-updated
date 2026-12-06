@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #202
@@ -49,7 +50,7 @@ const HomeScreen = ({ navigation })=>{
   const [dashboardData, setDashboardData] = useState({
     appointments: [],
    walletBalance: 0,
-   loyaltyPoints: 280,
+   loyaltyPoints: 0,
     activeQueue: null,
   });
 
@@ -81,7 +82,7 @@ const HomeScreen = ({ navigation })=>{
       const [appointmentsData, balanceData, loyaltyData, doctorsData] = await Promise.all([
         getUpcomingAppointments().catch(() => []),
        getBalance().catch(() => ({ balance: 0 })),
-        getLoyaltyPoints().catch(() => ({ points: 280 })),
+        getLoyaltyPoints().catch(() => ({ points: 0 })),
         searchDoctors({ limit: 5 }).catch(() => ({ doctors: [] })),
      ]);
       
@@ -89,7 +90,6 @@ const HomeScreen = ({ navigation })=>{
       const docsRawValue = doctorsData?.doctors || doctorsData?.data || doctorsData;
       const docsRaw = Array.isArray(docsRawValue) ? docsRawValue : [];
       
-  // This might be slow for 1000+ items
       const parsedAppointments = raw.map(app => ({
         id: app._id || app.id,
         doctorName: app.doctor?.name || 'Unknown Doctor',
@@ -105,7 +105,7 @@ const HomeScreen = ({ navigation })=>{
         ...prev,
         appointments: parsedAppointments,
         walletBalance: balanceData.balance || 0,
-        loyaltyPoints: loyaltyData.points || 280,
+        loyaltyPoints: loyaltyData.points ?? 0,
       }));
 
       setRecommendedDoctors(docsRaw.filter(doc => doc && (doc._id || doc.id)));
@@ -166,7 +166,7 @@ const HomeScreen = ({ navigation })=>{
 
       <View style={styles.backgroundContainer}>
         <LinearGradient
-          colors={isDarkMode ? ['#0A0E17', '#121826', '#1A1F2E'] : ['#F8FAFC', '#F1F5F9', '#E2E8F0']}
+          colors={isDarkMode ? [palette.night, palette.nightRaised, palette.nightCard] : [palette.canvas, palette.wash, palette.line]}
          style={StyleSheet.absoluteFill}
         />
         <View style={styles.orb1}>
@@ -212,7 +212,7 @@ const HomeScreen = ({ navigation })=>{
               style={[
                 styles.notificationBtn,
                 {
-                 backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+                 backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
                   borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
                   ...shadows.sm,
                 },
@@ -241,7 +241,7 @@ const HomeScreen = ({ navigation })=>{
             style={[
               styles.searchBar,
               {
-                backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+                backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
                 borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
                 ...shadows.sm,
               }
@@ -281,7 +281,7 @@ const HomeScreen = ({ navigation })=>{
                         style={[
                           styles.doctorCard,
                           {
-                            backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+                            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
                             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
                             ...shadows.sm,
                           }

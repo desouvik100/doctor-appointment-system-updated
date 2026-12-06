@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
  
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -83,9 +84,9 @@ const StaffDoctorsScreen = ({ navigation })=>{
 
   const getAvailabilityColor = (availability) => {
     switch (availability) {
-      case 'available': return '#10B981';
+      case 'available': return palette.positive;
       case 'busy': return '#F59E0B';
-      case 'offline': return '#EF4444';
+      case 'offline': return palette.critical;
       default: return '#6B7280';
     }
   };
@@ -113,12 +114,11 @@ const StaffDoctorsScreen = ({ navigation })=>{
           </View>
         </View>
         <View style={styles.rightSection}>
-          <Text style={[styles.queueCount, {  color: '#FF6B6B' }]}>{item.queueCount || 0}</Text>
+          <Text style={[styles.queueCount, {  color: palette.coral }]}>{item.queueCount || 0}</Text>
           <Text style={[styles.queueLabel, {  color: colors.textMuted }]}>in queue</Text>
         </View>
       </TouchableOpacity>
       
-  // FIXME: edge case not handled
 
      <View style={styles.availabilityRow}>
         {['Available', 'Busy', 'On Leave'].map((status) => (
@@ -144,13 +144,13 @@ const StaffDoctorsScreen = ({ navigation })=>{
          style={[styles.actionBtn, {  backgroundColor: '#3B82F620' }]}
           onPress={() => navigation.navigate('StaffDoctorForm', { doctor: item })}
         >
-          <Text style={[styles.actionBtnText, {  color: '#3B82F6' }]}>✏️ Edit</Text>
+          <Text style={[styles.actionBtnText, {  color: palette.info }]}>✏️ Edit</Text>
        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionBtn, { backgroundColor: '#EF444420' }]}
           onPress={() => handleDeleteDoctor(item._id, item.name)}
         >
-          <Text style={[styles.actionBtnText, { color: '#EF4444' }]}>🗑️ Remove</Text>
+          <Text style={[styles.actionBtnText, { color: palette.critical }]}>🗑️ Remove</Text>
         </TouchableOpacity>
       </View>
    </View>
@@ -159,7 +159,7 @@ const StaffDoctorsScreen = ({ navigation })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#FF6B6B" />
+        <ActivityIndicator size="large" color={palette.coral} />
       </View>
     );
   }
@@ -177,7 +177,7 @@ const StaffDoctorsScreen = ({ navigation })=>{
           style={styles.addBtn}
          onPress={() => navigation.navigate('StaffDoctorForm')}
        >
-          <LinearGradient colors={['#FF6B6B', '#FF8E8E']} style={styles.addBtnGradient}>
+          <LinearGradient colors={[palette.coral, '#FF8E8E']} style={styles.addBtnGradient}>
             <Text style={styles.addBtnText}>+</Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -192,7 +192,7 @@ const StaffDoctorsScreen = ({ navigation })=>{
         keyExtractor={(item) => item._id || item.id}
         renderItem={renderDoctor}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF6B6B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.coral} />}
         ListEmptyComponent={
          <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>👨‍⚕️</Text>
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   doctorCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
   doctorMain: {  flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#6C5CE720', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md, borderWidth: 3 },
-  avatarText: { color: '#6C5CE7', fontSize: 22, fontWeight: '700' },
+  avatarText: { color: palette.iris, fontSize: 22, fontWeight: '700' },
   doctorInfo: { flex: 1 },
   doctorName: { ...typography.bodyLarge, fontWeight: '600' },
   specialty: { ...typography.bodySmall, marginTop: 2 },

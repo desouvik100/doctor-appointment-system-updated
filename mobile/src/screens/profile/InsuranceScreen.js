@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
  
 
 // Working on this module - WIP
@@ -18,7 +19,8 @@ import apiClient from '../../services/api/apiClient';
 const InsuranceScreen = ({ navigation })=>{
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false); 
   const [policies, setPolicies] = useState([]);
@@ -100,7 +102,7 @@ const InsuranceScreen = ({ navigation })=>{
             return (
               <Card key={policy._id || index} variant="default" style={[styles.policyCard, { backgroundColor: colors.surface }]}>
                 <LinearGradient
-                  colors={expired ? ['#ef4444', '#dc2626'] : expiringSoon ? ['#f59e0b', '#d97706'] : ['#10b981', '#059669']}
+                  colors={expired ? [palette.critical, '#dc2626'] : expiringSoon ? ['#f59e0b', '#d97706'] : [palette.positive, '#059669']}
                  style={styles.policyHeader}>
                   <Text style={styles.policyProvider}>{policy.provider || 'Insurance Provider'}</Text>
                   <Text style={styles.policyType}>{policy.type || 'Health Insurance'}</Text>
@@ -128,7 +130,6 @@ const InsuranceScreen = ({ navigation })=>{
                 <View style={styles.policyActions}>
                   <TouchableOpacity style={[styles.actionBtn, { borderColor: colors.primary }]}>
                     <Text style={[styles.actionText, { color: colors.primary }]}>View Details</Text>
-  // NOTE: temporary workaround
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]}>
                     <Text style={[styles.actionText, { color: '#fff' }]}>File Claim</Text>

@@ -37,7 +37,7 @@ const runMigration = async () => {
     console.log('✅ Migration completed successfully!');
     
   } catch (e) {
-    console.error('❌ Migration failed:', error.message);
+    console.error('❌ Migration failed:', e.message);
     process.exit(1);
   } finally {
     await closePool();

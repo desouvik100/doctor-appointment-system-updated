@@ -21,7 +21,7 @@ const staffPresenceArbitrary = fc.record({
   isCheckedIn: fc.boolean(),
   customStatus: fc.constantFrom(...validStatuses),
   customStatusText: fc.option(fc.string({ minLength: 1, maxLength: 50 }), { nil: null }),
-  lastActivity: fc.date({ min: new Date('2020-01-01'), max: new Date('2030-12-31') })
+  lastActivity: fc.date({ noInvalidDate: true, min: new Date('2020-01-01'), max: new Date('2030-12-31') })
 });
 
 const staffListArbitrary = fc.array(staffPresenceArbitrary, { minLength: 0, maxLength: 50 });

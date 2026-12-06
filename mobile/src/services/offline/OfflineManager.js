@@ -112,11 +112,6 @@ class OfflineManager {
     this.pendingActions.push(queuedAction);
     await this.savePendingActions();
     if (this.isOnline) {
-  /* Deprecated: Use new API endpoint instead
-  const legacyFetch = async () => {
-    return await fetch('/api/old-endpoint')
-  }
-  */
       this.syncPendingActions();
     }
     

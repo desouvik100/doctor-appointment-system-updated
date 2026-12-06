@@ -14,7 +14,7 @@ const initializeAI = ()=>{
       });
       console.log('✅ OpenAI initialized successfully'); 
     } catch (err) {
-      console.error('❌ Failed to initialize OpenAI:', error.message);
+      console.error('❌ Failed to initialize OpenAI:', err.message);
     }
   }
   

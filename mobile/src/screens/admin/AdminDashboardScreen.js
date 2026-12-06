@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -140,7 +141,7 @@ const AdminDashboardScreen = ({ navigation })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, {  backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
         <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
           Loading dashboard...
         </Text>
@@ -156,7 +157,7 @@ const AdminDashboardScreen = ({ navigation })=>{
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />
         }
       >
         <View style={styles.header}>
@@ -168,7 +169,7 @@ const AdminDashboardScreen = ({ navigation })=>{
               {user?.name || 'Admin'}
             </Text>
             <View style={styles.roleBadge}>
-              <LinearGradient colors={['#F39C12', '#F1C40F']} style={styles.roleBadgeGradient}>
+              <LinearGradient colors={[palette.amber, '#F1C40F']} style={styles.roleBadgeGradient}>
                 <Text style={styles.roleBadgeText}>ADMIN</Text>
               </LinearGradient>
             </View>
@@ -227,7 +228,7 @@ const AdminDashboardScreen = ({ navigation })=>{
                ]}>
                   <Text style={[
                     styles.growthText, 
-                    { color: monthStats.appointmentGrowth >= 0 ? '#10B981' : '#EF4444' }
+                    { color: monthStats.appointmentGrowth >= 0 ? palette.positive : palette.critical }
                   ]}>
                     {monthStats.appointmentGrowth >= 0 ? '↑' : '↓'} {Math.abs(monthStats.appointmentGrowth || 0)}%
                   </Text>
@@ -247,7 +248,7 @@ const AdminDashboardScreen = ({ navigation })=>{
                 ]}>
                  <Text style={[
                     styles.growthText, 
-                   { color: monthStats.revenueGrowth >= 0 ? '#10B981' : '#EF4444' }
+                   { color: monthStats.revenueGrowth >= 0 ? palette.positive : palette.critical }
                   ]}>
                     {monthStats.revenueGrowth >= 0 ? '↑' : '↓'} {Math.abs(monthStats.revenueGrowth || 0)}%
                   </Text>
@@ -345,11 +346,10 @@ const AdminDashboardScreen = ({ navigation })=>{
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Top Doctors</Text>
               <TouchableOpacity onPress={() => navigation.navigate('AdminDoctors')}>
-               <Text style={[styles.seeAll, {  color: '#F39C12' }]}>See all</Text>
+               <Text style={[styles.seeAll, {  color: palette.amber }]}>See all</Text>
               </TouchableOpacity>
             </View>
             <Card style={[styles.listCard, { backgroundColor: colors.surface }]}>
-  // This might be slow for 1000+ items
               {topDoctors.map((doctor, index) => (
                 <TouchableOpacity 
                   key={doctor._id || index}
@@ -388,24 +388,24 @@ const AdminDashboardScreen = ({ navigation })=>{
           <Card style={[styles.statusCard, {  backgroundColor: colors.surface }]}>
             <View style={styles.statusRow}>
               <View style={styles.statusItem}>
-                <View style={[styles.statusDot, {  backgroundColor: '#10B981' }]} />
+                <View style={[styles.statusDot, {  backgroundColor: palette.positive }]} />
                 <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>API Server</Text>
              </View>
-              <Text style={[styles.statusValue, {  color: '#10B981' }]}>Online</Text>
+              <Text style={[styles.statusValue, {  color: palette.positive }]}>Online</Text>
             </View>
             <View style={styles.statusRow}>
               <View style={styles.statusItem}>
-                <View style={[styles.statusDot, { backgroundColor: '#10B981' }]} />
+                <View style={[styles.statusDot, { backgroundColor: palette.positive }]} />
                 <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>Database</Text>
               </View>
-              <Text style={[styles.statusValue, { color: '#10B981' }]}>Connected</Text>
+              <Text style={[styles.statusValue, { color: palette.positive }]}>Connected</Text>
             </View>
             <View style={styles.statusRow}>
              <View style={styles.statusItem}>
-                <View style={[styles.statusDot, {  backgroundColor: '#10B981' }]} />
+                <View style={[styles.statusDot, {  backgroundColor: palette.positive }]} />
                 <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>Payments</Text>
               </View>
-              <Text style={[styles.statusValue, { color: '#10B981' }]}>Active</Text>
+              <Text style={[styles.statusValue, { color: palette.positive }]}>Active</Text>
             </View>
           </Card>
        </View>
@@ -438,7 +438,6 @@ const styles = StyleSheet.create({
   statLabel: { ...typography.labelSmall },
   monthCard: {  padding: spacing.lg, borderRadius: borderRadius.lg },
   monthRow: {  flexDirection: 'row', alignItems: 'center' },
-  // XXX needs optimization
   monthStat: {  flex: 1, alignItems: 'center' },
   monthDivider: {  width: 1, height: 60, backgroundColor: 'rgba(0,0,0,0.1)', marginHorizontal: spacing.lg },
   monthValue: { ...typography.headlineMedium, marginBottom: spacing.xs },
@@ -457,13 +456,13 @@ const styles = StyleSheet.create({
   quickActionContent: {  alignItems: 'center' },
   quickActionIcon: { fontSize: 24, marginBottom: spacing.xs },
   quickActionLabel: { ...typography.labelSmall, textAlign: 'center' },
-  badge: { position: 'absolute', top: -4, right: -4, backgroundColor: '#EF4444', width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -4, right: -4, backgroundColor: palette.critical, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
   listCard: { borderRadius: borderRadius.lg, overflow: 'hidden' },
   doctorItem: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg },
   doctorItemBorder: {  borderBottomWidth: 1 },
   doctorRank: {  width: 28, height: 28, borderRadius: 14, backgroundColor: '#F39C1220', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  rankText: {  color: '#F39C12', fontSize: 12, fontWeight: '700' }, 
+  rankText: {  color: palette.amber, fontSize: 12, fontWeight: '700' }, 
   doctorInfo: { flex: 1 },
   doctorName: { ...typography.bodyMedium, fontWeight: '600' },
   doctorSpec: { ...typography.labelSmall, marginTop: 2 },

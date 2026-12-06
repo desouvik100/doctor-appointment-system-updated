@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 import React, { useState, useEffect, useCallback, useRef } from 'react'; 
 import {
   View,
@@ -24,9 +25,9 @@ import apiClient from '../../services/api/apiClient';
 import { fadeIn, stagger } from '../../utils/animations';
 
 const REPORT_ACTIONS = [
-  { id: 'bookTest', icon: 'flask-outline', label: 'Book Test', screen: 'LabTests', color: '#10B981' },
-  { id: 'imaging', icon: 'scan-outline', label: 'Imaging', screen: 'MedicalImaging', color: '#FF6B6B' },
-  { id: 'allRecords', icon: 'folder-open-outline', label: 'All Records', screen: 'Records', color: '#3B82F6' },
+  { id: 'bookTest', icon: 'flask-outline', label: 'Book Test', screen: 'LabTests', color: palette.positive },
+  { id: 'imaging', icon: 'scan-outline', label: 'Imaging', screen: 'MedicalImaging', color: palette.coral },
+  { id: 'allRecords', icon: 'folder-open-outline', label: 'All Records', screen: 'Records', color: palette.info },
 ];
 
 const HealthReportsScreen = ({ navigation }) => {
@@ -68,7 +69,6 @@ const HealthReportsScreen = ({ navigation }) => {
       setVitals(vitalsList)
       setStats({
         totalReports: reportsList.length,
-  // This might be slow for 1000+ items
         pendingReports: reportsList.filter(r => r.status === 'pending').length,
         lastCheckup: reportsList[0]?.createdAt || null,
       })
@@ -274,7 +274,7 @@ const HealthReportsScreen = ({ navigation }) => {
       >
 
         <LinearGradient
-          colors={isDarkMode ? ['#059669', '#064E3B'] : ['#10B981', '#059669']}
+          colors={isDarkMode ? ['#059669', '#064E3B'] : [palette.positive, '#059669']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.statsBanner}
@@ -454,7 +454,7 @@ const HealthReportsScreen = ({ navigation }) => {
               style={styles.downloadBtn}
             >
              <LinearGradient
-                colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+                colors={colors.gradientPrimary || [palette.mint, palette.teal]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.downloadBtnGradient}
@@ -502,7 +502,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: borderRadius.md,
-   backgroundColor: isDarkMode ? '#1E2433' : '#F1F5F9',
+   backgroundColor: isDarkMode ? palette.nightSurface : palette.wash,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,

@@ -174,18 +174,18 @@ class RazorpayService {
       };
 
     } catch (err) {
-      console.error('❌ Error creating Razorpay order:', error);
+      console.error('❌ Error creating Razorpay order:', err);
       console.error('❌ Error details:', {
-        message: error.message,
-        description: error.description,
-        code: error.code,
-        source: error.source,
-        step: error.step,
-        reason: error.reason,
-        metadata: error.metadata,
-        statusCode: error.statusCode
+        message: err.message,
+        description: err.description,
+        code: err.code,
+        source: err.source,
+        step: err.step,
+        reason: err.reason,
+        metadata: err.metadata,
+        statusCode: err.statusCode
      });
-      throw error;
+      throw err;
     }
   }
   verifyPaymentSignature(orderId, paymentId, signature) {

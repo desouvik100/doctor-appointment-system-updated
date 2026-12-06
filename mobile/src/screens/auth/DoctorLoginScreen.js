@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -24,6 +25,7 @@ import whatsappService from '../../services/whatsappService';
 
 const DoctorLoginScreen = ({ navigation })=>{
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -119,7 +121,7 @@ const DoctorLoginScreen = ({ navigation })=>{
     }
   };
 
-  const styles = makeStyles(colors);
+
 
   return (
     <View style={styles.container}>
@@ -176,7 +178,7 @@ const DoctorLoginScreen = ({ navigation })=>{
                 ]}
               >
                 <LinearGradient
-                  colors={['#6C5CE7', '#A29BFE']}
+                  colors={[palette.iris, palette.lavender]}
                   style={styles.iconGradient}
                 >
                  <Text style={styles.icon}>👨‍⚕️</Text>
@@ -237,7 +239,7 @@ const DoctorLoginScreen = ({ navigation })=>{
                 activeOpacity={0.8}
               >
                <LinearGradient
-                  colors={loading ? ['#4A4A5A', '#3A3A4A'] : ['#6C5CE7', '#A29BFE']}
+                  colors={loading ? ['#4A4A5A', '#3A3A4A'] : [palette.iris, palette.lavender]}
                   start={{ x: 0, y: 0 }}
                   end={{  x: 1, y: 0 }}
                   style={styles.loginGradient}
@@ -402,12 +404,12 @@ const makeStyles = (colors) => StyleSheet.create({
     width: 8,
    height: 8,
     borderRadius: 4,
-    backgroundColor: '#00D4AA',
+    backgroundColor: palette.mint,
     marginRight: spacing.xs,
   },
   statusText: { 
    fontSize: 12,
-    color: '#00D4AA',
+    color: palette.mint,
     fontWeight: '500',
   },
   formContainer: {
@@ -450,7 +452,7 @@ const makeStyles = (colors) => StyleSheet.create({
     marginBottom: spacing.xl,
   },
   forgotText: {
-    color: '#A29BFE',
+    color: palette.lavender,
     fontSize: 14,
     fontWeight: '500',
   },

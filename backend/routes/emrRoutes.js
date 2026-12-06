@@ -31,7 +31,7 @@ router.get('/plans', (req, res) => {
    res.status(500).json({
       success: false,
       message: 'Error fetching plans',
-      error: error.message
+      error: e.message
     });
   }
 });

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -111,7 +112,7 @@ const DicomViewer = ({ imageUrl, metadata = {}, onClose, showToolbar = true, sho
           <View style={s.panArea} {...panResponder.panHandlers}>
             {loading && (
               <View style={s.loadingBox}>
-                <ActivityIndicator size="large" color="#00D4AA" />
+                <ActivityIndicator size="large" color={palette.mint} />
                <Text style={s.loadingText}>Loading image...</Text>
              </View>
             )}
@@ -238,7 +239,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     marginHorizontal: 2,
   },
-  toolBtnActive: { backgroundColor: '#00D4AA' },
+  toolBtnActive: { backgroundColor: palette.mint },
   toolIcon: { fontSize: 16, color: '#fff', fontWeight: '700' },
   zoomLabel: { color: '#fff', fontSize: 12, minWidth: 44, textAlign: 'center' },
   divider: {
@@ -247,7 +248,7 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.2)',
     marginHorizontal: spacing.sm,
   },
-  modality: { color: '#00D4AA', fontSize: 12, fontWeight: '600', marginLeft: spacing.sm },
+  modality: { color: palette.mint, fontSize: 12, fontWeight: '600', marginLeft: spacing.sm },
   viewer: { flex: 1, backgroundColor: '#000' },
   panArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   image: { width: SW, height: SH - 200 },
@@ -289,7 +290,7 @@ const s = StyleSheet.create({
   },
   metaBoxText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginBottom: spacing.xs },
   webBtn: {
-    backgroundColor: '#00D4AA',
+    backgroundColor: palette.mint,
     paddingHorizontal: spacing.xxl,
     paddingVertical: spacing.md,
     borderRadius: borderRadius.lg,

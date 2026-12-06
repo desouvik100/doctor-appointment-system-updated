@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -117,7 +118,7 @@ const DoctorsScreen = ({ navigation }) => {
      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
      <View style={styles.backgroundContainer}>
         <LinearGradient
-          colors={isDarkMode ? ['#0A0E17', '#121826', '#1A1F2E'] : ['#F8FAFC', '#F1F5F9', '#E2E8F0']}
+          colors={isDarkMode ? [palette.night, palette.nightRaised, palette.nightCard] : [palette.canvas, palette.wash, palette.line]}
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.orb1}>
@@ -191,7 +192,7 @@ const DoctorsScreen = ({ navigation }) => {
              >
                 {isActive ? (
                   <LinearGradient
-                    colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+                    colors={colors.gradientPrimary || [palette.mint, palette.teal]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.specialtyChipGradient}
@@ -332,7 +333,7 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
  
      <View style={styles.bookBtn}>
         <LinearGradient
-          colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+          colors={colors.gradientPrimary || [palette.mint, palette.teal]}
          start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.bookBtnGradient}
@@ -618,7 +619,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     ...typography.bodyMedium,
-  // HACK: quick fix for production
    textAlign: 'center',
     marginBottom: spacing.lg,
   },

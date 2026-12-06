@@ -59,11 +59,11 @@ router.post('/update-photo', async (req, res) => {
     });
 
   } catch (err) {
-    console.error('❌ Update photo error:', error);
+    console.error('❌ Update photo error:', err);
     res.status(500).json({
       success: false,
       message: 'Failed to update profile photo',
-      error: error.message
+      error: err.message
     });
   }
 });

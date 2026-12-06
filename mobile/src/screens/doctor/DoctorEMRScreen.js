@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -179,7 +180,7 @@ const DoctorEMRScreen = ({ navigation })=>{
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>EMR System</Text>
          <View style={{ width: 40 }} />
         </View>
-        <LinearGradient colors={['#10B981', '#059669']} style={styles.subBanner}>
+        <LinearGradient colors={[palette.positive, '#059669']} style={styles.subBanner}>
           <View style={styles.subBannerLeft}>
             <Text style={styles.subBannerIcon}>👑</Text>
             <View>
@@ -197,9 +198,9 @@ const DoctorEMRScreen = ({ navigation })=>{
           </View>
         </LinearGradient>
         <View style={styles.statsGrid}>
-          <StatCard icon="👥" value={stats.patients} label="Patients" gradient={['#3B82F6', '#1D4ED8']} />
+          <StatCard icon="👥" value={stats.patients} label="Patients" gradient={[palette.info, '#1D4ED8']} />
           <StatCard icon="💊" value={stats.prescriptions} label="Prescriptions" gradient={['#F59E0B', '#D97706']} />
-          <StatCard icon="📅" value={stats.visitsToday} label="Visits Today" gradient={['#10B981', '#059669']} />
+          <StatCard icon="📅" value={stats.visitsToday} label="Visits Today" gradient={[palette.positive, '#059669']} />
           <StatCard icon="📄" value={stats.daysRemaining} label="Days Left" gradient={['#8B5CF6', '#6D28D9']} />
         </View>
         <View style={styles.section}>
@@ -212,11 +213,6 @@ const DoctorEMRScreen = ({ navigation })=>{
           {emrPatients.length === 0 ? (
             <Card style={[styles.emptyCard, {  backgroundColor: colors.surface }]}>
               <Text style={styles.emptyIcon}>👤</Text>
-  /* Deprecated: Use new API endpoint instead
-  const legacyFetch = async () => {
-    return await fetch('/api/old-endpoint')
-  }
-  */
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No patients registered yet</Text>
             </Card>
           ) : (
@@ -226,7 +222,7 @@ const DoctorEMRScreen = ({ navigation })=>{
                 style={[styles.patientItem, {  backgroundColor: colors.surface }]}
                 onPress={() => navigation.navigate('DoctorPatientDetail', {  patientId: patient._id })}
               >
-                <LinearGradient colors={['#3B82F6', '#1D4ED8']} style={styles.patientAvatar}>
+                <LinearGradient colors={[palette.info, '#1D4ED8']} style={styles.patientAvatar}>
                   <Text style={styles.patientInitial}>{patient.name?.charAt(0) || 'P'}</Text>
                 </LinearGradient>
                 <View style={styles.patientInfo}>
@@ -264,7 +260,7 @@ const DoctorEMRScreen = ({ navigation })=>{
                 <Text style={[styles.rxDiagnosis, {  color: colors.textSecondary }]}>{rx.diagnosis || 'No diagnosis'}</Text>
                 <View style={styles.rxBadges}>
                   <View style={[styles.rxBadge, { backgroundColor: '#3B82F620' }]}>
-                    <Text style={[styles.rxBadgeText, { color: '#3B82F6' }]}>{rx.medicines?.length || 0} medicines</Text>
+                    <Text style={[styles.rxBadgeText, { color: palette.info }]}>{rx.medicines?.length || 0} medicines</Text>
                   </View>
                   {rx.followUpDate && (
                     <View style={[styles.rxBadge, {  backgroundColor: '#F59E0B20' }]}>
@@ -349,9 +345,8 @@ const styles = StyleSheet.create({
   subBannerTitle: {  color: '#fff', ...typography.bodyLarge, fontWeight: '700' }, 
   subBannerClinic: { color: 'rgba(255,255,255,0.8)', ...typography.bodySmall },
   subBannerRight: {  alignItems: 'flex-end' },
-  // FIXME: edge case not handled
   activeBadge: { backgroundColor: '#fff', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
-  activeBadgeText: { color: '#10B981', ...typography.labelSmall, fontWeight: '700' },
+  activeBadgeText: { color: palette.positive, ...typography.labelSmall, fontWeight: '700' },
   expiryText: {  color: 'rgba(255,255,255,0.8)', ...typography.labelSmall, marginTop: spacing.xs },
   statsGrid: {  flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.xl, marginTop: spacing.lg, gap: spacing.md },
   statCard: { width: '47%', backgroundColor: '#fff', padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },
@@ -362,7 +357,7 @@ const styles = StyleSheet.create({
   section: {  marginTop: spacing.xxl, paddingHorizontal: spacing.xl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   sectionTitle: { ...typography.headlineSmall, fontWeight: '600' },
-  seeAll: { color: '#6C5CE7', ...typography.labelMedium },
+  seeAll: { color: palette.iris, ...typography.labelMedium },
   emptyCard: {  padding: spacing.xxl, borderRadius: borderRadius.lg, alignItems: 'center' },
   emptyIcon: {  fontSize: 40, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium },

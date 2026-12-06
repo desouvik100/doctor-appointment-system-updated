@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
@@ -80,7 +81,7 @@ const ActionCard = React.memo(({ action, variant, cols, isRecent, onPress }) => 
        >
           {action.badge && (
             <View style={[styles.badgeContainer, { backgroundColor: action.id === 'emergency' ? 'rgba(239, 68, 68, 0.15)' : `${colors.primary}18` }]}>
-              <Text style={[styles.badgeText, { color: action.id === 'emergency' ? '#EF4444' : colors.primary }]}>
+              <Text style={[styles.badgeText, { color: action.id === 'emergency' ? palette.critical : colors.primary }]}>
                 {action.badge}
               </Text>
             </View>
@@ -141,7 +142,7 @@ const ActionCard = React.memo(({ action, variant, cols, isRecent, onPress }) => 
       >
        {action.badge && (
           <View style={[styles.badgeContainer, { backgroundColor: action.id === 'emergency' ? 'rgba(239, 68, 68, 0.15)' : `${colors.primary}18` }]}>
-            <Text style={[styles.badgeText, { color: action.id === 'emergency' ? '#EF4444' : colors.primary }]}>
+            <Text style={[styles.badgeText, { color: action.id === 'emergency' ? palette.critical : colors.primary }]}>
               {action.badge}
             </Text>
           </View>
@@ -327,7 +328,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 10,
     elevation: 2,
-  // TODO: refactor this
   },
   cardHub: {
     padding: spacing.md,
@@ -381,19 +381,17 @@ const styles = StyleSheet.create({
   },
   hubTitle: {
     fontSize: 14,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
     lineHeight: 18,
   },
   hubDesc: {
     fontSize: 11,
-    fontFamily: 'Inter-Regular',
+    fontWeight: '400',
     marginTop: 2,
     lineHeight: 14,
   },
   gridTitle: {
    fontSize: 12,
-    fontFamily: 'Inter-Medium',
     fontWeight: '600',
     textAlign: 'center',
     lineHeight: 16,
@@ -409,7 +407,6 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 8,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     letterSpacing: 0.3,
   },
@@ -425,7 +422,7 @@ const styles = StyleSheet.create({
   recentText: {
     fontSize: 8,
     fontWeight: '600',
-    fontFamily: 'Inter-Medium',
+    fontWeight: '500',
   },
   recentDot: {
     position: 'absolute',

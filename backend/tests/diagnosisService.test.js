@@ -13,6 +13,11 @@ const {
   validateDiagnosisData
 } = require('../services/diagnosisService');
 
+jest.mock('axios', () => ({ get: jest.fn(async () => ({
+  data: [1, ['I10'], null, [['I10', 'Essential hypertension']]],
+})) }));
+jest.mock('../models/User', () => require('mongoose').model('User'));
+
 let mongoServer;
 const mockUserSchema = new mongoose.Schema({
   name: String
@@ -98,6 +103,9 @@ describe('Diagnosis Service Tests', () => {
             });
             const savedVisit = await visit.save();
            const updatedVisit = await addDiagnosis(savedVisit._id.toString(), diagnosisData, savedVisit.doctorId.toString());
+            expect(await mongoose.model('EMRAuditLog').exists({
+              entityId: savedVisit._id, patientId: savedVisit.patientId, action: 'diagnosis_add',
+            })).toBeTruthy();
             expect(updatedVisit.diagnosis).toBeDefined();
             expect(Array.isArray(updatedVisit.diagnosis)).toBe(true);
             expect(updatedVisit.diagnosis.length).toBeGreaterThan(0);

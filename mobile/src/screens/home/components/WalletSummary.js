@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 // Working on this module - WIP
@@ -18,7 +19,7 @@ import { shadows } from '../../../theme/shadows';
 
 const { width } = Dimensions.get('window')
 
-const WalletSummary = ({ balance = 0, loyaltyPoints = 280, currency = '₹', onAddMoney })=>{
+const WalletSummary = ({ balance = 0, loyaltyPoints = 0, currency = '₹', onAddMoney })=>{
   const { colors, isDarkMode } = useTheme();
   const navigation = useNavigation(); 
 
@@ -59,7 +60,7 @@ const WalletSummary = ({ balance = 0, loyaltyPoints = 280, currency = '₹', onA
       <View style={styles.header}>
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Health Balance</Text>
         <TouchableOpacity onPress={() => navigation.navigate('Wallet')} activeOpacity={0.7}>
-          <Text style={[styles.seeAll, { color: colors.primary }]}>Authorize Topup</Text>
+          <Text style={[styles.seeAll, { color: colors.primary }]}>Open wallet</Text>
         </TouchableOpacity>
       </View>
 
@@ -92,13 +93,13 @@ const WalletSummary = ({ balance = 0, loyaltyPoints = 280, currency = '₹', onA
             <Text style={styles.milestoneProgress}>{safePoints}/{targetPoints} pts</Text>
           </View>
           <View style={[styles.progressBarBg, { backgroundColor: 'rgba(255, 255, 255, 0.12)' }]}>
-            <Animated.View style={[styles.progressBarFill, { backgroundColor: '#00D4AA' }, progressStyle]} />
+            <Animated.View style={[styles.progressBarFill, { backgroundColor: palette.mint }, progressStyle]} />
           </View>
         </View>
 
         <View style={styles.actions}>
           <TouchableOpacity 
-            style={[styles.actionBtn, { backgroundColor: '#00D4AA' }]} 
+            style={[styles.actionBtn, { backgroundColor: palette.mint }]} 
             onPress={onAddMoney} 
             activeOpacity={0.9}
             onPressIn={handlePressIn}
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
     fontWeight: '650',
   },
   milestoneProgress: {
-    color: '#00D4AA',
+    color: palette.mint,
     fontSize: 9.5,
     fontWeight: '800',
   },

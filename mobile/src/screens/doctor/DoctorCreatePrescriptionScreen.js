@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState } from 'react';
@@ -47,7 +48,6 @@ const DoctorCreatePrescriptionScreen = ({ navigation, route }) => {
 
   const removeMedicine = (index) => {
     if (medicines.length > 1) {
-  // This might be slow for 1000+ items
       setMedicines(medicines.filter((_, i) => i !== index));
     }
   };
@@ -228,13 +228,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
-  // TODO: refactor this
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
   headerRight: { width: 40 },
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   patientCard: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.lg },
   patientAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#6C5CE720', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  patientAvatarText: { fontSize: 18, fontWeight: '700', color: '#6C5CE7' },
+  patientAvatarText: { fontSize: 18, fontWeight: '700', color: palette.iris },
   patientName: { ...typography.bodyLarge, fontWeight: '600' },
   patientPhone: { ...typography.bodySmall },
   inputGroup: { marginBottom: spacing.lg },
@@ -245,15 +244,15 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   sectionTitle: { ...typography.bodyLarge, fontWeight: '600' },
   addMedicineBtn: { backgroundColor: '#6C5CE720', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
-  addMedicineBtnText: { color: '#6C5CE7', fontWeight: '600', ...typography.labelMedium },
+  addMedicineBtnText: { color: palette.iris, fontWeight: '600', ...typography.labelMedium },
   medicineCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
   medicineHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   medicineNumber: { ...typography.labelMedium },
-  removeBtn: { color: '#EF4444', fontSize: 18, fontWeight: '600' },
+  removeBtn: { color: palette.critical, fontSize: 18, fontWeight: '600' },
   medicineInput: { height: 44, borderRadius: borderRadius.md, paddingHorizontal: spacing.md, marginBottom: spacing.sm, ...typography.bodyMedium },
   medicineRow: { flexDirection: 'row', gap: spacing.sm },
   medicineInputHalf: { flex: 1, height: 44, borderRadius: borderRadius.md, paddingHorizontal: spacing.md, marginBottom: spacing.sm, ...typography.bodyMedium },
-  submitBtn: { backgroundColor: '#6C5CE7', paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.lg },
+  submitBtn: { backgroundColor: palette.iris, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.lg },
   submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
 });

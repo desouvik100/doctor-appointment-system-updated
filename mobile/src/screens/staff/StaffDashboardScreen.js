@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #173
@@ -24,12 +25,12 @@ import staffApi from '../../services/api/staffDashboardApi';
 const { width } = Dimensions.get('window');
 
 const STAFF_ACTIONS = [
-  { id: 'queue', icon: 'clipboard-outline', label: 'Queue', screen: 'StaffQueue', color: '#FF6B6B' },
-  { id: 'bookAppt', icon: 'calendar-outline', label: 'Book Appt', screen: 'StaffBookAppointment', color: '#10B981' },
-  { id: 'patients', icon: 'search-outline', label: 'Patients', screen: 'StaffPatients', color: '#F39C12' },
-  { id: 'emr', icon: 'document-text-outline', label: 'EMR', screen: 'StaffEMR', color: '#6C5CE7' },
-  { id: 'doctors', icon: 'people-outline', label: 'Doctors', screen: 'StaffDoctors', color: '#00D4AA' },
-  { id: 'allAppts', icon: 'calendar-outline', label: 'All Appts', screen: 'Appointments', color: '#3B82F6' },
+  { id: 'queue', icon: 'clipboard-outline', label: 'Queue', screen: 'StaffQueue', color: palette.coral },
+  { id: 'bookAppt', icon: 'calendar-outline', label: 'Book Appt', screen: 'StaffBookAppointment', color: palette.positive },
+  { id: 'patients', icon: 'search-outline', label: 'Patients', screen: 'StaffPatients', color: palette.amber },
+  { id: 'emr', icon: 'document-text-outline', label: 'EMR', screen: 'StaffEMR', color: palette.iris },
+  { id: 'doctors', icon: 'people-outline', label: 'Doctors', screen: 'StaffDoctors', color: palette.mint },
+  { id: 'allAppts', icon: 'calendar-outline', label: 'All Appts', screen: 'Appointments', color: palette.info },
 ];
 
 const StaffDashboardScreen = ({ navigation })=>{
@@ -57,7 +58,6 @@ const StaffDashboardScreen = ({ navigation })=>{
    try {
       const appointmentsData = await staffApi.getTodayClinicAppointments(user.clinicId).catch(() => []);
       const appointments = Array.isArray(appointmentsData) ? appointmentsData : appointmentsData?.appointments || [];
-  // This might be slow for 1000+ items
       const checkedIn = appointments.filter(a => a.checkedIn || a.status === 'checked-in').length;
       const completed = appointments.filter(a => a.status === 'completed').length;
       const waiting = appointments.filter(a => (a.status === 'confirmed' || a.status === 'scheduled') && !a.checkedIn).length;
@@ -78,7 +78,6 @@ const StaffDashboardScreen = ({ navigation })=>{
   }, [fetchDashboardData]);
 
   const StatCard = ({ icon, value, label, color, onPress }) => (
-  // const oldMethod = () => { return data.filter(x => x.active) }
     <TouchableOpacity style={[styles.statCard, { backgroundColor: colors.surface }]} onPress={onPress} activeOpacity={0.7}>
      <View style={[styles.statIconBg, { backgroundColor: color + '20' }]}>
         <Text style={styles.statIcon}>{icon}</Text>
@@ -100,7 +99,7 @@ const StaffDashboardScreen = ({ navigation })=>{
           <View>
             <Text style={[styles.greeting, { color: colors.textSecondary }]}>{getGreeting()} 👩‍💼</Text>
             <Text style={[styles.userName, { color: colors.textPrimary }]}>{user?.name || 'Staff'}</Text>
-            <LinearGradient colors={['#FF6B6B', '#FF8E8E']} style={styles.roleBadge}>
+            <LinearGradient colors={[palette.coral, '#FF8E8E']} style={styles.roleBadge}>
               <Text style={styles.roleBadgeText}>STAFF</Text>
             </LinearGradient>
           </View>
@@ -109,10 +108,10 @@ const StaffDashboardScreen = ({ navigation })=>{
           </TouchableOpacity>
         </View>
         <View style={styles.statsGrid}>
-          <StatCard icon="📅" value={stats.todayAppointments} label="Today" color="#FF6B6B" onPress={() => navigation.navigate('Appointments')} />
-          <StatCard icon="✅" value={stats.checkedIn} label="Checked In" color="#10B981" onPress={() => navigation.navigate('StaffQueue')} />
-          <StatCard icon="⏳" value={stats.waiting} label="Waiting" color="#F39C12" onPress={() => navigation.navigate('StaffQueue')} />
-          <StatCard icon="🏁" value={stats.completed} label="Completed" color="#6C5CE7" onPress={() => navigation.navigate('Appointments')} />
+          <StatCard icon="📅" value={stats.todayAppointments} label="Today" color={palette.coral} onPress={() => navigation.navigate('Appointments')} />
+          <StatCard icon="✅" value={stats.checkedIn} label="Checked In" color={palette.positive} onPress={() => navigation.navigate('StaffQueue')} />
+          <StatCard icon="⏳" value={stats.waiting} label="Waiting" color={palette.amber} onPress={() => navigation.navigate('StaffQueue')} />
+          <StatCard icon="🏁" value={stats.completed} label="Completed" color={palette.iris} onPress={() => navigation.navigate('Appointments')} />
         </View>
         <QuickActionsGrid
           actions={STAFF_ACTIONS}
@@ -127,11 +126,11 @@ const StaffDashboardScreen = ({ navigation })=>{
             <View style={styles.queueHeader}>
               <Text style={[styles.queueTitle, { color: colors.textPrimary }]}>Waiting Room</Text>
               <View style={[styles.queueBadge, { backgroundColor: '#FF6B6B20' }]}>
-                <Text style={[styles.queueBadgeText, { color: '#FF6B6B' }]}>{stats.waiting} waiting</Text>
+                <Text style={[styles.queueBadgeText, { color: palette.coral }]}>{stats.waiting} waiting</Text>
              </View>
             </View>
             <Text style={[styles.queueSubtext, { color: colors.textSecondary }]}>Manage patient queue and check-ins</Text>
-            <View style={[styles.queueBtn, { backgroundColor: '#FF6B6B' }]}>
+            <View style={[styles.queueBtn, { backgroundColor: palette.coral }]}>
               <Text style={styles.queueBtnText}>View Queue →</Text>
             </View>
           </TouchableOpacity>
@@ -152,14 +151,14 @@ const StaffDashboardScreen = ({ navigation })=>{
             recentAppointments.map((apt, index) => (
               <TouchableOpacity key={apt._id || index} style={[styles.appointmentCard, { backgroundColor: colors.surface }]} onPress={() => navigation.navigate('StaffAppointmentDetail', { appointmentId: apt._id })} activeOpacity={0.7}>
                 <View style={styles.appointmentTime}>
-                  <Text style={[styles.timeText, { color: '#FF6B6B' }]}>{new Date(apt.date || apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                  <Text style={[styles.timeText, { color: palette.coral }]}>{new Date(apt.date || apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
                 </View>
                 <View style={styles.appointmentInfo}>
                   <Text style={[styles.patientName, { color: colors.textPrimary }]}>{apt.user?.name || apt.patient?.name || 'Patient'}</Text>
                   <Text style={[styles.doctorName, { color: colors.textSecondary }]}>Dr. {apt.doctor?.name || 'Doctor'}</Text>
                 </View>
                 <View style={[styles.statusBadge, { backgroundColor: apt.status === 'completed' ? '#10B98120' : '#F39C1220' }]}>
-                  <Text style={[styles.statusText, { color: apt.status === 'completed' ? '#10B981' : '#F39C12' }]}>{apt.status || 'Scheduled'}</Text>
+                  <Text style={[styles.statusText, { color: apt.status === 'completed' ? palette.positive : palette.amber }]}>{apt.status || 'Scheduled'}</Text>
                 </View>
               </TouchableOpacity>
             ))

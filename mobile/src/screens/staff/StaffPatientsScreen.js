@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -96,7 +97,7 @@ const StaffPatientsScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-       <ActivityIndicator size="large" color="#FF6B6B" />
+       <ActivityIndicator size="large" color={palette.coral} />
       </View>
     );
   }
@@ -138,7 +139,7 @@ const StaffPatientsScreen = ({ navigation }) => {
         keyExtractor={(item) => item._id || item.id}
         renderItem={renderPatient}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF6B6B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.coral} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>👥</Text>
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' }, 
   backIcon: {  fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
-  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FF6B6B', alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.coral, alignItems: 'center', justifyContent: 'center' },
   addIcon: {  fontSize: 24, color: '#fff' },
   searchContainer: {  paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   searchInput: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: borderRadius.lg, ...typography.bodyMedium },
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   patientCard: {  flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
   avatar: {  width: 48, height: 48, borderRadius: 24, backgroundColor: '#FF6B6B20', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  avatarText: {  color: '#FF6B6B', ...typography.bodyLarge, fontWeight: '700' },
+  avatarText: {  color: palette.coral, ...typography.bodyLarge, fontWeight: '700' },
   patientInfo: { flex: 1 },
   patientName: { ...typography.bodyMedium, fontWeight: '600' },
   patientMeta: { ...typography.labelSmall, marginTop: 2 },

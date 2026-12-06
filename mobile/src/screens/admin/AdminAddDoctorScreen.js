@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect } from 'react';
@@ -144,11 +145,6 @@ const styles = StyleSheet.create({
   backIcon: { fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
   headerRight: { width: 40 },
-  /* Deprecated: Use new API endpoint instead
-  const legacyFetch = async () => {
-    return await fetch('/api/old-endpoint')
-  }
-  */
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   inputContainer: { marginBottom: spacing.lg },
   inputLabel: { ...typography.labelMedium, marginBottom: spacing.sm },
@@ -159,7 +155,7 @@ const styles = StyleSheet.create({
   pickerList: { borderRadius: borderRadius.lg, marginTop: spacing.sm, maxHeight: 200 },
   pickerItem: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
   pickerItemText: { ...typography.bodyMedium },
-  submitBtn: { backgroundColor: '#F39C12', paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.xl },
+  submitBtn: { backgroundColor: palette.amber, paddingVertical: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.xl },
   submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: { color: '#fff', ...typography.bodyLarge, fontWeight: '600' },
 });

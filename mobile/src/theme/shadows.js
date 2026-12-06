@@ -1,3 +1,4 @@
+import { palette } from './palette';
 
 
 export const shadows = {
@@ -51,7 +52,7 @@ export const shadows = {
     elevation: 16,
   },
   primary: {
-    shadowColor: '#00D4AA',
+    shadowColor: palette.mint,
    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 12, 
@@ -59,7 +60,7 @@ export const shadows = {
   },
 
   success: {
-    shadowColor: '#10B981',
+    shadowColor: palette.positive,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
@@ -67,7 +68,7 @@ export const shadows = {
   },
 
   error: {
-    shadowColor: '#EF4444',
+    shadowColor: palette.critical,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
@@ -83,7 +84,7 @@ export const shadows = {
   },
 
   glow: {
-    shadowColor: '#00D4AA',
+    shadowColor: palette.mint,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -91,7 +92,7 @@ export const shadows = {
   },
 
   glowPrimary: {
-    shadowColor: '#00D4AA',
+    shadowColor: palette.mint,
    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 10,
@@ -99,7 +100,7 @@ export const shadows = {
   },
 
   glowSecondary: {
-    shadowColor: '#6C5CE7',
+    shadowColor: palette.iris,
     shadowOffset: { width: 0, height: 4 },
    shadowOpacity: 0.4,
     shadowRadius: 10,

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -28,13 +29,13 @@ import {
 const { width } = Dimensions.get('window');
 
 const DOCTOR_ACTIONS = [
-  { id: 'queue', icon: 'clipboard-outline', label: 'Queue', screen: 'DoctorQueue', color: '#6C5CE7' },
-  { id: 'prescriptions', icon: 'bandage-outline', label: 'Prescriptions', screen: 'DoctorPrescriptions', color: '#FF6B6B' },
-  { id: 'wallet', icon: 'wallet-outline', label: 'Wallet', screen: 'DoctorWallet', color: '#00D4AA' },
-  { id: 'availability', icon: 'calendar-outline', label: 'Availability', screen: 'DoctorSchedule', color: '#F39C12' },
-  { id: 'emr', icon: 'document-text-outline', label: 'EMR', screen: 'DoctorEMR', color: '#3B82F6' },
-  { id: 'support', icon: 'headset-outline', label: 'Support', screen: 'DoctorSupport', color: '#A29BFE' },
-  { id: 'patients', icon: 'people-outline', label: 'Patients', screen: 'Patients', color: '#10B981' },
+  { id: 'queue', icon: 'clipboard-outline', label: 'Queue', screen: 'DoctorQueue', color: palette.iris },
+  { id: 'prescriptions', icon: 'bandage-outline', label: 'Prescriptions', screen: 'DoctorPrescriptions', color: palette.coral },
+  { id: 'wallet', icon: 'wallet-outline', label: 'Wallet', screen: 'DoctorWallet', color: palette.mint },
+  { id: 'availability', icon: 'calendar-outline', label: 'Availability', screen: 'DoctorSchedule', color: palette.amber },
+  { id: 'emr', icon: 'document-text-outline', label: 'EMR', screen: 'DoctorEMR', color: palette.info },
+  { id: 'support', icon: 'headset-outline', label: 'Support', screen: 'DoctorSupport', color: palette.lavender },
+  { id: 'patients', icon: 'people-outline', label: 'Patients', screen: 'Patients', color: palette.positive },
   { id: 'newRx', icon: 'create-outline', label: 'New Rx', screen: 'DoctorCreatePrescription', color: '#FF7675' },
   { id: 'bookings', icon: 'calendar-outline', label: 'Bookings', screen: 'Appointments', color: '#2D3436' },
 ];
@@ -157,7 +158,7 @@ const DoctorDashboardScreen = ({ navigation }) => {
            <Text style={[styles.greeting, { color: colors.textSecondary }]}>{getGreeting()} 👨‍⚕️</Text>
             <Text style={[styles.userName, { color: colors.textPrimary }]}>Dr. {user?.name || 'Doctor'}</Text>
             <View style={styles.roleBadge}>
-              <LinearGradient colors={['#6C5CE7', '#A29BFE']} style={styles.roleBadgeGradient}>
+              <LinearGradient colors={[palette.iris, palette.lavender]} style={styles.roleBadgeGradient}>
                 <Text style={styles.roleBadgeText}>DOCTOR</Text>
               </LinearGradient>
            </View>
@@ -171,28 +172,28 @@ const DoctorDashboardScreen = ({ navigation }) => {
             icon="📅" 
             value={stats.todayAppointments} 
             label="Today's Appointments" 
-            color="#6C5CE7" 
+            color={palette.iris} 
             onPress={() => navigation.navigate('Appointments')}
           />
           <StatCard 
             icon="⏳" 
             value={stats.pendingAppointments} 
             label="Pending" 
-            color="#F39C12" 
+            color={palette.amber} 
             onPress={() => navigation.navigate('Appointments')}
           />
           <StatCard 
            icon="👥" 
             value={stats.totalPatients} 
             label="Total Patients" 
-            color="#00D4AA" 
+            color={palette.mint} 
             onPress={() => navigation.navigate('Patients')}
           />
           <StatCard 
             icon="✅" 
             value={stats.completedToday} 
             label="Completed Today" 
-            color="#10B981" 
+            color={palette.positive} 
             onPress={() => navigation.navigate('Appointments')}
           />
         </View>
@@ -207,7 +208,7 @@ const DoctorDashboardScreen = ({ navigation }) => {
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Today's Schedule</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Appointments')}>
-              <Text style={[styles.seeAll, { color: '#6C5CE7' }]}>See all</Text>
+              <Text style={[styles.seeAll, { color: palette.iris }]}>See all</Text>
            </TouchableOpacity>
           </View>
 
@@ -225,7 +226,7 @@ const DoctorDashboardScreen = ({ navigation }) => {
                 activeOpacity={0.7}
               >
                 <View style={styles.appointmentTime}>
-                  <Text style={[styles.timeText, { color: '#6C5CE7' }]}>
+                  <Text style={[styles.timeText, { color: palette.iris }]}>
                    {new Date(appointment.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </Text>
                 </View>
@@ -238,7 +239,7 @@ const DoctorDashboardScreen = ({ navigation }) => {
                   </Text>
                 </View>
                 <View style={[styles.statusBadge, { backgroundColor: '#6C5CE720' }]}>
-                  <Text style={[styles.statusText, { color: '#6C5CE7' }]}>
+                  <Text style={[styles.statusText, { color: palette.iris }]}>
                     {appointment.status || 'Scheduled'}
                   </Text>
   // Old implementation - keeping for reference

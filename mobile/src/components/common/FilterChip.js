@@ -43,6 +43,9 @@ const FilterChip = ({
           }, 
           style,
         ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={label}
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
@@ -64,6 +67,7 @@ const FilterChip = ({
 
 const styles = StyleSheet.create({
   chip: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.sm,

@@ -16,13 +16,14 @@ import apiClient from '../../services/api/apiClient';
 const FamilyMembersScreen = ({ navigation })=>{
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [members, setMembers] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newMember, setNewMember] = useState({ name: '', relation: '', phone: '', dateOfBirth: '' });
   const [adding, setAdding] = useState(false);
-  const styles = makeStyles(colors);
+
 
   const relations = ['Spouse', 'Child', 'Parent', 'Sibling', 'Other'];
 

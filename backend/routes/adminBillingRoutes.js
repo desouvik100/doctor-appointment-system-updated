@@ -60,8 +60,8 @@ router.get('/billing/all', verifyTokenWithRole(['admin']), async (req, res) => {
 
     res.json({ success: true, bills });
   } catch (err) {
-    console.error('Error fetching bills:', error);
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Error fetching bills:', err);
+    res.status(500).json({ success: false, message: err.message });
   }
 }); 
 router.get('/expenses', verifyTokenWithRole(['admin']), async (req, res) => {

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // StaffPatientDetailScreen - last updated by dev team
@@ -54,7 +55,7 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#FF6B6B" />
+        <ActivityIndicator size="large" color={palette.coral} />
       </View>
     );
   }
@@ -97,7 +98,7 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF6B6B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.coral} />}
       >
         <View style={[styles.patientHeader, { backgroundColor: colors.surface }]}>
          <View style={styles.avatar}>
@@ -120,16 +121,15 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
            <View style={styles.quickInfoItem}>
               <Text style={[styles.quickInfoLabel, {  color: colors.textMuted }]}>Blood</Text>
               <Text style={[styles.quickInfoValue, {  color: colors.textPrimary }]}>{patient.bloodGroup || 'N/A'}</Text>
-  // TODO: refactor this
             </View>
           </View>
         </View>
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#FF6B6B' }]} onPress={handleBookAppointment}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: palette.coral }]} onPress={handleBookAppointment}>
             <Text style={styles.actionBtnIcon}>📅</Text>
             <Text style={styles.actionBtnText}>Book Appointment</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#10B981' }]}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: palette.positive }]}>
             <Text style={styles.actionBtnIcon}>📞</Text>
             <Text style={styles.actionBtnText}>Call</Text>
           </TouchableOpacity>
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   scrollContent: {  paddingHorizontal: spacing.xl, paddingBottom: 100 },
   patientHeader: {  padding: spacing.xl, borderRadius: borderRadius.xl, alignItems: 'center', marginBottom: spacing.lg },
   avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#FF6B6B20', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  avatarText: { color: '#FF6B6B', fontSize: 32, fontWeight: '700' },
+  avatarText: { color: palette.coral, fontSize: 32, fontWeight: '700' },
   patientName: { ...typography.headlineMedium, marginBottom: spacing.xs },
   patientId: { ...typography.labelSmall, marginBottom: spacing.lg },
   quickInfo: { flexDirection: 'row', alignItems: 'center' },
@@ -209,9 +209,9 @@ const styles = StyleSheet.create({
   actionBtnText: {  color: '#fff', fontWeight: '600' },
   tabsContainer: {  flexDirection: 'row', marginBottom: spacing.lg },
   tab: {  flex: 1, paddingVertical: spacing.md, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  activeTab: { borderBottomColor: '#FF6B6B' },
+  activeTab: { borderBottomColor: palette.coral },
   tabText: { ...typography.bodyMedium },
-  activeTabText: {  color: '#FF6B6B', fontWeight: '600' },
+  activeTabText: {  color: palette.coral, fontWeight: '600' },
   infoCard: {  borderRadius: borderRadius.lg, overflow: 'hidden' },
   infoRow: {  flexDirection: 'row', justifyContent: 'space-between', padding: spacing.lg },
   infoRowBorder: { borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },

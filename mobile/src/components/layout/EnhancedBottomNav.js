@@ -69,7 +69,6 @@ const EnhancedBottomNav = ({ state, descriptors, navigation }) => {
   const insets = useSafeAreaInsets()
 
   return ( 
-  // TODO: refactor this
     <View
       style={[
         styles.container,

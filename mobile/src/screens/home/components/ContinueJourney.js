@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
  
 
 // Based on requirements from ticket #245
@@ -14,11 +15,6 @@ import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { shadows } from '../../../theme/shadows';
 import Avatar from '../../../components/common/Avatar';
-  /* Deprecated: Use new API endpoint instead
-  const legacyFetch = async () => {
-    return await fetch('/api/old-endpoint')
-  }
-  */
 
 const ContinueJourney = ({ items = [] })=>{
   const { colors, isDarkMode } = useTheme();
@@ -69,7 +65,7 @@ const ContinueJourney = ({ items = [] })=>{
        style={[
           styles.card,
           {
-            backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
             ...shadows.md,
           },
@@ -88,7 +84,7 @@ const ContinueJourney = ({ items = [] })=>{
           </View>
         </View>
 
-        <View style={[styles.slotDetailsCard, { backgroundColor: isDarkMode ? '#171E2D' : '#F8FAFC' }]}>
+        <View style={[styles.slotDetailsCard, { backgroundColor: isDarkMode ? '#171E2D' : palette.canvas }]}>
           <View style={styles.detailItem}>
             <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Selected Date</Text>
             <Text style={[styles.detailVal, { color: colors.textPrimary }]}>📅 {selectedDate}</Text>

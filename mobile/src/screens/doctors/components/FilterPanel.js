@@ -62,6 +62,7 @@ const FilterPanel = ({
   onClear 
 })=>{
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [localFilters, setLocalFilters] = useState(filters);
 
   useEffect(() => {
@@ -92,7 +93,7 @@ const FilterPanel = ({
     onClear?.();
   };
 
-  const styles = makeStyles(colors);
+
 
   const renderChip = (label, isSelected, onPress, key) => (
     <TouchableOpacity

@@ -152,7 +152,7 @@ function createFileValidator(fileType = 'document') {
             });
           }
         } catch (e) {
-          console.error('File validation error:', error);
+          console.error('File validation error:', e);
         }
       }
       file.originalname = sanitizeFilename(file.originalname);

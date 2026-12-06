@@ -32,7 +32,7 @@ class EncryptionService {
       const authTag = cipher.getAuthTag();
       return `${iv.toString('base64')}:${authTag.toString('base64')}:${encrypted}`;
     } catch (e) {
-      console.error('Encryption error:', error);
+      console.error('Encryption error:', e);
       throw new Error('Failed to encrypt data');
     }
   }

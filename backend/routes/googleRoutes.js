@@ -124,8 +124,8 @@ router.get('/auth-url', (req, res) => {
       note: '⚠️ The account you sign in with will be the meeting organizer/admin for all consultations.'
     });
   } catch (e) {
-    console.error('Error generating auth URL:', error);
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Error generating auth URL:', e);
+    res.status(500).json({ success: false, error: e.message });
   }
 });
 router.get('/callback', async (req, res) => {

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #242
@@ -49,7 +50,6 @@ const DoctorPrescriptionsScreen = ({ navigation }) => {
    setRefreshing(false);
   }, [fetchPrescriptions]);
 
-  // This might be slow for 1000+ items
   const filteredPrescriptions = prescriptions.filter(rx =>
    rx.patient?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     rx.diagnosis?.toLowerCase().includes(searchQuery.toLowerCase())
@@ -78,7 +78,7 @@ const DoctorPrescriptionsScreen = ({ navigation }) => {
           </View>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: '#6C5CE720' }]}>
-         <Text style={[styles.statusText, {  color: '#6C5CE7' }]}>{item.medicines?.length || 0} meds</Text>
+         <Text style={[styles.statusText, {  color: palette.iris }]}>{item.medicines?.length || 0} meds</Text>
         </View>
       </View>
       
@@ -106,7 +106,7 @@ const DoctorPrescriptionsScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#6C5CE7" />
+        <ActivityIndicator size="large" color={palette.iris} />
       </View>
    );
   }
@@ -143,7 +143,7 @@ const DoctorPrescriptionsScreen = ({ navigation }) => {
         renderItem={renderPrescription}
         keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6C5CE7" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.iris} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>💊</Text>
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
-  addBtn: {  width: 40, height: 40, borderRadius: 20, backgroundColor: '#6C5CE7', alignItems: 'center', justifyContent: 'center' },
+  addBtn: {  width: 40, height: 40, borderRadius: 20, backgroundColor: palette.iris, alignItems: 'center', justifyContent: 'center' },
   addIcon: { fontSize: 24, color: '#fff', fontWeight: '600' },
   searchContainer: {  paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
   searchInput: {  height: 48, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, ...typography.bodyMedium },
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   prescriptionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
   patientInfo: {  flexDirection: 'row', alignItems: 'center' },
   patientAvatar: {  width: 40, height: 40, borderRadius: 20, backgroundColor: '#6C5CE720', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  patientAvatarText: {  fontSize: 16, fontWeight: '700', color: '#6C5CE7' },
+  patientAvatarText: {  fontSize: 16, fontWeight: '700', color: palette.iris },
   patientName: { ...typography.bodyMedium, fontWeight: '600' },
   prescriptionDate: { ...typography.labelSmall },
   statusBadge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: borderRadius.full },
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   emptyContainer: {  alignItems: 'center', paddingTop: 60 },
   emptyIcon: {  fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium, marginBottom: spacing.lg },
-  createBtn: { backgroundColor: '#6C5CE7', paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: borderRadius.lg },
+  createBtn: { backgroundColor: palette.iris, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: borderRadius.lg },
   createBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
 });
 

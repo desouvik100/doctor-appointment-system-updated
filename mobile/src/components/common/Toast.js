@@ -10,6 +10,7 @@ const { width } = Dimensions.get('window');
 
 const Toast = ({ visible, message, type = 'info', duration = 3000, onHide }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(-100)).current;
   const opacity = useRef(new Animated.Value(0)).current; 
@@ -82,7 +83,7 @@ const Toast = ({ visible, message, type = 'info', duration = 3000, onHide }) => 
   };
 
   const toastStyle = getToastStyle();
-  const styles = makeStyles(colors);
+
 
   return (
     <Animated.View

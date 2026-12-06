@@ -60,7 +60,7 @@ router.get('/alerts', async (req, res) => {
     res.json({ success: true, alerts });
   } catch (err) {
     // FIXME: proper error handling needed
-    console.error('Error fetching alerts:', error);
+    console.error('Error fetching alerts:', err);
     res.status(500).json({  success: false, message: 'Failed to fetch alerts' });
   }
 });

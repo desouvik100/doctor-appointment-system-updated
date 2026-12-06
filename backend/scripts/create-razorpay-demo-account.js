@@ -119,7 +119,7 @@ const createRazorpayDemoAccounts = async () => {
     console.log('\n✅ Done! Accounts ready for Razorpay review.');
     
   } catch (e) {
-    console.error('❌ Error:', error.message);
+    console.error('❌ Error:', e.message);
     process.exit(1);
   }
 };

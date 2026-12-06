@@ -9,6 +9,7 @@ const objectIdArbitrary = fc.string({
 }).map(() => new mongoose.Types.ObjectId());
 
 const dateStringArbitrary = fc.date({ 
+  noInvalidDate: true,
   min: new Date('2024-01-01'), 
   max: new Date('2024-12-31') 
 }).map(d => d.toISOString().split('T')[0]);
@@ -208,7 +209,8 @@ describe('Pattern Detection - Property Tests', () => {
         scheduledEndTime: fc.constantFrom('17:00', '18:00', '19:00')
      }),
       eventType: fc.constantFrom('check_in', 'check_out'),
-      timestamp: fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
+      timestamp: fc.date({ noInvalidDate: true,
+  min: new Date('2024-01-01'), max: new Date('2024-12-31') }),
       shiftDuration: fc.option(fc.integer({ min: 60, max: 720 }), { nil: null }),
       customStatus: fc.option(fc.constantFrom('available', 'with_patient', 'on_break'), { nil: null })
     });

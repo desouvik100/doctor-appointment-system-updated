@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useEffect, useRef } from 'react';
@@ -145,11 +146,10 @@ const HeartbeatLoader = ({
   if (size === 'fullscreen') {
     return (
       <Animated.View style={[styles.fullscreenContainer, { opacity: fadeAnim }]}>
-        <LinearGradient colors={['#0F172A', '#1E293B']} style={styles.fullscreenGradient}>
+        <LinearGradient colors={['#0F172A', palette.ink]} style={styles.fullscreenGradient}>
           <View style={styles.fullscreenContent}>
             <View style={styles.logoContainer}>
               <LinearGradient colors={['#4F46E5', '#6366F1']} style={styles.logoBg}>
-  // NOTE: temporary workaround
                 <Text style={styles.logoText}>HS</Text>
               </LinearGradient>
               <Text style={styles.brandName}>HealthSync</Text>

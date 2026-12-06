@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState } from 'react';
@@ -33,7 +34,6 @@ const AdminAddClinicScreen = ({ navigation })=>{
   const handleChange = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
   };
-  // NOTE: temporary workaround
 
   const handleSubmit = async () => {
     if (!form.name || !form.address || !form.city) {
@@ -120,10 +120,10 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   inputGroup: { marginBottom: spacing.lg },
   inputLabel: { ...typography.labelMedium, marginBottom: spacing.xs },
-  required: { color: '#EF4444' },
+  required: { color: palette.critical },
   input: { height: 48, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, ...typography.bodyMedium },
   inputMultiline: { height: 100, paddingTop: spacing.md, textAlignVertical: 'top' },
-  submitBtn: { backgroundColor: '#F39C12', paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.lg },
+  submitBtn: { backgroundColor: palette.amber, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.lg },
   submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
 });

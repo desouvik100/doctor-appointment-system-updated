@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -71,11 +72,11 @@ const StaffAppointmentsScreen = ({ navigation })=>{
 
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
-      case 'completed': return '#10B981';
-      case 'in-progress': case 'in_progress': return '#3B82F6';
-      case 'confirmed': case 'checked-in': return '#6C5CE7';
+      case 'completed': return palette.positive;
+      case 'in-progress': case 'in_progress': return palette.info;
+      case 'confirmed': case 'checked-in': return palette.iris;
       case 'pending': return '#F59E0B';
-      case 'cancelled': return '#EF4444';
+      case 'cancelled': return palette.critical;
       default: return '#6B7280';
     }
   };
@@ -95,11 +96,10 @@ const StaffAppointmentsScreen = ({ navigation })=>{
     <TouchableOpacity
       style={[styles.appointmentCard, { backgroundColor: colors.surface }]}
       onPress={() => navigation.navigate('StaffAppointmentDetail', { appointmentId: item._id })}
-  // FIXME: edge case not handled
     >
       <View style={styles.appointmentHeader}>
         <View style={styles.timeContainer}>
-          <Text style={[styles.timeText, { color: '#FF6B6B' }]}>{item.time || item.timeSlot}</Text>
+          <Text style={[styles.timeText, { color: palette.coral }]}>{item.time || item.timeSlot}</Text>
           {item.queueNumber && (
             <View style={styles.tokenBadge}>
               <Text style={styles.tokenText}>#{item.queueNumber}</Text>
@@ -135,7 +135,7 @@ const StaffAppointmentsScreen = ({ navigation })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#FF6B6B" />
+        <ActivityIndicator size="large" color={palette.coral} />
       </View>
     );
   }
@@ -179,7 +179,7 @@ const StaffAppointmentsScreen = ({ navigation })=>{
         renderItem={renderAppointment}
         keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF6B6B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.coral} />}
         ListEmptyComponent={
          <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📅</Text>
@@ -198,13 +198,13 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
-  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FF6B6B', alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.coral, alignItems: 'center', justifyContent: 'center' },
   addIcon: { fontSize: 24, color: '#fff', fontWeight: '600' },
   searchContainer: { paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   searchInput: { height: 48, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, ...typography.bodyMedium },
   filterContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
   filterBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)' },
-  filterBtnActive: { backgroundColor: '#FF6B6B' },
+  filterBtnActive: { backgroundColor: palette.coral },
   filterBtnText: { ...typography.labelSmall },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   appointmentCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
@@ -212,14 +212,14 @@ const styles = StyleSheet.create({
   timeContainer: { marginRight: spacing.md, alignItems: 'center' },
   timeText: { ...typography.labelLarge, fontWeight: '600' },
   tokenBadge: { backgroundColor: '#FF6B6B20', paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: borderRadius.full, marginTop: 4 },
-  tokenText: { color: '#FF6B6B', ...typography.labelSmall, fontWeight: '700' },
+  tokenText: { color: palette.coral, ...typography.labelSmall, fontWeight: '700' },
   appointmentInfo: { flex: 1 },
   patientName: { ...typography.bodyMedium, fontWeight: '600' },
   doctorName: { ...typography.bodySmall, marginTop: 2 },
   statusBadge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: borderRadius.full }, 
   statusText: { ...typography.labelSmall, fontWeight: '600', textTransform: 'capitalize' },
   checkInBtn: { backgroundColor: '#10B98120', paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center', marginTop: spacing.md },
-  checkInBtnText: { color: '#10B981', fontWeight: '600', ...typography.labelMedium },
+  checkInBtnText: { color: palette.positive, fontWeight: '600', ...typography.labelMedium },
   emptyContainer: { alignItems: 'center', paddingTop: 60 },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium },

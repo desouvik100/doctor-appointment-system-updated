@@ -63,7 +63,7 @@ async function getQueuePosition(appointmentId) {
       bufferTime
     };
   } catch (err) {
-    console.error('Error getting queue position:', error);
+    console.error('Error getting queue position:', err);
     return null;
   }
 }

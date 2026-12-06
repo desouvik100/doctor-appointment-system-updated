@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
  
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -73,10 +74,10 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
 
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
-      case 'completed': return '#10B981';
-      case 'confirmed': return '#3B82F6';
+      case 'completed': return palette.positive;
+      case 'confirmed': return palette.info;
       case 'pending': return '#F59E0B';
-      case 'cancelled': return '#EF4444';
+      case 'cancelled': return palette.critical;
       default: return '#6B7280';
     }
   };
@@ -91,7 +92,7 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -108,11 +109,6 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
         </View>
         <View style={styles.emptyContainer}>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Appointment not found</Text>
-  /* Deprecated: Use new API endpoint instead
-  const legacyFetch = async () => {
-    return await fetch('/api/old-endpoint')
-  }
-  */
         </View>
       </View>
     );
@@ -133,7 +129,7 @@ const AdminAppointmentDetailScreen = ({ navigation, route }) => {
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
       >
         <View style={[styles.statusCard, { backgroundColor: statusColor + '20' }]}>
           <Text style={[styles.statusText, { color: statusColor }]}>
@@ -239,12 +235,12 @@ const styles = StyleSheet.create({
   reasonText: { ...typography.bodyMedium },
   actionButtons: { gap: spacing.md, marginTop: spacing.md },
   actionBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
-  confirmBtn: { backgroundColor: '#3B82F6' },
+  confirmBtn: { backgroundColor: palette.info },
   confirmBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
-  completeBtn: { backgroundColor: '#10B981' },
+  completeBtn: { backgroundColor: palette.positive },
   completeBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
   cancelBtn: { backgroundColor: '#EF444420' },
-  cancelBtnText: { color: '#EF4444', fontWeight: '600', ...typography.bodyMedium },
+  cancelBtnText: { color: palette.critical, fontWeight: '600', ...typography.bodyMedium },
 });
 
 export default AdminAppointmentDetailScreen;

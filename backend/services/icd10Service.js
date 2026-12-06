@@ -65,7 +65,7 @@ async function searchICD10(searchTerm, maxResults = 20) {
     return results;
     
   } catch (e) {
-    console.error('ICD-10 search error:', error.message);
+    console.error('ICD-10 search error:', e.message);
     return getFallbackResults(searchTerm, maxResults);
   }
 }

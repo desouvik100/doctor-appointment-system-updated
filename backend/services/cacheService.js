@@ -45,7 +45,7 @@ async function initializeRedis() {
     console.log('✅ Redis cache initialized');
     return true;
   } catch (e) {
-    console.warn('⚠️ Redis connection failed, using in-memory cache:', error.message);
+    console.warn('⚠️ Redis connection failed, using in-memory cache:', e.message);
     useRedis = false;
     if (redis) {
       try { redis.disconnect(); } catch (_) {}

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #334
@@ -10,7 +11,8 @@ import { typography, spacing, borderRadius } from '../../theme/typography';
 const LabTestConfirmationScreen = ({ navigation, route })=>{
   const { cart = [], total = 0, paymentMethod = 'razorpay' } = route.params || {};
   const { colors } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
 
   let bookingId = `LT-${Date.now().toString().slice(-8)}`;
 
@@ -18,7 +20,7 @@ const LabTestConfirmationScreen = ({ navigation, route })=>{
     <View style={styles.container}>
       <StatusBar barStyle={colors.statusBar} backgroundColor={colors.background} />
 
-      <LinearGradient colors={['#10B981', '#059669']} style={styles.topBanner}>
+      <LinearGradient colors={[palette.positive, '#059669']} style={styles.topBanner}>
         <Text style={styles.checkIcon}>✅</Text>
         <Text style={styles.successTitle}>Booking Confirmed!</Text> 
         <Text style={styles.successSub}>Your home collection has been scheduled</Text>

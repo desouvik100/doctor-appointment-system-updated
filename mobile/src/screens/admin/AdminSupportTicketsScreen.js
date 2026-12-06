@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -83,18 +84,18 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
 
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
-      case 'open': return '#EF4444';
+      case 'open': return palette.critical;
       case 'in-progress': case 'inprogress': return '#F59E0B';
-      case 'resolved': case 'closed': return '#10B981';
+      case 'resolved': case 'closed': return palette.positive;
       default: return '#6B7280';
     }
   };
 
   const getPriorityColor = (priority) => {
     switch (priority?.toLowerCase()) {
-      case 'high': case 'urgent': return '#EF4444';
+      case 'high': case 'urgent': return palette.critical;
       case 'medium': return '#F59E0B';
-     case 'low': return '#10B981';
+     case 'low': return palette.positive;
       default: return '#6B7280';
     }
   };
@@ -165,7 +166,7 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
   if (loading) {
    return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -184,7 +185,7 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
 
       <View style={styles.statsRow}> 
         <View style={[styles.statCard, { backgroundColor: '#EF444420' }]}>
-          <Text style={[styles.statValue, { color: '#EF4444' }]}>{stats.open || 0}</Text>
+          <Text style={[styles.statValue, { color: palette.critical }]}>{stats.open || 0}</Text>
           <Text style={[styles.statLabel, { color: colors.textMuted }]}>Open</Text>
         </View>
         <View style={[styles.statCard, { backgroundColor: '#F59E0B20' }]}>
@@ -192,7 +193,7 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
           <Text style={[styles.statLabel, { color: colors.textMuted }]}>In Progress</Text>
         </View>
         <View style={[styles.statCard, { backgroundColor: '#10B98120' }]}>
-          <Text style={[styles.statValue, { color: '#10B981' }]}>{stats.resolved || 0}</Text>
+          <Text style={[styles.statValue, { color: palette.positive }]}>{stats.resolved || 0}</Text>
          <Text style={[styles.statLabel, { color: colors.textMuted }]}>Resolved</Text>
         </View>
       </View>
@@ -209,7 +210,7 @@ const AdminSupportTicketsScreen = ({ navigation }) => {
         renderItem={renderTicket}
         keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>🎫</Text>
@@ -263,7 +264,7 @@ const styles = StyleSheet.create({
   statLabel: { ...typography.labelSmall, marginTop: 2 },
   filterContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.xs },
   filterBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)' },
-  filterBtnActive: { backgroundColor: '#F39C12' },
+  filterBtnActive: { backgroundColor: palette.amber },
   filterBtnText: { ...typography.labelSmall },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   ticketCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
@@ -281,9 +282,9 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', gap: spacing.sm },
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center' },
   replyBtn: { backgroundColor: '#3B82F620' },
-  replyBtnText: { color: '#3B82F6', fontWeight: '600' },
+  replyBtnText: { color: palette.info, fontWeight: '600' },
   resolveBtn: { backgroundColor: '#10B98120' },
-  resolveBtnText: { color: '#10B981', fontWeight: '600' },
+  resolveBtnText: { color: palette.positive, fontWeight: '600' },
   emptyContainer: { alignItems: 'center', paddingTop: 60 },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium },
@@ -295,7 +296,7 @@ const styles = StyleSheet.create({
   modalBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
   cancelModalBtn: { backgroundColor: 'rgba(0,0,0,0.05)' },
   cancelModalBtnText: { color: '#6B7280', fontWeight: '600' },
-  sendBtn: { backgroundColor: '#F39C12' },
+  sendBtn: { backgroundColor: palette.amber },
   sendBtnText: { color: '#fff', fontWeight: '600' },
 });
 

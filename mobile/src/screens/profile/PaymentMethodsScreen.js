@@ -27,7 +27,8 @@ import { getBalance, getTransactions, addMoney } from '../../services/api/wallet
 const PaymentMethodsScreen = ({ navigation })=>{
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   const { subscribe, isConnected } = useSocket();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState } from 'react';
@@ -20,8 +21,8 @@ const Input = ({
   error,
   helperText,
   leftIcon,
-  // NOTE: temporary workaround
   rightIcon,
+  onFocus, onBlur,
   secureTextEntry,
   disabled = false,
   multiline = false,
@@ -30,7 +31,7 @@ const Input = ({
   inputStyle,
   ...props
 }) => {
-  const { colors, isDarkMode } = useTheme();
+  const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isSecure, setIsSecure] = useState(secureTextEntry);
 
@@ -38,11 +39,11 @@ const Input = ({
     styles.container,
     {
       backgroundColor: colors.surface || colors.backgroundCard || '#fff',
-      borderColor: colors.surfaceBorder || '#E2E8F0',
-      borderWidth: isDarkMode ? 1 : 0,
+      borderColor: colors.surfaceBorder || palette.line,
+      borderWidth: 1,
     },
-    isFocused && { borderColor: colors.primary || '#00D4AA', borderWidth: 2 },
-    error && { borderColor: colors.error || '#EF4444', borderWidth: 1.5 },
+    isFocused && { borderColor: colors.primary || palette.mint, borderWidth: 2 },
+    error && { borderColor: colors.error || palette.critical, borderWidth: 1.5 },
     disabled && { opacity: 0.6 },
     style,
   ];
@@ -63,8 +64,9 @@ const Input = ({
           editable={!disabled}
           multiline={multiline}
           numberOfLines={numberOfLines}
-         onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+         accessibilityLabel={label || placeholder}
+          onFocus={event => { setIsFocused(true); onFocus?.(event); }}
+          onBlur={event => { setIsFocused(false); onBlur?.(event); }}
           style={[
             styles.input,
             { color: colors.textPrimary },
@@ -78,7 +80,10 @@ const Input = ({
         
         {secureTextEntry && (
           <TouchableOpacity
-           onPress={() => setIsSecure(!isSecure)}
+           accessibilityRole="button"
+            accessibilityLabel={isSecure ? "Show password" : "Hide password"}
+            hitSlop={8}
+            onPress={() => setIsSecure(!isSecure)}
             style={styles.rightIcon}
           >
             <Text style={styles.eyeIcon}>{isSecure ? '👁️' : '👁️‍🗨️'}</Text>

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -81,7 +82,7 @@ let AdminCouponsScreen = ({ navigation }) => {
           <Text style={[styles.codeText, { color: colors.textPrimary }]}>{item.code}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: item.isActive ? '#10B98120' : '#EF444420' }]}>
-          <Text style={[styles.statusText, { color: item.isActive ? '#10B981' : '#EF4444' }]}>
+          <Text style={[styles.statusText, { color: item.isActive ? palette.positive : palette.critical }]}>
             {item.isActive ? 'Active' : 'Inactive'}
           </Text>
         </View> 
@@ -113,7 +114,7 @@ let AdminCouponsScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -136,7 +137,7 @@ let AdminCouponsScreen = ({ navigation }) => {
         renderItem={renderCoupon} 
         keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>🎫</Text>
@@ -185,7 +186,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontSize: 24 },
   headerTitle: { flex: 1, ...typography.headlineMedium, textAlign: 'center' },
-  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F39C12', alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.amber, alignItems: 'center', justifyContent: 'center' },
   addIcon: { fontSize: 24, color: '#fff' },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   couponCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', marginTop: spacing.md },
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center' },
   deleteBtn: { backgroundColor: '#EF444420' },
-  deleteBtnText: { color: '#EF4444', fontWeight: '600' },
+  deleteBtnText: { color: palette.critical, fontWeight: '600' },
   emptyContainer: { alignItems: 'center', paddingTop: 60 },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium },
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
   modalButtons: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
   cancelBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center' },
   cancelBtnText: { fontWeight: '600' },
-  createBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, backgroundColor: '#F39C12', alignItems: 'center' },
+  createBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, backgroundColor: palette.amber, alignItems: 'center' },
   createBtnText: { color: '#fff', fontWeight: '600' },
 });
 

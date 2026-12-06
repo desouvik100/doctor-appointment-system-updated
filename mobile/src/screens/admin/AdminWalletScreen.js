@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Working on this module - WIP
@@ -120,7 +121,7 @@ const AdminWalletScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -160,7 +161,7 @@ const AdminWalletScreen = ({ navigation }) => {
           renderItem={renderWithdrawal}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
          ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyIcon}>💸</Text>
@@ -181,12 +182,12 @@ const AdminWalletScreen = ({ navigation }) => {
           )}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent} 
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         />
       )}
 
       {activeTab === 'overview' && (
-        <ScrollView contentContainerStyle={styles.overviewContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}>
+        <ScrollView contentContainerStyle={styles.overviewContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}>
           <View style={[styles.overviewCard, { backgroundColor: colors.surface }]}>
             <Text style={[styles.overviewTitle, { color: colors.textPrimary }]}>Wallet Statistics</Text>
             <View style={styles.overviewRow}>
@@ -224,7 +225,7 @@ const styles = StyleSheet.create({
   statLabel: { ...typography.labelSmall, marginTop: 2 },
   tabContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
   tabBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center' },
-  tabBtnActive: { backgroundColor: '#F39C12' },
+  tabBtnActive: { backgroundColor: palette.amber },
   tabBtnText: { ...typography.labelMedium },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   withdrawalCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
@@ -237,9 +238,9 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center' },
   approveBtn: { backgroundColor: '#10B98120' },
-  approveBtnText: { color: '#10B981', fontWeight: '600' },
+  approveBtnText: { color: palette.positive, fontWeight: '600' },
   rejectBtn: { backgroundColor: '#EF444420' },
-  rejectBtnText: { color: '#EF4444', fontWeight: '600' },
+  rejectBtnText: { color: palette.critical, fontWeight: '600' },
   walletCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
   walletDoctor: { ...typography.bodyMedium, fontWeight: '600' },
   walletBalance: { ...typography.bodySmall, marginTop: 4 },

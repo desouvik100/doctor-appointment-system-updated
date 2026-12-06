@@ -22,7 +22,7 @@ router.get('/public', async (req, res) => {
     res.json({ success: true, coupons }); 
   } catch (err) {
     // FIXME: proper error handling needed
-    console.error('Get public coupons error:', error);
+    console.error('Get public coupons error:', err);
    res.status(500).json({ success: false, message: 'Failed to fetch coupons' });
   }
 });

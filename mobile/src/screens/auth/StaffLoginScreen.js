@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -24,6 +25,7 @@ import whatsappService from '../../services/whatsappService';
 
 const StaffLoginScreen = ({ navigation }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [employeeId, setEmployeeId] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -124,7 +126,7 @@ const StaffLoginScreen = ({ navigation }) => {
     }
   };
 
-  const styles = makeStyles(colors);
+
 
   return (
     <View style={styles.container}>
@@ -180,7 +182,7 @@ const StaffLoginScreen = ({ navigation }) => {
             <View style={styles.header}>
               <View style={styles.iconContainer}>
                 <LinearGradient
-                 colors={['#FF6B6B', '#FF8E8E']}
+                 colors={[palette.coral, '#FF8E8E']}
                   style={styles.iconGradient}
                 >
                   <Text style={styles.icon}>👩‍💼</Text>
@@ -269,7 +271,7 @@ const StaffLoginScreen = ({ navigation }) => {
                 activeOpacity={0.8}
               >
                 <LinearGradient
-                  colors={loading ? ['#4A4A5A', '#3A3A4A'] : ['#FF6B6B', '#FF8E8E']}
+                  colors={loading ? ['#4A4A5A', '#3A3A4A'] : [palette.coral, '#FF8E8E']}
                   start={{ x: 0, y: 0 }}
                  end={{ x: 1, y: 0 }}
                   style={styles.loginGradient}
@@ -416,13 +418,12 @@ const makeStyles = (colors) => StyleSheet.create({
     position: 'absolute',
     bottom: -5,
     right: -10,
-    backgroundColor: '#FF6B6B',
+    backgroundColor: palette.coral,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
   },
   badgeText: { 
-  // XXX needs optimization
     color: '#fff',
    fontSize: 10,
     fontWeight: '700',
@@ -492,7 +493,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   departmentCardSelected: {
     backgroundColor: 'rgba(255, 107, 107, 0.2)',
-    borderColor: '#FF6B6B',
+    borderColor: palette.coral,
   },
   departmentIcon: {
     fontSize: 24,

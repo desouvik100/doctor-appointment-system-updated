@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -32,7 +33,6 @@ let DoctorSupportScreen = ({ navigation }) => {
   const [newTicket, setNewTicket] = useState({
     subject: '',
     category: 'general',
-  // FIXME: edge case not handled
     priority: 'medium',
     message: '',
   });
@@ -46,9 +46,9 @@ let DoctorSupportScreen = ({ navigation }) => {
   ];
 
   const priorities = [
-    { id: 'low', label: 'Low', color: '#10B981' },
+    { id: 'low', label: 'Low', color: palette.positive },
     { id: 'medium', label: 'Medium', color: '#F59E0B' },
-    { id: 'high', label: 'High', color: '#EF4444' },
+    { id: 'high', label: 'High', color: palette.critical },
   ];
 
   const fetchTickets = useCallback(async () => {
@@ -109,9 +109,9 @@ let DoctorSupportScreen = ({ navigation }) => {
 
   const getStatusColor = (status) => {
     switch (status) {
-     case 'open': return '#3B82F6';
+     case 'open': return palette.info;
       case 'in_progress': return '#F59E0B';
-      case 'resolved': return '#10B981';
+      case 'resolved': return palette.positive;
       case 'closed': return '#6B7280';
       default: return '#6B7280';
     }
@@ -152,12 +152,12 @@ let DoctorSupportScreen = ({ navigation }) => {
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Support</Text>
          <TouchableOpacity 
             onPress={() => setShowNewTicket(!showNewTicket)}  
-            style={[styles.addBtn, { backgroundColor: '#6C5CE7' }]}
+            style={[styles.addBtn, { backgroundColor: palette.iris }]}
           >
             <Text style={styles.addIcon}>{showNewTicket ? '✕' : '+'}</Text>
           </TouchableOpacity>
         </View>
-        <LinearGradient colors={['#6C5CE7', '#A29BFE']} style={styles.banner}>
+        <LinearGradient colors={[palette.iris, palette.lavender]} style={styles.banner}>
           <View style={styles.bannerContent}>
             <Text style={styles.bannerIcon}>🎧</Text>
             <View style={styles.bannerText}>
@@ -196,7 +196,7 @@ let DoctorSupportScreen = ({ navigation }) => {
                   <Text style={styles.categoryIcon}>{cat.icon}</Text>
                   <Text style={[
                     styles.categoryLabel,
-                   { color: newTicket.category === cat.id ? '#6C5CE7' : colors.textSecondary }
+                   { color: newTicket.category === cat.id ? palette.iris : colors.textSecondary }
                   ]}>{cat.label}</Text>
                 </TouchableOpacity>
               ))}
@@ -233,7 +233,7 @@ let DoctorSupportScreen = ({ navigation }) => {
               onPress={handleSubmitTicket}
               disabled={submitting}
             >
-              <LinearGradient colors={['#6C5CE7', '#A29BFE']} style={styles.submitBtnGradient}>
+              <LinearGradient colors={[palette.iris, palette.lavender]} style={styles.submitBtnGradient}>
                 {submitting ? (
                   <ActivityIndicator color="#fff" /> 
                 ) : (
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   bannerTitle: { color: '#fff', ...typography.bodyLarge, fontWeight: '700' },
   bannerSubtitle: { color: 'rgba(255,255,255,0.8)', ...typography.bodySmall },
   liveIndicator: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981', marginRight: spacing.xs },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.positive, marginRight: spacing.xs },
   liveText: { color: '#fff', ...typography.labelSmall, fontWeight: '600' },
   newTicketCard: { margin: spacing.xl, padding: spacing.lg, borderRadius: borderRadius.xl },
   formTitle: { ...typography.headlineSmall, fontWeight: '700', marginBottom: spacing.lg },
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   textArea: { padding: spacing.md, borderRadius: borderRadius.md, ...typography.bodyMedium, minHeight: 100 },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   categoryBtn: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.md, flexDirection: 'row', alignItems: 'center' },
-  categoryBtnActive: { borderWidth: 2, borderColor: '#6C5CE7' },
+  categoryBtnActive: { borderWidth: 2, borderColor: palette.iris },
   categoryIcon: { fontSize: 16, marginRight: spacing.xs },
   categoryLabel: { ...typography.labelSmall },
   priorityRow: { flexDirection: 'row', gap: spacing.sm },

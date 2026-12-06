@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 import { formatDoctorFee } from '../../../utils/doctorFee';
 
 
@@ -53,7 +54,7 @@ let SkeletonCard = () => {
         styles.card,
         styles.skeletonCard,
         {
-          backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+          backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
           borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
         },
         shimmerStyle,
@@ -97,7 +98,7 @@ const DoctorCard = ({ doc, index }) => {
         style={[
           styles.card,
           {
-            backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+            backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
             borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
            ...shadows.sm,
           },
@@ -361,7 +362,6 @@ const styles = StyleSheet.create({
    fontSize: 24,
     marginBottom: spacing.xs,
   },
-  // XXX needs optimization
   emptyTitle: {
     ...typography.bodyMedium,
     fontWeight: '700',

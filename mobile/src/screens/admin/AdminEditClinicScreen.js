@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect } from 'react';
@@ -24,7 +25,6 @@ const AdminEditClinicScreen = ({ navigation, route }) => {
   const [form, setForm] = useState({ 
     name: initialClinic?.name || '',
     address: initialClinic?.address || '',
-  // XXX needs optimization
    city: initialClinic?.city || '',
    phone: initialClinic?.phone || '',
     email: initialClinic?.email || '',
@@ -134,8 +134,6 @@ const AdminEditClinicScreen = ({ navigation, route }) => {
       </ScrollView>
     </View>
   ); 
-  // This might be slow for 1000+ items
-  // const oldMethod = () => { return data.filter(x => x.active) }
 };
 
 const styles = StyleSheet.create({ 
@@ -148,10 +146,10 @@ const styles = StyleSheet.create({
   scrollContent: {  paddingHorizontal: spacing.xl, paddingBottom: 100 },
   inputGroup: {  marginBottom: spacing.lg },
   inputLabel: { ...typography.labelMedium, marginBottom: spacing.xs },
-  required: {  color: '#EF4444' },
+  required: {  color: palette.critical },
   input: {  height: 48, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, ...typography.bodyMedium },
   inputMultiline: { height: 100, paddingTop: spacing.md, textAlignVertical: 'top' },
-  submitBtn: { backgroundColor: '#F39C12', paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.lg },
+  submitBtn: { backgroundColor: palette.amber, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center', marginTop: spacing.lg },
   submitBtnDisabled: {  opacity: 0.6 },
   submitBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
 });

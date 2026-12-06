@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -23,6 +24,7 @@ import { useUser } from '../../context/UserContext';
 
 const AdminLoginScreen = ({ navigation })=>{
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -120,7 +122,7 @@ const AdminLoginScreen = ({ navigation })=>{
     }
   };
 
-  const styles = makeStyles(colors);
+
 
   return (
    <View style={styles.container}>
@@ -182,7 +184,7 @@ const AdminLoginScreen = ({ navigation })=>{
            <View style={styles.header}>
               <View style={styles.iconContainer}>
                 <LinearGradient
-                  colors={['#F39C12', '#F1C40F']}
+                  colors={[palette.amber, '#F1C40F']}
                   style={styles.iconGradient}
                 >
                   <Text style={styles.icon}>🛡️</Text>
@@ -241,7 +243,7 @@ const AdminLoginScreen = ({ navigation })=>{
                 activeOpacity={0.8}
               >
                 <LinearGradient
-                  colors={loading ? ['#4A4A5A', '#3A3A4A'] : ['#F39C12', '#F1C40F']}
+                  colors={loading ? ['#4A4A5A', '#3A3A4A'] : [palette.amber, '#F1C40F']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.loginGradient}
@@ -316,7 +318,7 @@ const makeStyles = (colors) => StyleSheet.create({
     width: 4,
     height: 4,
    borderRadius: 2,
-    backgroundColor: '#F39C12',
+    backgroundColor: palette.amber,
   },
   keyboardView: {
     flex: 1, 
@@ -476,7 +478,7 @@ const makeStyles = (colors) => StyleSheet.create({
     marginRight: spacing.xs, 
   },
   statusGreen: {
-    backgroundColor: '#00D4AA',
+    backgroundColor: palette.mint,
   },
   statusLabel: {
     fontSize: 12,

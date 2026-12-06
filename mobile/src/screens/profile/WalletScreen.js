@@ -27,6 +27,7 @@ import { EmptyState } from '../../components/common';
 
 const WalletScreen = ({ navigation, route }) => {
   const { colors, isDarkMode } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { user } = useUser();
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
@@ -116,7 +117,7 @@ const WalletScreen = ({ navigation, route }) => {
     return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  const styles = makeStyles(colors);
+
 
   if (loading) {
     return (

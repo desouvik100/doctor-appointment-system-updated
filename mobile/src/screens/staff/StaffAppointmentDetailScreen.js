@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -86,11 +87,11 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'confirmed': return '#10B981';
+      case 'confirmed': return palette.positive;
       case 'pending': return '#F59E0B';
-      case 'completed': return '#3B82F6';
-      case 'cancelled': return '#EF4444';
-      case 'checked-in': return '#6C5CE7';
+      case 'completed': return palette.info;
+      case 'cancelled': return palette.critical;
+      case 'checked-in': return palette.iris;
       default: return '#6B7280';
     }
   };
@@ -98,7 +99,7 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
   if (loading) {
     return (
       <View style={[styles.loadingContainer, {  backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#FF6B6B" />
+        <ActivityIndicator size="large" color={palette.coral} />
       </View>
     );
   }
@@ -135,7 +136,7 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
  
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF6B6B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.coral} />}
       >
         <View style={[styles.statusBadge, { backgroundColor: getStatusColor(appointment.status) + '20' }]}>
           <View style={[styles.statusDot, { backgroundColor: getStatusColor(appointment.status) }]} />
@@ -195,7 +196,7 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
           <View style={styles.actionsContainer}>
             {appointment.status === 'confirmed' && (
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#10B981' }]}
+                style={[styles.actionBtn, { backgroundColor: palette.positive }]}
                 onPress={handleCheckIn}
                 disabled={actionLoading}
               >
@@ -209,7 +210,7 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
             )}
             
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: '#3B82F6' }]}
+              style={[styles.actionBtn, { backgroundColor: palette.info }]}
               onPress={handleReschedule}
             >
               <Text style={styles.actionIcon}>📅</Text>
@@ -217,7 +218,7 @@ const StaffAppointmentDetailScreen = ({ navigation, route })=>{
             </TouchableOpacity>
             
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: '#EF4444' }]}
+              style={[styles.actionBtn, { backgroundColor: palette.critical }]}
               onPress={handleCancel}
             >
               <Text style={styles.actionIcon}>✕</Text>

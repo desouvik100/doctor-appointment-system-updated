@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 // Based on requirements from ticket #373
@@ -74,7 +75,7 @@ let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
       style={[
         styles.card,
         {
-          backgroundColor: isDarkMode ? '#171E2D' : '#F1F5F9',
+          backgroundColor: isDarkMode ? '#171E2D' : palette.wash,
           borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.03)',
           ...shadows.md,
         },
@@ -103,35 +104,34 @@ let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
           onPress={() => navigation.navigate('AppointmentDetails', { appointmentId: todayAppointment.id })}
         >
           <Text style={styles.trackBtnText}>Track Live</Text>
-  // NOTE: temporary workaround
         </TouchableOpacity>
       </View>
 
       <View style={styles.stepperContainer}>
 
-        <View style={[styles.progressLineBg, { backgroundColor: isDarkMode ? '#2A344A' : '#E2E8F0' }]}>
+        <View style={[styles.progressLineBg, { backgroundColor: isDarkMode ? '#2A344A' : palette.line }]}>
           <Animated.View style={[styles.progressLineFill, { backgroundColor: colors.success }, animatedProgressStyle]} />
         </View>
 
         <View style={styles.stepsRow}>
 
           <View style={styles.stepNodeContainer}>
-            <View style={[styles.nodeCircle, activeStep >= 0 ? { backgroundColor: colors.success } : { backgroundColor: '#A0AEC0' }]} />
+            <View style={[styles.nodeCircle, activeStep >= 0 ? { backgroundColor: colors.success } : { backgroundColor: palette.nightMuted }]} />
             <Text style={[styles.stepLabel, { color: colors.textPrimary, fontWeight: activeStep === 0 ? '800' : '500' }]}>Arrived</Text>
           </View>
 
           <View style={styles.stepNodeContainer}>
-            <Animated.View style={[styles.nodeCircle, activeStep >= 1 ? { backgroundColor: colors.success } : { backgroundColor: '#A0AEC0' }, activeStep === 1 && animatedActiveStepStyle]} />
+            <Animated.View style={[styles.nodeCircle, activeStep >= 1 ? { backgroundColor: colors.success } : { backgroundColor: palette.nightMuted }, activeStep === 1 && animatedActiveStepStyle]} />
             <Text style={[styles.stepLabel, { color: colors.textPrimary, fontWeight: activeStep === 1 ? '800' : '500' }]}>Consulting</Text>
           </View>
 
           <View style={styles.stepNodeContainer}>
-            <Animated.View style={[styles.nodeCircle, activeStep >= 2 ? { backgroundColor: colors.primary } : { backgroundColor: '#A0AEC0' }, activeStep === 2 && animatedActiveStepStyle]} />
+            <Animated.View style={[styles.nodeCircle, activeStep >= 2 ? { backgroundColor: colors.primary } : { backgroundColor: palette.nightMuted }, activeStep === 2 && animatedActiveStepStyle]} />
             <Text style={[styles.stepLabel, { color: colors.textPrimary, fontWeight: activeStep === 2 ? '800' : '500' }]}>Your Turn</Text>
           </View>
 
           <View style={styles.stepNodeContainer}>
-            <View style={[styles.nodeCircle, activeStep >= 3 ? { backgroundColor: colors.success } : { backgroundColor: '#A0AEC0' }]} />
+            <View style={[styles.nodeCircle, activeStep >= 3 ? { backgroundColor: colors.success } : { backgroundColor: palette.nightMuted }]} />
             <Text style={[styles.stepLabel, { color: colors.textPrimary, fontWeight: activeStep === 3 ? '800' : '500' }]}>Finished</Text>
           </View>
         </View>

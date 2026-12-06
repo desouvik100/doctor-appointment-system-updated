@@ -40,7 +40,7 @@ try {
     firebaseInitialized = true;
   }
 } catch (e) {
-  console.log('⚠️ Firebase Admin init error:', error.message);
+  console.log('⚠️ Firebase Admin init error:', e.message);
 }
 
 router.get('/', verifyToken, async (req, res) => {

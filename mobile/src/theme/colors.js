@@ -1,3 +1,4 @@
+import { palette } from './palette';
  
 
 export const colors = {
@@ -7,8 +8,8 @@ export const colors = {
     200: '#80DEEA',
     300: '#4DD0E1',
     400: '#26C6DA',
-    500: '#00D4AA', 
-    600: '#00B894',
+    500: palette.mint, 
+    600: palette.teal,
     700: '#009688',
     800: '#00796B',
     900: '#004D40',
@@ -19,8 +20,8 @@ export const colors = {
     200: '#CE93D8',
    300: '#BA68C8',
     400: '#AB47BC',
-    500: '#6C5CE7', 
-    600: '#5B4ED1',
+    500: palette.iris, 
+    600: palette.deepIris,
     700: '#4C3EC7',
     800: '#6A1B9A',
     900: '#4A148C',
@@ -31,7 +32,7 @@ export const colors = {
     200: '#A7F3D0',
     300: '#6EE7B7',
     400: '#34D399',
-    500: '#10B981',
+    500: palette.positive,
     600: '#059669',
     700: '#047857',
     800: '#065F46',
@@ -55,7 +56,7 @@ export const colors = {
     200: '#FECACA',
     300: '#FCA5A5',
     400: '#F87171',
-    500: '#EF4444',
+    500: palette.critical,
     600: '#DC2626',
     700: '#B91C1C',
     800: '#991B1B',
@@ -67,7 +68,7 @@ export const colors = {
    200: '#BFDBFE',
     300: '#93C5FD',
     400: '#60A5FA',
-    500: '#3B82F6',
+    500: palette.info,
     600: '#2563EB',
     700: '#1D4ED8',
     800: '#1E40AF',
@@ -87,25 +88,25 @@ export const colors = {
     900: '#111827',
     950: '#030712',
   },
-  background: '#0A0E17', 
-  backgroundLight: '#121826',
-  backgroundCard: '#1A1F2E',
-  backgroundElevated: '#232A3D',
-  surface: '#1E2433',
-  surfaceLight: '#2A3142',
-  surfaceBorder: '#2E3649',
-  border: '#2E3649',
-  borderLight: '#1E2433',
+  background: palette.night, 
+  backgroundLight: palette.nightRaised,
+  backgroundCard: palette.nightCard,
+  backgroundElevated: palette.nightElevated,
+  surface: palette.nightSurface,
+  surfaceLight: palette.nightSoft,
+  surfaceBorder: palette.nightLine,
+  border: palette.nightLine,
+  borderLight: palette.nightSurface,
   
   text: {
    primary: '#FFFFFF',
-    secondary: '#A0AEC0',
+    secondary: palette.nightMuted,
     tertiary: '#6B7280',
     disabled: '#D1D5DB',
-    inverse: '#0A0E17',
+    inverse: palette.night,
   },
   status: {
-    online: '#10B981',
+    online: palette.positive,
     offline: '#6B7280',
     busy: '#F97316',
     away: '#FBBF24',
@@ -117,12 +118,12 @@ export const colors = {
     darker: 'rgba(0, 0, 0, 0.9)',
   },
   gradients: {
-    primary: ['#00D4AA', '#00B894', '#009B77'],
-    secondary: ['#6C5CE7', '#5B4ED1', '#4C3EC7'],
-    success: ['#10B981', '#34D399'],
+    primary: [palette.mint, palette.teal, palette.deepTeal],
+    secondary: [palette.iris, palette.deepIris, '#4C3EC7'],
+    success: [palette.positive, '#34D399'],
     premium: ['#8B5CF6', '#A78BFA'],
     sunset: ['#F97316', '#FB923C'],
-    dark: ['#1A1F2E', '#0A0E17'],
+    dark: [palette.nightCard, palette.night],
   },
 };
 export const lightTheme = {
@@ -139,18 +140,18 @@ export const lightTheme = {
   error: colors.error[500],
   info: colors.info[500],
   
-  background: colors.background,
-  surface: colors.surface,
-  surfaceElevated: colors.backgroundElevated,
+  background: palette.canvas,
+  surface: colors.neutral[0],
+  surfaceElevated: palette.wash,
   
-  border: colors.border,
-  borderLight: colors.borderLight,
+  border: palette.line,
+  borderLight: palette.wash,
   
-  text: colors.text.primary,
-  textSecondary: colors.text.secondary,
-  textTertiary: colors.text.tertiary,
+  text: palette.ink,
+  textSecondary: palette.inkSecondary,
+  textTertiary: palette.muted,
   textDisabled: colors.text.disabled,
-  textInverse: colors.text.inverse,
+  textInverse: colors.neutral[0],
   
   overlay: colors.overlay,
   card: colors.neutral[0],
@@ -210,8 +211,8 @@ export const darkTheme = {
 };
 colors.gradientPrimary = colors.gradients.primary; 
 colors.gradientSecondary = colors.gradients.secondary;
-colors.gradientDark = ['#1A1F2E', '#0A0E17'];
-colors.gradientCard = ['#232A3D', '#1A1F2E'];
-colors.gradientAccent = ['#FF6B6B', '#EE5A5A'];
+colors.gradientDark = [palette.nightCard, palette.night];
+colors.gradientCard = [palette.nightElevated, palette.nightCard];
+colors.gradientAccent = [palette.coral, '#EE5A5A'];
 
 export default colors;

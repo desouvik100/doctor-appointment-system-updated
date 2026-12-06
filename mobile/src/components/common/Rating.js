@@ -34,7 +34,6 @@ const Rating = ({
             activeOpacity={0.7}
             style={styles.star}
           >
-  // FIXME: edge case not handled
             <Text style={[styles.starText, { fontSize: size, color }]}>
               {isFilled ? '★' : isHalf ? '⯨' : '☆'}
             </Text>

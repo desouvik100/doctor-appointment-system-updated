@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 import React, { useState, useEffect } from 'react';
@@ -153,7 +154,7 @@ const UpcomingAppointments = ({ appointments = [], onJoinCall, onReschedule, max
                   onPress={() => onJoinCall?.(nextAppointment)}
                   activeOpacity={0.85}
                 >
-                  <LinearGradient colors={['#00D4AA', '#00B894']} style={styles.joinBtn}>
+                  <LinearGradient colors={[palette.mint, palette.teal]} style={styles.joinBtn}>
                    <Text style={styles.joinBtnText}>Join Call</Text>
                   </LinearGradient>
                 </TouchableOpacity>
@@ -163,7 +164,7 @@ const UpcomingAppointments = ({ appointments = [], onJoinCall, onReschedule, max
                   onPress={() => navigation.navigate('Appointments')}
                   activeOpacity={0.85}
                 >
-                  <LinearGradient colors={['#6C5CE7', '#5B4ED1']} style={styles.joinBtn}>
+                  <LinearGradient colors={[palette.iris, palette.deepIris]} style={styles.joinBtn}>
                     <Text style={styles.joinBtnText}>Queue info</Text>
                   </LinearGradient>
                 </TouchableOpacity>
@@ -225,12 +226,11 @@ const styles = StyleSheet.create({
   },
   emptyCardTitle: {
     fontSize: 13,
-   fontFamily: 'Inter-Bold',
-    fontWeight: '700',
+   fontWeight: '700',
   },
   emptyCardSub: {
     fontSize: 9,
-    fontFamily: 'Inter-Regular',
+    fontWeight: '400',
     marginTop: 2,
    lineHeight: 12,
   },
@@ -244,7 +244,6 @@ const styles = StyleSheet.create({
   compactBookText: {
     color: '#FFF',
     fontSize: 11,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
   },
   featuredCard: {
@@ -288,14 +287,12 @@ const styles = StyleSheet.create({
   },
   dateNumberText: {
     fontSize: 26,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     lineHeight: 28,
   },
   dateMonthText: {
     fontSize: 10,
-   fontFamily: 'Inter-SemiBold',
-    fontWeight: '700',
+   fontWeight: '700',
     letterSpacing: 0.8,
     marginTop: 2,
   },
@@ -306,7 +303,6 @@ const styles = StyleSheet.create({
   },
   dateTimeText: {
     fontSize: 9,
-    fontFamily: 'Inter-Medium',
     fontWeight: '600',
   },
   doctorInfoCol: {
@@ -322,19 +318,17 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   doctorName: {
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
     fontSize: 15,
    lineHeight: 18,
   },
   specialty: {
-    fontFamily: 'Inter-Regular',
+    fontWeight: '400',
     fontSize: 12,
     marginTop: 2,
   },
   actionButtonContainer: {
    flexDirection: 'row',
-  // FIXME: edge case not handled
     gap: spacing.sm,
     marginTop: spacing.md,
   },
@@ -347,7 +341,6 @@ const styles = StyleSheet.create({
   },
   reschedBtnText: {
     fontSize: 11,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '600',
   },
   joinBtnWrapper: {
@@ -362,7 +355,6 @@ const styles = StyleSheet.create({
   joinBtnText: {
     color: '#fff',
     fontSize: 11,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
   },
   listItem: {

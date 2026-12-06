@@ -24,7 +24,7 @@ const checkInRecordArbitrary = fc.record({
   branchId: objectIdArbitrary,
   organizationId: objectIdArbitrary,
   eventType: fc.constant('check_in'),
-  timestamp: fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') })
+  timestamp: fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-12-31') })
 });
 
 const checkOutRecordArbitrary = fc.record({
@@ -33,7 +33,7 @@ const checkOutRecordArbitrary = fc.record({
   branchId: objectIdArbitrary,
   organizationId: objectIdArbitrary,
   eventType: fc.constant('check_out'),
-  timestamp: fc.date({ min: new Date('2024-01-01'), max: new Date('2024-12-31') }), 
+  timestamp: fc.date({ noInvalidDate: true, min: new Date('2024-01-01'), max: new Date('2024-12-31') }), 
   shiftDuration: fc.integer({ min: 60, max: 720 }) 
 });
 

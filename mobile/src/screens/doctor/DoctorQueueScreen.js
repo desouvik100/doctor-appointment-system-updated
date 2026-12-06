@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #343
@@ -58,7 +59,6 @@ const DoctorQueueScreen = ({ navigation }) => {
       const response = await apiClient.get(`/appointments/doctor/${doctorId}/queue?date=${today}`);
       const queueData = response.data || [];
       const inProgress = queueData.find(a => a.status === 'in_progress');
-  // This might be slow for 1000+ items
      const waiting = queueData.filter(a => 
         a.status === 'confirmed' || a.status === 'pending'
       ).sort((a, b) => {
@@ -264,7 +264,7 @@ const DoctorQueueScreen = ({ navigation }) => {
       <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>All Clear!</Text>
       <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>No patients waiting</Text>
       <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowWalkInModal(true)}>
-        <LinearGradient colors={['#10B981', '#059669']} style={styles.emptyAddBtnGradient}>
+        <LinearGradient colors={[palette.positive, '#059669']} style={styles.emptyAddBtnGradient}>
           <Text style={styles.emptyAddBtnText}>➕ Add Walk-In Patient</Text>
         </LinearGradient>
       </TouchableOpacity>
@@ -279,7 +279,7 @@ const DoctorQueueScreen = ({ navigation }) => {
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Patient Queue</Text>
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => setShowWalkInModal(true)} style={[styles.addBtn, { backgroundColor: '#10B981' }]}>
+          <TouchableOpacity onPress={() => setShowWalkInModal(true)} style={[styles.addBtn, { backgroundColor: palette.positive }]}>
             <Text style={styles.addBtnText}>+ Walk-In</Text>
           </TouchableOpacity> 
           <TouchableOpacity onPress={fetchQueue} style={styles.refreshBtn}>
@@ -291,7 +291,7 @@ const DoctorQueueScreen = ({ navigation }) => {
         <Text style={[styles.summaryTitle, { color: colors.textPrimary }]}>📊 Today at a Glance</Text>
         <View style={styles.summaryStats}>
           <View style={styles.summaryStat}>
-            <Text style={[styles.summaryValue, { color: '#10B981' }]}>{queue.filter(q => q.status === 'completed').length}</Text>
+            <Text style={[styles.summaryValue, { color: palette.positive }]}>{queue.filter(q => q.status === 'completed').length}</Text>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Seen</Text>
           </View>
           <View style={styles.summaryStat}>
@@ -299,7 +299,7 @@ const DoctorQueueScreen = ({ navigation }) => {
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Waiting</Text>
           </View>
          <View style={styles.summaryStat}>
-            <Text style={[styles.summaryValue, { color: '#6C5CE7' }]}>~{user?.consultationDuration || 20}m</Text>
+            <Text style={[styles.summaryValue, { color: palette.iris }]}>~{user?.consultationDuration || 20}m</Text>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Avg Time</Text>
           </View>
         </View>
@@ -322,7 +322,7 @@ const DoctorQueueScreen = ({ navigation }) => {
             <Text style={styles.filterIcon}>{filter.icon}</Text>
             <Text style={[
               styles.filterLabel,
-              { color: queueFilter === filter.id ? '#6C5CE7' : colors.textSecondary }
+              { color: queueFilter === filter.id ? palette.iris : colors.textSecondary }
             ]}>{filter.label}</Text>
          </TouchableOpacity>
         ))}
@@ -333,7 +333,7 @@ const DoctorQueueScreen = ({ navigation }) => {
           {currentPatient ? (
             <> 
               <View style={styles.currentPatientHeader}>
-                <LinearGradient colors={['#6C5CE7', '#A29BFE']} style={styles.patientAvatar}>
+                <LinearGradient colors={[palette.iris, palette.lavender]} style={styles.patientAvatar}>
                   <Text style={styles.patientInitial}>
                     {currentPatient.isWalkIn 
                       ? (currentPatient.walkInPatient?.name?.charAt(0) || 'W')
@@ -347,7 +347,7 @@ const DoctorQueueScreen = ({ navigation }) => {
                      : (currentPatient.userId?.name || 'Unknown Patient')}
                   </Text>
                   <View style={[styles.typeBadge, { backgroundColor: currentPatient.consultationType === 'online' ? '#3B82F620' : '#10B98120' }]}>
-                    <Text style={[styles.typeBadgeText, { color: currentPatient.consultationType === 'online' ? '#3B82F6' : '#10B981' }]}>
+                    <Text style={[styles.typeBadgeText, { color: currentPatient.consultationType === 'online' ? palette.info : palette.positive }]}>
                       {currentPatient.consultationType === 'online' ? '📹 Online' : '🏥 In-Clinic'}
                     </Text>
                   </View>
@@ -379,7 +379,7 @@ const DoctorQueueScreen = ({ navigation }) => {
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity 
-                  style={[styles.actionBtn, { backgroundColor: '#6C5CE7' }]}
+                  style={[styles.actionBtn, { backgroundColor: palette.iris }]}
                   onPress={() => navigation.navigate('DoctorCreatePrescription', { 
                     patientId: currentPatient.userId?._id,
                     appointmentId: currentPatient._id 
@@ -388,7 +388,7 @@ const DoctorQueueScreen = ({ navigation }) => {
                   <Text style={styles.actionBtnText}>💊 Prescription</Text>
                 </TouchableOpacity>
                <TouchableOpacity 
-                  style={[styles.actionBtn, { backgroundColor: '#10B981' }]}
+                  style={[styles.actionBtn, { backgroundColor: palette.positive }]}
                   onPress={completeCurrentPatient}
                 >
                   <Text style={styles.actionBtnText}>✅ Complete</Text>
@@ -402,7 +402,7 @@ const DoctorQueueScreen = ({ navigation }) => {
                   <Text style={styles.actionBtnText}>↩️ Back to Queue</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
-                  style={[styles.actionBtn, { backgroundColor: '#EF4444' }]}
+                  style={[styles.actionBtn, { backgroundColor: palette.critical }]}
                   onPress={() => markNoShow(currentPatient._id)}
                 >
                   <Text style={styles.actionBtnText}>🚫 No Show</Text>
@@ -418,7 +418,7 @@ const DoctorQueueScreen = ({ navigation }) => {
               </Text>
               {queue.length > 0 && (
                 <TouchableOpacity style={styles.callNextBtn} onPress={callNextPatient}>
-                  <LinearGradient colors={['#10B981', '#059669']} style={styles.callNextBtnGradient}>
+                  <LinearGradient colors={[palette.positive, '#059669']} style={styles.callNextBtnGradient}>
                     <Text style={styles.callNextBtnText}>📞 Call Next Patient</Text>
                  </LinearGradient>
                 </TouchableOpacity>
@@ -490,13 +490,13 @@ const DoctorQueueScreen = ({ navigation }) => {
                     keyboardType="phone-pad"
                     maxLength={10}
                   />
-                  <TouchableOpacity style={[styles.searchBtn, { backgroundColor: '#6C5CE7' }]} onPress={searchPatientByPhone} disabled={searching}>
+                  <TouchableOpacity style={[styles.searchBtn, { backgroundColor: palette.iris }]} onPress={searchPatientByPhone} disabled={searching}>
                     <Text style={styles.searchBtnText}>{searching ? '...' : '🔍'}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
               {existingPatient && (
-                <View style={[styles.existingPatientCard, { backgroundColor: '#10B98120', borderColor: '#10B981' }]}>
+                <View style={[styles.existingPatientCard, { backgroundColor: '#10B98120', borderColor: palette.positive }]}>
                   <Text style={styles.existingPatientIcon}>✅</Text>
                   <View style={styles.existingPatientInfo}>
                     <Text style={[styles.existingPatientName, { color: colors.textPrimary }]}>{existingPatient.name}</Text>
@@ -542,10 +542,10 @@ const DoctorQueueScreen = ({ navigation }) => {
                         {['male', 'female', 'other'].map((g) => (
                           <TouchableOpacity
                             key={g}
-                            style={[styles.genderBtn, { backgroundColor: colors.background, borderColor: walkInForm.patientGender === g ? '#6C5CE7' : colors.surfaceBorder }]}
+                            style={[styles.genderBtn, { backgroundColor: colors.background, borderColor: walkInForm.patientGender === g ? palette.iris : colors.surfaceBorder }]}
                             onPress={() => setWalkInForm({ ...walkInForm, patientGender: g })}
                           >
-                            <Text style={[styles.genderBtnText, { color: walkInForm.patientGender === g ? '#6C5CE7' : colors.textSecondary }]}>
+                            <Text style={[styles.genderBtnText, { color: walkInForm.patientGender === g ? palette.iris : colors.textSecondary }]}>
                               {g === 'male' ? '♂' : g === 'female' ? '♀' : '⚧'}
                             </Text>
                           </TouchableOpacity>
@@ -571,18 +571,18 @@ const DoctorQueueScreen = ({ navigation }) => {
                 <Text style={[styles.formLabel, { color: colors.textSecondary }]}>Consultation Type</Text>
                 <View style={styles.typeRow}>
                   <TouchableOpacity
-                    style={[styles.typeBtn, { backgroundColor: walkInForm.consultationType === 'in_person' ? '#10B98120' : colors.background, borderColor: walkInForm.consultationType === 'in_person' ? '#10B981' : colors.surfaceBorder }]}
+                    style={[styles.typeBtn, { backgroundColor: walkInForm.consultationType === 'in_person' ? '#10B98120' : colors.background, borderColor: walkInForm.consultationType === 'in_person' ? palette.positive : colors.surfaceBorder }]}
                     onPress={() => setWalkInForm({ ...walkInForm, consultationType: 'in_person' })}
                   > 
                     <Text style={styles.typeIcon}>🏥</Text>
-                   <Text style={[styles.typeText, { color: walkInForm.consultationType === 'in_person' ? '#10B981' : colors.textSecondary }]}>In-Person</Text>
+                   <Text style={[styles.typeText, { color: walkInForm.consultationType === 'in_person' ? palette.positive : colors.textSecondary }]}>In-Person</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.typeBtn, { backgroundColor: walkInForm.consultationType === 'online' ? '#3B82F620' : '#10B98120', borderColor: walkInForm.consultationType === 'online' ? '#3B82F6' : colors.surfaceBorder }]}
+                    style={[styles.typeBtn, { backgroundColor: walkInForm.consultationType === 'online' ? '#3B82F620' : '#10B98120', borderColor: walkInForm.consultationType === 'online' ? palette.info : colors.surfaceBorder }]}
                     onPress={() => setWalkInForm({ ...walkInForm, consultationType: 'online' })}
                   >
                     <Text style={styles.typeIcon}>📹</Text>
-                   <Text style={[styles.typeText, { color: walkInForm.consultationType === 'online' ? '#3B82F6' : colors.textSecondary }]}>Video Call</Text>
+                   <Text style={[styles.typeText, { color: walkInForm.consultationType === 'online' ? palette.info : colors.textSecondary }]}>Video Call</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -591,7 +591,7 @@ const DoctorQueueScreen = ({ navigation }) => {
               <TouchableOpacity style={[styles.cancelBtn, { borderColor: colors.surfaceBorder }]} onPress={() => { setShowWalkInModal(false); resetWalkInForm(); }}>
                 <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#10B981' }]} onPress={addWalkInPatient} disabled={walkInLoading}>
+              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: palette.positive }]} onPress={addWalkInPatient} disabled={walkInLoading}>
                 {walkInLoading ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
@@ -649,20 +649,20 @@ const QueueListItem = React.memo(({
       <View style={styles.queueActions}>
         {index === 0 && !currentPatient && (
           <TouchableOpacity 
-            style={[styles.queueActionBtn, { backgroundColor: '#10B981' }]}
+            style={[styles.queueActionBtn, { backgroundColor: palette.positive }]}
             onPress={() => onStart(patient._id)}
           >
            <Text style={styles.queueActionIcon}>▶</Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity 
-         style={[styles.queueActionBtn, { backgroundColor: '#3B82F6' }]}
+         style={[styles.queueActionBtn, { backgroundColor: palette.info }]}
           onPress={() => onNotify(patient._id)}
         >
          <Text style={styles.queueActionIcon}>🔔</Text>
         </TouchableOpacity>
        <TouchableOpacity 
-          style={[styles.queueActionBtn, { backgroundColor: '#EF4444' }]}
+          style={[styles.queueActionBtn, { backgroundColor: palette.critical }]}
           onPress={() => onNoShow(patient._id)}
         >
           <Text style={styles.queueActionIcon}>✕</Text>
@@ -697,14 +697,14 @@ const styles = StyleSheet.create({
 
   filterRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginTop: spacing.lg, gap: spacing.sm },
   filterBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm, borderRadius: borderRadius.md },
-  filterBtnActive: { borderWidth: 2, borderColor: '#6C5CE7' },
+  filterBtnActive: { borderWidth: 2, borderColor: palette.iris },
   filterIcon: { fontSize: 14, marginRight: spacing.xs },
   filterLabel: { ...typography.labelSmall },
 
   section: { marginTop: spacing.xl, paddingHorizontal: spacing.xl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   sectionTitle: { ...typography.headlineSmall, fontWeight: '600' },
-  nextBtn: { backgroundColor: '#6C5CE7', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.md }, 
+  nextBtn: { backgroundColor: palette.iris, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.md }, 
   nextBtnText: { color: '#fff', ...typography.labelSmall, fontWeight: '600' },
 
   currentPatientCard: { padding: spacing.lg, borderRadius: borderRadius.xl },
@@ -743,9 +743,9 @@ const styles = StyleSheet.create({
   emptyAddBtnText: { color: '#fff', ...typography.labelMedium, fontWeight: '700' },
 
   queueItem: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.sm },
-  nextUpItem: { borderWidth: 2, borderColor: '#10B981' },
+  nextUpItem: { borderWidth: 2, borderColor: palette.positive },
   queuePosition: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#6C5CE720', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  queuePositionText: { color: '#6C5CE7', ...typography.labelMedium, fontWeight: '700' },
+  queuePositionText: { color: palette.iris, ...typography.labelMedium, fontWeight: '700' },
   queuePatientInfo: { flex: 1 },
   queuePatientName: { ...typography.bodyMedium, fontWeight: '600' },
   walkInBadge: { color: '#F59E0B', fontSize: 12 },

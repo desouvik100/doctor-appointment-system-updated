@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // StaffRegisterPatientScreen - last updated by dev team
@@ -100,8 +101,8 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
        throw new Error(response.data.message || 'Registration failed');
       }
     } catch (e) {
-      console.error('Patient registration error:', error);
-      Alert.alert('Error', error.response?.data?.message || error.message || 'Failed to register patient');
+      console.error('Patient registration error:', e);
+      Alert.alert('Error', e.response?.data?.message || e.message || 'Failed to register patient');
     } finally {
       setLoading(false);
     }
@@ -137,7 +138,7 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
             style={[
               styles.optionChip,
               { backgroundColor: colors.surface, borderColor: colors.surfaceBorder },
-              value === option && { backgroundColor: '#FF6B6B', borderColor: '#FF6B6B' }
+              value === option && { backgroundColor: palette.coral, borderColor: palette.coral }
             ]}
             onPress={() => onSelect(option)}
           >
@@ -171,7 +172,7 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
         </View>
         <View style={[styles.formCard, { backgroundColor: colors.backgroundCard, borderColor: colors.surfaceBorder }]}>
           <View style={styles.formHeader}>
-            <LinearGradient colors={['#FF6B6B', '#FF8E8E']} style={styles.formIcon}>
+            <LinearGradient colors={[palette.coral, '#FF8E8E']} style={styles.formIcon}>
               <Text style={styles.formEmoji}>👤</Text>
             </LinearGradient>
             <Text style={[styles.formTitle, { color: colors.textPrimary }]}>Patient Information</Text>
@@ -250,7 +251,7 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
           onPress={handleRegister}
           disabled={loading}
         >
-          <LinearGradient colors={['#FF6B6B', '#FF8E8E']} style={styles.registerBtnGradient}>
+          <LinearGradient colors={[palette.coral, '#FF8E8E']} style={styles.registerBtnGradient}>
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (

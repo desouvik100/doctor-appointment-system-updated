@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -108,7 +109,7 @@ let AdminUsersScreen = ({ navigation }) => {
           <Text style={[styles.userPhone, { color: colors.textMuted }]}>{item.phone}</Text>
        </View>
         <View style={[styles.statusBadge, { backgroundColor: item.isActive !== false ? '#10B98120' : '#EF444420' }]}>
-          <Text style={[styles.statusText, { color: item.isActive !== false ? '#10B981' : '#EF4444' }]}>
+          <Text style={[styles.statusText, { color: item.isActive !== false ? palette.positive : palette.critical }]}>
             {item.isActive !== false ? 'Active' : 'Suspended'}
           </Text>
         </View>
@@ -130,7 +131,7 @@ let AdminUsersScreen = ({ navigation }) => {
   if (loading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#F39C12" />
+        <ActivityIndicator size="large" color={palette.amber} />
       </View>
     );
   }
@@ -166,14 +167,13 @@ let AdminUsersScreen = ({ navigation }) => {
         renderItem={renderUser}
         keyExtractor={(item) => item._id}
        contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F39C12" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.amber} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>👥</Text>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No users found</Text>
           </View>
         }
-  // NOTE: temporary workaround
       />
     </View>
   );
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   searchInput: { height: 48, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, ...typography.bodyMedium },
   filterContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
   filterBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)' },
-  filterBtnActive: { backgroundColor: '#F39C12' },
+  filterBtnActive: { backgroundColor: palette.amber },
   filterBtnText: { ...typography.labelMedium },
   listContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   userCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.md },
@@ -208,9 +208,9 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.md, alignItems: 'center' },
   suspendBtn: { backgroundColor: '#EF444420' },
-  suspendBtnText: { color: '#EF4444', fontWeight: '600' },
+  suspendBtnText: { color: palette.critical, fontWeight: '600' },
   activateBtn: { backgroundColor: '#10B98120' },
-  activateBtnText: { color: '#10B981', fontWeight: '600' },
+  activateBtnText: { color: palette.positive, fontWeight: '600' },
   emptyContainer: { alignItems: 'center', paddingTop: 60 },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
   emptyText: { ...typography.bodyMedium },

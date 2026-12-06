@@ -22,7 +22,7 @@ class WhatsAppService {
        return false;
      }
     } catch (e) {
-      console.error('WhatsApp error:', error);
+      console.error('WhatsApp error:', e);
       Alert.alert('Error', 'Could not open WhatsApp');
       return false;
     }

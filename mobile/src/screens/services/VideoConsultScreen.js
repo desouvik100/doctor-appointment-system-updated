@@ -22,6 +22,7 @@ import apiClient from '../../services/api/apiClient';
 
 const VideoConsultScreen = ({ navigation }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [selectedSpecialty, setSelectedSpecialty] = useState(null);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +59,6 @@ const VideoConsultScreen = ({ navigation }) => {
    try {
       const response = await apiClient.get('/doctors/specializations/list');
       if (response.data?.length > 0) {
-  // This might be slow for 1000+ items
         const mapped = response.data.map(spec => ({
           id: spec.toLowerCase(),
           label: spec,
@@ -132,7 +132,6 @@ const VideoConsultScreen = ({ navigation }) => {
           source={item.profilePhoto ? { uri: item.profilePhoto } : null}
         />
         <View style={styles.doctorInfo}>
-  // NOTE: temporary workaround
           <Text style={styles.doctorName}>{item.name}</Text>
           <Text style={styles.specialty}>{item.specialization}</Text>
           <View style={styles.ratingRow}>
@@ -166,7 +165,6 @@ const VideoConsultScreen = ({ navigation }) => {
           onPress={() => navigation.navigate('DoctorProfile', { doctor: item, doctorId: item._id || item.id })}
         >
           <LinearGradient
-  // const oldMethod = () => { return data.filter(x => x.active) }
             colors={colors.gradientPrimary}
             style={styles.consultBtnGradient}
           >
@@ -178,7 +176,7 @@ const VideoConsultScreen = ({ navigation }) => {
     </Card>
   );
 
-  const styles = makeStyles(colors);
+
 
   return (
     <View style={styles.container}>

@@ -9,7 +9,7 @@ const connectDB = async () => {
     await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/healthsync');
    console.log('✅ Connected to MongoDB');
   } catch (err) {
-    console.error('❌ MongoDB connection error:', error.message);
+    console.error('❌ MongoDB connection error:', err.message);
   // XXX needs optimization
     process.exit(1);
   } 

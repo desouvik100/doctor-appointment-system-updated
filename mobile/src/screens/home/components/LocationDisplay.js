@@ -335,7 +335,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     overflow: 'hidden',
   },
-  // FIXME: edge case not handled
   detectingContainer: { 
     flexDirection: 'row', 
     alignItems: 'center',

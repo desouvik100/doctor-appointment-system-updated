@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
  
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -322,7 +323,6 @@ const DoctorProfileScreen = ({ navigation, route }) => {
    if (votedReviews[reviewId]) return;
     try {
       setVotedReviews(prev => ({ ...prev, [reviewId]: voteType }));
-  // This might be slow for 1000+ items
      setReviewsList(prev => prev.map(r => {
         if (r._id === reviewId) {
           return {
@@ -500,7 +500,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
     const { averageRating, totalReviews, distribution } = reviewsAnalytics;
 
     return (
-      <View style={[styles.analyticsCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+      <View style={[styles.analyticsCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
         <View style={styles.analyticsTopRow}>
           <View style={styles.ratingNumberBox}>
             <Text style={[styles.avgRatingText, { color: colors.textPrimary }]}>{averageRating}</Text>
@@ -670,7 +670,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               backgroundColor: isDoctor 
                 ? (isDarkMode ? 'rgba(0, 212, 170, 0.08)' : 'rgba(0, 212, 170, 0.04)')
                 : (isDarkMode ? 'rgba(108, 92, 231, 0.08)' : 'rgba(108, 92, 231, 0.04)'),
-              borderColor: isDoctor ? colors.primary : (colors.secondary || '#6C5CE7'),
+              borderColor: isDoctor ? colors.primary : (colors.secondary || palette.iris),
             }
           ]
         ]}>
@@ -684,7 +684,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               </View>
             )}
             {isClinic && (
-              <View style={[styles.staffBadge, {  backgroundColor: colors.secondary || '#6C5CE7' }]}>
+              <View style={[styles.staffBadge, {  backgroundColor: colors.secondary || palette.iris }]}>
                 <Text style={styles.staffBadgeText}>✓ Clinic Response</Text>
              </View>
             )}
@@ -720,7 +720,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
       <View style={styles.backgroundContainer}>
         <LinearGradient
-          colors={isDarkMode ? ['#0A0E17', '#121826', '#1A1F2E'] : ['#F8FAFC', '#F1F5F9', '#E2E8F0']}
+          colors={isDarkMode ? [palette.night, palette.nightRaised, palette.nightCard] : [palette.canvas, palette.wash, palette.line]}
           style={StyleSheet.absoluteFill}
        />
       </View>
@@ -750,7 +750,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           <View style={[
             styles.profileCard, 
             { 
-              backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF',
+              backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
               ...shadows.sm,
             }
@@ -812,7 +812,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(100)} style={styles.modesContainer}>
-          <View style={[styles.modeChip, {  backgroundColor: isDarkMode ? '#171E2D' : '#F1F5F9' }]}>
+          <View style={[styles.modeChip, {  backgroundColor: isDarkMode ? '#171E2D' : palette.wash }]}>
             <Text style={styles.modeEmoji}>🏥</Text>
             <View>
               <Text style={[styles.modeTitle, {  color: colors.textPrimary }]}>In-Clinic Visit</Text>
@@ -821,7 +821,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               </Text>
             </View>
          </View>
-          <View style={[styles.modeChip, {  backgroundColor: isDarkMode ? '#171E2D' : '#F1F5F9' }]}>
+          <View style={[styles.modeChip, {  backgroundColor: isDarkMode ? '#171E2D' : palette.wash }]}>
             <Text style={styles.modeEmoji}>🎥</Text>
             <View>
               <Text style={[styles.modeTitle, {  color: colors.textPrimary }]}>Video Consult</Text>
@@ -897,7 +897,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   style={[
                     styles.highlightBox, 
                     { 
-                      backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', 
+                      backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
                       borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' 
                    }
                   ]}
@@ -919,7 +919,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               style={[
                 styles.videoIntroCard, 
                 {  
-                  backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', 
+                  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', 
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'  
                }
              ]}
@@ -940,7 +940,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               </View>
             </TouchableOpacity>
 
-            <View style={[styles.clinicPhotoCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+            <View style={[styles.clinicPhotoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
               <Image 
                 source={{  uri: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&q=80&w=300' }} 
                 style={styles.clinicImage}
@@ -951,7 +951,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               </View>
             </View>
 
-            <View style={[styles.clinicPhotoCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+            <View style={[styles.clinicPhotoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
               <Image 
                 source={{  uri: 'https://images.unsplash.com/photo-1583364481905-d41f4b551289?auto=format&fit=crop&q=80&w=300' }} 
                 style={styles.clinicImage}
@@ -983,7 +983,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               >
                {isActive ? (
                   <LinearGradient
-                   colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+                   colors={colors.gradientPrimary || [palette.mint, palette.teal]}
                     start={{ x: 0, y: 0 }}
                     end={{  x: 1, y: 0 }}
                     style={styles.activeTabGradient}
@@ -1008,7 +1008,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           {activeTab === 'about' ? (
             <View style={styles.tabContentContainer}>
 
-              <View style={[styles.infoCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+              <View style={[styles.infoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                <View style={styles.cardHeaderRow}>
                   <Text style={styles.cardHeaderIcon}>📝</Text>
                   <Text style={[styles.cardTitle, {  color: colors.textPrimary }]}>Professional Summary</Text>
@@ -1016,7 +1016,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                 <Text style={[styles.cardText, {  color: colors.textSecondary }]}>{doctorDetails.bio}</Text>
              </View>
 
-              <View style={[styles.infoCard, {  backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+              <View style={[styles.infoCard, {  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                 <View style={styles.cardHeaderRow}>
                   <Text style={styles.cardHeaderIcon}>🩺</Text>
                   <Text style={[styles.cardTitle, {  color: colors.textPrimary }]}>Clinical Focus & Specialties</Text>
@@ -1040,7 +1040,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               </View>
 
               {(doctorDetails.education.length > 0 || doctorDetails.certifications.length > 0) && (
-                <View style={[styles.infoCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+                <View style={[styles.infoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                   <View style={styles.cardHeaderRow}>
                     <Text style={styles.cardHeaderIcon}>🎓</Text>
                     <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Education & Certifications</Text>
@@ -1056,7 +1056,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   ))}
                   {doctorDetails.certifications.map((cert, i) => (
                     <View key={`cert-${i}`} style={styles.educationRow}>
-                      <View style={[styles.eduDot, {  backgroundColor: colors.secondary || '#6C5CE7' }]} />
+                      <View style={[styles.eduDot, {  backgroundColor: colors.secondary || palette.iris }]} />
                       <View>
                         <Text style={[styles.eduTitle, {  color: colors.textPrimary }]}>{cert}</Text>
                         <Text style={[styles.eduYear, { color: colors.textMuted }]}>Verified Credential</Text>
@@ -1067,7 +1067,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               )}
 
               {doctorDetails.languages && doctorDetails.languages.length > 0 && (
-                <View style={[styles.infoCard, {  backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+                <View style={[styles.infoCard, {  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                   <View style={styles.cardHeaderRow}>
                     <Text style={styles.cardHeaderIcon}>💬</Text>
                     <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Languages Spoken</Text>
@@ -1083,7 +1083,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               )}
 
               {doctorDetails.clinicName && doctorDetails.clinicAddress && (
-                <View style={[styles.infoCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+                <View style={[styles.infoCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                   <View style={styles.cardHeaderRow}>
                     <Text style={styles.cardHeaderIcon}>📍</Text>
                     <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Clinic Locations</Text>
@@ -1095,7 +1095,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   )}
 
                   <LinearGradient
-                    colors={isDarkMode ? ['#171B26', '#222A3F'] : ['#E2E8F0', '#CFD8DC']}
+                    colors={isDarkMode ? ['#171B26', '#222A3F'] : [palette.line, '#CFD8DC']}
                    style={styles.mapPreview}
                   >
                     <Text style={styles.mapIcon}>🗺️</Text>
@@ -1118,7 +1118,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   {renderSortAndFilters()}
 
                   {reviewsList.map((rev) => (
-                    <View key={rev._id} style={[styles.reviewCard, {  backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+                    <View key={rev._id} style={[styles.reviewCard, {  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                       <View style={styles.reviewHeader}>
                         <View style={styles.reviewerMeta}>
                           <Avatar name={rev.patientName} size="small" imageUrl={rev.patientPhoto} />
@@ -1171,12 +1171,12 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                           style={[
                             styles.votePill, 
                             { 
-                              borderColor: votedReviews[rev._id] === 'unhelpful' ? '#EF4444' : (isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'),
+                              borderColor: votedReviews[rev._id] === 'unhelpful' ? palette.critical : (isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'),
                               backgroundColor: votedReviews[rev._id] === 'unhelpful' ? 'rgba(239,68,68,0.1)' : 'transparent'
                             }
                           ]}
                         >
-                          <Text style={[styles.votePillText, {  color: votedReviews[rev._id] === 'unhelpful' ? '#EF4444' : colors.textSecondary }]}>
+                          <Text style={[styles.votePillText, {  color: votedReviews[rev._id] === 'unhelpful' ? palette.critical : colors.textSecondary }]}>
                             👎 Not Helpful ({rev.unhelpfulCount || 0})
                           </Text>
                         </TouchableOpacity>
@@ -1195,7 +1195,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                       </View>
 
                       {activeReplyBox && activeReplyBox.reviewId === rev._id && (
-                        <View style={[styles.replyInputWrapper, {  borderColor: colors.primary, borderWidth: 1, backgroundColor: isDarkMode ? '#171E2D' : '#F8FAFC' }]}>
+                        <View style={[styles.replyInputWrapper, {  borderColor: colors.primary, borderWidth: 1, backgroundColor: isDarkMode ? '#171E2D' : palette.canvas }]}>
                           <Text style={[styles.replyToLabel, { color: colors.textMuted }]}>
                             {activeReplyBox.parentId ? 'Replying to comment...' : 'Replying to review...'}
                          </Text>
@@ -1258,7 +1258,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               ) : (
                 
                 !reviewsLoading && (
-                  <View style={[styles.emptyReviewsContainer, {  backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+                  <View style={[styles.emptyReviewsContainer, {  backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF', borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
                     <View style={[styles.emptyReviewsIconWrap, {  backgroundColor: colors.primary + '15' }]}>
                       <Text style={styles.emptyReviewsIcon}>💬</Text>
                     </View>
@@ -1288,7 +1288,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         onRequestClose={() => setIsReviewModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContentCard, { backgroundColor: isDarkMode ? '#1E2433' : '#FFFFFF' }]}>
+          <View style={[styles.modalContentCard, { backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF' }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, {  color: colors.textPrimary }]}>Write a Review</Text>
               <TouchableOpacity 
@@ -1463,7 +1463,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
           activeOpacity={0.85}
         >
           <LinearGradient
-            colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+            colors={colors.gradientPrimary || [palette.mint, palette.teal]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.bookCTAButtonGradient}
@@ -1576,7 +1576,7 @@ const styles = StyleSheet.create({
   verifiedText: { 
     fontSize: 9,
     fontWeight: '800',
-    color: '#10B981',
+    color: palette.positive,
   },
   ratingRow: {
     flexDirection: 'row',
@@ -1618,13 +1618,13 @@ const styles = StyleSheet.create({
   modeStatusActive: {
    fontSize: 9.5,
     fontWeight: '700',
-    color: '#10B981',
+    color: palette.positive,
     marginTop: 2,
   },
   modeStatusInactive: {
     fontSize: 9.5,
     fontWeight: '750',
-    color: '#EF4444',
+    color: palette.critical,
     marginTop: 2,
   },
 
@@ -1956,12 +1956,12 @@ const styles = StyleSheet.create({
   }, 
   verifiedCheckIcon: {
     fontSize: 8,
-    color: '#10B981',
+    color: palette.positive,
     fontWeight: 'bold',
   },
   verifiedReviewText: { 
     fontSize: 8,
-    color: '#10B981',
+    color: palette.positive,
     fontWeight: '800',
   },
   reviewDate: { 
@@ -1982,7 +1982,7 @@ const styles = StyleSheet.create({
   },
   helpfulBtnText: {
     fontSize: 9,
-    color: '#A0AEC0',
+    color: palette.nightMuted,
     fontWeight: '700',
   },
 

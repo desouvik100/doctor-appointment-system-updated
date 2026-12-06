@@ -16,6 +16,7 @@ import Button from '../../../components/common/Button';
  
 const CancelModal = ({ visible, onClose, onConfirm, refundAmount }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [selectedReason, setSelectedReason] = useState(null);
 
   const reasons = [
@@ -33,7 +34,7 @@ const CancelModal = ({ visible, onClose, onConfirm, refundAmount }) => {
     }
   };
 
-  const styles = makeStyles(colors);
+
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -59,7 +60,6 @@ const CancelModal = ({ visible, onClose, onConfirm, refundAmount }) => {
                 ))}
              </View>
 
-  // XXX needs optimization
               <View style={styles.refundInfo}>
                 <Text style={styles.refundIcon}>💰</Text>
                 <View>

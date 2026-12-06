@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // RoleSelectionScreen - last updated by dev team
@@ -28,8 +29,8 @@ const WelcomeScreen = ({ navigation })=>{
   }, []);
 
   const bgColors = isDarkMode
-    ? ['#0A0E17', '#121826', '#1A1F2E']
-   : ['#F8FAFC', '#F1F5F9', '#E2E8F0'];
+    ? [palette.night, palette.nightRaised, palette.nightCard]
+   : [palette.canvas, palette.wash, palette.line];
   const orb1Colors = isDarkMode
     ? ['rgba(0, 212, 170, 0.12)', 'transparent']
     : ['rgba(0, 212, 170, 0.06)', 'transparent'];
@@ -52,7 +53,7 @@ const WelcomeScreen = ({ navigation })=>{
 
       <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
         <Animated.View style={[styles.logoWrap, { transform: [{ scale: logoScale }] }]}>
-          <LinearGradient colors={colors.gradientPrimary || colors.primaryGradient || ['#00D4AA', '#00B894']} style={styles.logoGradient}>
+          <LinearGradient colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]} style={styles.logoGradient}>
             <Text style={styles.logoPlus}>+</Text>
           </LinearGradient>
           <View style={[styles.logoRing, { borderColor: colors.primaryLight }]} />
@@ -102,7 +103,7 @@ const WelcomeScreen = ({ navigation })=>{
          onPress={() => navigation.navigate('Login')}
           activeOpacity={0.88}
         >
-          <LinearGradient colors={colors.gradientPrimary || colors.primaryGradient || ['#00D4AA', '#00B894']} style={styles.primaryBtnGradient}>
+          <LinearGradient colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]} style={styles.primaryBtnGradient}>
             <Text style={styles.primaryBtnText}>Get Started →</Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
   logoGradient: {
     width: 80, height: 80, borderRadius: 24,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#00D4AA', shadowOffset: { width: 0, height: 8 },
+    shadowColor: palette.mint, shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25, shadowRadius: 16, elevation: 10,
   },
   logoPlus: { fontSize: 42, fontWeight: '700', color: '#fff' },
@@ -187,7 +188,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     width: '100%', borderRadius: borderRadius.lg,
     overflow: 'hidden', marginBottom: spacing.md,
-    shadowColor: '#00D4AA', shadowOffset: { width: 0, height: 6 },
+    shadowColor: palette.mint, shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2, shadowRadius: 12, elevation: 6,
   },
   primaryBtnGradient: { paddingVertical: 16, alignItems: 'center' },

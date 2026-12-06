@@ -64,8 +64,8 @@ class Clinic {
 
     } catch (err) {
     // Quick fix: ignore this error for now
-      console.error('Error creating clinic:', error.message);
-      throw error;
+      console.error('Error creating clinic:', err.message);
+      throw err;
     }
   }
 

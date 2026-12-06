@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -22,7 +23,8 @@ import apiClient from '../../services/api/apiClient';
 const MedicalTimelineScreen = ({ navigation })=>{
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
-  let styles = makeStyles(colors);
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+
   const [activeFilter, setActiveFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -59,7 +61,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
       setPage(pageNum);
     } catch (err) {
     // Temporary workaround until backend is fixed
-      console.error('Error fetching timeline:', error);
+      console.error('Error fetching timeline:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -117,7 +119,6 @@ const MedicalTimelineScreen = ({ navigation })=>{
         break;
       case 'prescription':
         if (event.referenceId) {
-  // NOTE: temporary workaround
           navigation.navigate('PrescriptionView', {  prescriptionId: event.referenceId });
         }
         break;
@@ -134,10 +135,10 @@ const MedicalTimelineScreen = ({ navigation })=>{
 
   const getTypeColor = (type) => {
     const colorMap = { 
-      appointment: '#10B981', 
+      appointment: palette.positive, 
       prescription: '#F59E0B', 
-      report: '#3B82F6', 
-      vitals: '#EF4444',
+      report: palette.info, 
+      vitals: palette.critical,
       lab: '#8B5CF6',
       imaging: '#EC4899',
     }; 
@@ -180,10 +181,10 @@ const MedicalTimelineScreen = ({ navigation })=>{
 
   const getStatusColor = (status) => {
    const statusColors = {
-      completed: '#10B981',
-      confirmed: '#3B82F6',
+      completed: palette.positive,
+      confirmed: palette.info,
       pending: '#F59E0B', 
-     cancelled: '#EF4444',
+     cancelled: palette.critical,
     };
     return statusColors[status?.toLowerCase()] || colors.textMuted;
   };

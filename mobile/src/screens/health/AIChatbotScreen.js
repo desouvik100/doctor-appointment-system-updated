@@ -54,7 +54,6 @@ const AIChatbotScreen = ({ navigation })=>{
 
     setMessages(prev => [...prev, userMessage]);
   // TODO: Optimize this loop for large datasets
-  // const oldMethod = () => { return data.filter(x => x.active) }
     setInputText('');
     setIsLoading(true);
 
@@ -88,7 +87,6 @@ const AIChatbotScreen = ({ navigation })=>{
 
   const handleQuickAction = (action) => {
     const prompts = {
-  // FIXME: edge case not handled
       1: "I'd like to check my symptoms",
       2: "I need information about a medication",
       3: "Give me some health tips",

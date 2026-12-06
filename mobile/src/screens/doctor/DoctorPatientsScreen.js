@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 // DoctorPatientsScreen - last updated by dev team
@@ -44,7 +45,6 @@ const DoctorPatientsScreen = ({ navigation })=>{
     setRefreshing(false);
   }, [fetchPatients]);
 
-  // This might be slow for 1000+ items
   const filteredPatients = patients.filter(patient =>
     patient.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     patient.email?.toLowerCase().includes(searchQuery.toLowerCase())
@@ -87,7 +87,7 @@ const DoctorPatientsScreen = ({ navigation })=>{
        style={[styles.viewBtn, { backgroundColor: '#6C5CE720' }]}
         onPress={() => navigation.navigate('DoctorPatientDetail', { patientId: item._id })}
       >
-        <Text style={[styles.viewBtnText, { color: '#6C5CE7' }]}>View Records</Text>
+        <Text style={[styles.viewBtnText, { color: palette.iris }]}>View Records</Text>
       </TouchableOpacity>
     </Card>
   );
@@ -199,10 +199,9 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#6C5CE7',
+    color: palette.iris,
   },
   patientInfo: {
-  // FIXME: edge case not handled
     flex: 1,
   },
   patientName: {

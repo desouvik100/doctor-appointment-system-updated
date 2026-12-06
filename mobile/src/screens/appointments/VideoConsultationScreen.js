@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -137,7 +138,7 @@ let VideoConsultationScreen = ({ navigation, route }) => {
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar barStyle="light-content" backgroundColor="#1a1a2e" />
         <LinearGradient colors={['#1a1a2e', '#16213e']} style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6C5CE7" />
+          <ActivityIndicator size="large" color={palette.iris} />
           <Text style={styles.loadingText}>Setting up your consultation...</Text>
         </LinearGradient>
       </View>
@@ -157,7 +158,6 @@ let VideoConsultationScreen = ({ navigation, route }) => {
           </TouchableOpacity>
           <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
             <Text style={styles.backButtonText}>Go Back</Text>
-  // NOTE: temporary workaround
           </TouchableOpacity>
         </LinearGradient>
       </View>
@@ -178,7 +178,7 @@ let VideoConsultationScreen = ({ navigation, route }) => {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Video Consultation</Text>
           <View style={styles.statusBadge}>
-           <View style={[styles.statusDot, { backgroundColor: consultationStatus === 'in-call' ? '#10B981' : '#F39C12' }]} />
+           <View style={[styles.statusDot, { backgroundColor: consultationStatus === 'in-call' ? palette.positive : palette.amber }]} />
             <Text style={styles.statusText}>
              {consultationStatus === 'in-call' ? 'In Call' : 'Ready'}
             </Text>
@@ -237,7 +237,7 @@ let VideoConsultationScreen = ({ navigation, route }) => {
             activeOpacity={0.8}
           >
             <LinearGradient 
-              colors={['#6C5CE7', '#a29bfe']} 
+              colors={[palette.iris, palette.lavender]} 
               style={styles.joinButtonGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl 
   },
   retryButton: {
-   backgroundColor: '#6C5CE7',
+   backgroundColor: palette.iris,
     paddingHorizontal: spacing.xxl,
     paddingVertical: spacing.md,
     borderRadius: borderRadius.lg,
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   infoIcon: { fontSize: 16, marginRight: spacing.xs },
-  infoText: { color: '#e2e8f0', ...typography.bodySmall },
+  infoText: { color: palette.line, ...typography.bodySmall },
   instructionsCard: {
     backgroundColor: 'rgba(255,255,255,0.05)',
     marginHorizontal: spacing.xl,
@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   checkIcon: {
-    color: '#10B981',
+    color: palette.positive,
    fontSize: 14,
     marginRight: spacing.sm,
     fontWeight: '700',
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     ...typography.labelSmall,
   },
   helpText: {
-   color: '#64748b',
+   color: palette.muted,
     ...typography.labelSmall,
     textAlign: 'center',
     paddingBottom: spacing.xxl,

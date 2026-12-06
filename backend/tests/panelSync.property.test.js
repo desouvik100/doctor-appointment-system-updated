@@ -230,7 +230,7 @@ describe('Multi-Panel Viewer - Property Tests', () => {
           fc.array(
             fc.record({
               patientId: fc.constant('patient_1'),
-              studyDate: fc.date({ min: new Date('2020-01-01'), max: new Date('2024-12-31') }),
+              studyDate: fc.date({ noInvalidDate: true, min: new Date('2020-01-01'), max: new Date('2024-12-31') }),
               modality: fc.constantFrom('CT', 'MR', 'XR', 'US')
             }),
             { minLength: 2, maxLength: 10 }

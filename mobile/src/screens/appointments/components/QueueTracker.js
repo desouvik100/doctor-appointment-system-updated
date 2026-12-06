@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -12,6 +13,7 @@ import apiClient from '../../../services/api/apiClient';
 
 const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, initialWait }) => {
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const { subscribe, joinRoom, leaveRoom, isConnected } = useSocket();
 
   const [queueData, setQueueData] = useState({
@@ -102,9 +104,9 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
     };
   }, [isConnected, appointmentId, clinicId, doctorId, subscribe, joinRoom, leaveRoom, fetchQueueStatus]);
   const getGradient = () => {
-    if (queueData.isYourTurn)   return ['#10B981', '#059669'];
+    if (queueData.isYourTurn)   return [palette.positive, '#059669'];
     if (queueData.isAlmostTurn) return ['#F59E0B', '#D97706']; 
-    return colors.gradientPrimary || ['#00D4AA', '#00B894'];
+    return colors.gradientPrimary || [palette.mint, palette.teal];
   };
 
   const getStatusLabel = () => {
@@ -124,7 +126,7 @@ const QueueTracker = ({ appointmentId, clinicId, doctorId, initialPosition, init
     return m > 0 ? `~${h}h ${m}m` : `~${h}h`;
   };
 
-  const styles = makeStyles(colors);
+
 
   if (loading) {
     return (

@@ -31,7 +31,7 @@ router.get('/settings/:doctorId', verifyToken, async (req, res) => {
       }
     });
   } catch (e) {
-    console.error('Error fetching doctor settings:', error);
+    console.error('Error fetching doctor settings:', e);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });

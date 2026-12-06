@@ -53,7 +53,7 @@ router.post('/staff/add', verifyTokenWithRole(['admin', 'clinic', 'receptionist'
      }
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 router.get('/staff/clinic/:clinicId', verifyToken, async (req, res) => {

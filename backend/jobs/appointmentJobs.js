@@ -58,7 +58,7 @@ async function autoCancelExpiredPending() {
 
         cancelledCount++;
       } catch (err) {
-        console.error(`Failed to cancel appointment ${appointment._id}:`, error.message);
+        console.error(`Failed to cancel appointment ${appointment._id}:`, err.message);
       }
     }
 

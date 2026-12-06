@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -54,7 +55,7 @@ const FancyInput = ({ icon, placeholder, value, onChangeText, secureTextEntry, k
 
   const borderColor = glowAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [colors.surfaceBorder || '#E5E7EB', colors.primary || '#00D4AA']
+    outputRange: [colors.surfaceBorder || '#E5E7EB', colors.primary || palette.mint]
   });
   const shadowOpacity = glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.18] });
 
@@ -185,8 +186,8 @@ const LoginScreen = ({ navigation }) => {
   };
 
   const bgColors = isDarkMode
-   ? ['#0A0E17', '#121826', '#1A1F2E']
-    : ['#F8FAFC', '#F1F5F9', '#E2E8F0'];
+   ? [palette.night, palette.nightRaised, palette.nightCard]
+    : [palette.canvas, palette.wash, palette.line];
   const orb1Colors = isDarkMode
     ? ['rgba(0, 212, 170, 0.12)', 'transparent']
     : ['rgba(0, 212, 170, 0.06)', 'transparent'];
@@ -224,7 +225,7 @@ const LoginScreen = ({ navigation }) => {
           </TouchableOpacity>
          <ErrorToast message={errorMsg} />
           <View style={styles.header}>
-            <LinearGradient colors={colors.primaryGradient || colors.gradientPrimary || ['#00D4AA', '#00B894']} style={styles.logoGradient}>
+            <LinearGradient colors={colors.primaryGradient || colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.logoGradient}>
               <Text style={styles.logoPlus}>+</Text>
             </LinearGradient>
             <Text style={[styles.welcomeTitle, { color: colors.textPrimary }]}>Welcome back 👋</Text>
@@ -265,7 +266,7 @@ const LoginScreen = ({ navigation }) => {
               disabled={loading}
               activeOpacity={0.85}
             >
-              <LinearGradient colors={loading ? [colors.primaryLight, colors.primaryLight] : (colors.primaryGradient || colors.gradientPrimary || ['#00D4AA', '#00B894'])} style={styles.signInGradient}>
+              <LinearGradient colors={loading ? [colors.primaryLight, colors.primaryLight] : (colors.primaryGradient || colors.gradientPrimary || [palette.mint, palette.teal])} style={styles.signInGradient}>
                 {loading
                   ? <ActivityIndicator color="#fff" />
                   : <Text style={styles.signInText}>Sign In →</Text>

@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React from 'react';
@@ -72,7 +73,7 @@ const ConfirmationScreen = ({ navigation, route })=>{
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
        <View style={styles.successContainer}> 
           <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-            <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} style={styles.successCircle}>
+            <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.successCircle}>
               <Text style={styles.successIcon}>✓</Text>
             </LinearGradient>
           </Animated.View>
@@ -85,7 +86,7 @@ const ConfirmationScreen = ({ navigation, route })=>{
           <Text style={[styles.bookingCardTitle, { color: colors.textPrimary }]}>Appointment Summary</Text>
           <View style={styles.detailsGrid}>
            {details.map(({ icon, label, value }) => (
-              <View key={label} style={[styles.detailItem, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F1F5F9' }]}>
+              <View key={label} style={[styles.detailItem, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.wash }]}>
                 <View style={styles.detailRow}>
                   <Text style={styles.detailIcon}>{icon}</Text>
                   <View style={styles.detailTexts}>
@@ -104,14 +105,14 @@ const ConfirmationScreen = ({ navigation, route })=>{
          </Text> 
           <View style={[styles.qrContainer, shadows.sm]}>
             {booking?.id ? (
-              <QRCode value={`HEALTHSYNC:${booking.id}`} size={160} backgroundColor="white" color="#1E293B" />
+              <QRCode value={`HEALTHSYNC:${booking.id}`} size={160} backgroundColor="white" color={palette.ink} />
             ) : (
               <View style={[styles.qrPlaceholder, { backgroundColor: colors.backgroundCard }]}>
                 <Text style={[styles.qrPlaceholderText, { color: colors.textMuted }]}>QR Code</Text>
               </View>
             )}
           </View>
-          <View style={[styles.bookingIdRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.03)' : '#F8FAFC' }]}>
+          <View style={[styles.bookingIdRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.03)' : palette.canvas }]}>
             <Text style={[styles.bookingIdLabel, { color: colors.textMuted }]}>Booking ID  </Text>
             <Text style={[styles.bookingIdValue, { color: colors.primary }]}>
              {booking?.id ? String(booking.id).slice(-8).toUpperCase() : 'HEALTHSYNC'}
@@ -120,7 +121,7 @@ const ConfirmationScreen = ({ navigation, route })=>{
         </View>
         <View style={styles.actionsRow}>
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: colors.surface, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0' }]}
+            style={[styles.actionBtn, { backgroundColor: colors.surface, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line }]}
             onPress={handleShare}
             activeOpacity={0.8}
           >
@@ -128,7 +129,7 @@ const ConfirmationScreen = ({ navigation, route })=>{
            <Text style={[styles.actionText, { color: colors.textPrimary }]}>Share Details</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: colors.surface, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#E2E8F0' }]}
+            style={[styles.actionBtn, { backgroundColor: colors.surface, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line }]}
             onPress={() => Alert.alert('Calendar', 'Appointment added to your device calendar.')}
             activeOpacity={0.8}
           >
@@ -152,7 +153,7 @@ const ConfirmationScreen = ({ navigation, route })=>{
           </View>
        </View>
         <TouchableOpacity style={styles.primaryBtn} onPress={handleViewAppointments} activeOpacity={0.85}>
-          <LinearGradient colors={colors.gradientPrimary || ['#00D4AA', '#00B894']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primaryBtnGradient}>
+          <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primaryBtnGradient}>
             <Text style={styles.primaryBtnText}>Go to Appointments</Text>
           </LinearGradient>
         </TouchableOpacity>

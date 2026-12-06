@@ -1,3 +1,4 @@
+import { palette } from '../../../theme/palette';
 
 
 // DoctorCard - last updated by dev team
@@ -152,7 +153,7 @@ const DoctorCard = ({
           </Text>
         </View>
      </View>
-      <View style={[styles.footer, { borderTopColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : colors.divider || '#F1F5F9' }]}>
+      <View style={[styles.footer, { borderTopColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : colors.divider || palette.wash }]}>
         <View style={styles.feeWrapper}>
           <Text style={[styles.feeLabel, { color: colors.textMuted }]}>Consultation Fee</Text>
           <Text style={[styles.feeText, { color: colors.textPrimary }]}>₹{displayFee}</Text>
@@ -170,7 +171,7 @@ const DoctorCard = ({
             activeOpacity={0.85}
           >
             <LinearGradient
-              colors={colors.gradientPrimary || ['#00D4AA', '#00B894']}
+              colors={colors.gradientPrimary || [palette.mint, palette.teal]}
               start={{ x: 0, y: 0 }}
              end={{ x: 1, y: 0 }}
               style={styles.bookBtn}

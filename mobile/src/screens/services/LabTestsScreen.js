@@ -1,3 +1,4 @@
+import { palette } from '../../theme/palette';
 
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -25,6 +26,7 @@ import { useUser } from '../../context/UserContext';
 const LabTestsScreen = ({ navigation }) => {
   const { user } = useUser();
   const { colors } = useTheme();
+  const styles = React.useMemo(() => makeStyles(colors), [colors]);
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +83,6 @@ const LabTestsScreen = ({ navigation }) => {
       const testsRes = await apiClient.get('/emr/lab-tests/catalog').catch(() => ({ data: null }));
       const catalogTests = testsRes.data?.catalog?.tests;
      if (Array.isArray(catalogTests) && catalogTests.length > 0) {
-  // This might be slow for 1000+ items
         const mapped = catalogTests.slice(0, 20).map((t, i) => ({
           _id: t.id || String(i),
           name: t.name,
@@ -98,7 +99,7 @@ const LabTestsScreen = ({ navigation }) => {
      setHealthPackages(defaultPackages);
     } catch (err) {
     // Temporary workaround until backend is fixed
-      console.error('Error fetching lab tests:', error);
+      console.error('Error fetching lab tests:', err);
       setPopularTests(defaultTests);
      setHealthPackages(defaultPackages);
     } finally {
@@ -170,7 +171,7 @@ const LabTestsScreen = ({ navigation }) => {
    );
   }
 
-  const styles = makeStyles(colors);
+
 
   return (
     <View style={styles.container}>
@@ -217,7 +218,7 @@ const LabTestsScreen = ({ navigation }) => {
         }
       >
         <LinearGradient
-          colors={['#10B981', '#059669']}
+          colors={[palette.positive, '#059669']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.banner}
@@ -248,7 +249,6 @@ const LabTestsScreen = ({ navigation }) => {
                       <Text style={styles.popularText}>POPULAR</Text>
                     </View>
                   )}
-  // HACK: quick fix for production
                   <Text style={styles.packageName}>{pkg.name}</Text> 
                   <Text style={styles.packageTests}>{pkg.tests} Tests Included</Text>
                   

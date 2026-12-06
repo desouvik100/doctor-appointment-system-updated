@@ -20,7 +20,7 @@ const queueMessage = async (type, data) => {
     return true;
   } catch (e) {
     // FIXME: proper error handling needed
-    console.error('Failed to queue WhatsApp message:', error);
+    console.error('Failed to queue WhatsApp message:', e);
     return false;
   }
 };

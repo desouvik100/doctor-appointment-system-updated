@@ -32,7 +32,7 @@ const checkAdmin = async () => {
     console.log('✅ Disconnected from MongoDB');
     
   } catch (err) {
-    console.error('❌ Error:', error.message);
+    console.error('❌ Error:', err.message);
     process.exit(1);
   }
 };
