@@ -17,17 +17,10 @@ export const signInWithGoogle = async () => {
       await GoogleSignin.hasPlayServices({  showPlayServicesUpdateDialog: true });
       console.log('✅ Play Services available');
     }
-   try {
-      const isSignedIn = await GoogleSignin.isSignedIn();
-      if (isSignedIn) {
-        console.log('🔵 Already signed in, signing out first...');
-       await GoogleSignin.signOut();
-      }
-    } catch (e) {
-      console.log('🔵 Could not check sign-in status, continuing...');
-    }
-    console.log('🔵 Calling GoogleSignin.signIn()...');
-    const signInResult = await GoogleSignin.signIn();
+    const previousSession = await GoogleSignin.signInSilently();
+    const signInResult = previousSession.type === 'success' && previousSession.data.idToken
+      ? previousSession
+      : await GoogleSignin.signIn();
     if (signInResult.type !== 'success') {
       throw new Error('Sign in cancelled');
     }
@@ -185,8 +178,7 @@ export const configureGoogleSignIn = () => {
 
 export const signOutFromSocialProviders = async () => {
   try {
-    const isSignedIn = await GoogleSignin.isSignedIn();
-    if (isSignedIn) { 
+    if (GoogleSignin.hasPreviousSignIn()) {
       await GoogleSignin.signOut();
     }
   } catch (error) {

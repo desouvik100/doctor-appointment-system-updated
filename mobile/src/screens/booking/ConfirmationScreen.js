@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
+import { useUser } from '../../context/UserContext';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { shadows } from '../../theme/shadows';
@@ -14,6 +15,9 @@ import { shadows } from '../../theme/shadows';
 const ConfirmationScreen = ({ navigation, route })=>{
   const { colors, isDarkMode } = useTheme();
   const { booking } = route.params || {};
+
+  const { setBookingDraft } = useUser();
+  React.useEffect(() => { setBookingDraft(null); }, [setBookingDraft]);
 
   let scaleAnim = React.useRef(new Animated.Value(0)).current;
 

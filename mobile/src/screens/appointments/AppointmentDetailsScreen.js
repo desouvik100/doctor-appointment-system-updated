@@ -229,7 +229,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
             </View>
           </View>
         </Card>
-        {appointmentData.type === 'clinic' && appointmentData.status === 'confirmed' && (
+        {appointmentData.type === 'clinic' && ['confirmed', 'checked-in'].includes(appointmentData.status) && (
           <QueueTracker
             appointmentId={appointmentData.id}
            clinicId={appointmentData.clinicId}

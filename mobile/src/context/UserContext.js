@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearAuthTokens, setAuthFailureCallback } from '../services/api/apiClient';
+import { signOutFromSocialProviders } from '../services/socialAuthService';
 import biometricService from '../services/biometricService';
 import { resetToRoute } from '../navigation/navigationRef';
 import { ToastInstance } from '../components/common/Toast';
@@ -20,6 +21,7 @@ export const useUser = () => {
 
 export const UserProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [bookingDraft, setBookingDraft] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,11 +56,13 @@ export const UserProvider = ({ children }) => {
 
   const logout = async () => {
     try {
+      setBookingDraft(null);
       setUser(null); 
       await clearAuthTokens();
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('token');
-      await AsyncStorage.removeItem('userData');
+      await AsyncStorage.removeItem('userData');
+      await signOutFromSocialProviders();
       const keys = await AsyncStorage.getAllKeys();
       const keysToRemove = keys.filter(key => 
         key.startsWith('cache_') || 
@@ -114,6 +118,8 @@ export const UserProvider = ({ children }) => {
     <UserContext.Provider
       value={{
         user,
+        bookingDraft,
+        setBookingDraft,
         loading,
         login,
         logout,

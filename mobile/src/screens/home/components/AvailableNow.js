@@ -1,3 +1,4 @@
+import { formatDoctorFee } from '../../../utils/doctorFee';
 
 
 import React, { useState, useEffect } from 'react';
@@ -19,41 +20,6 @@ import { shadows } from '../../../theme/shadows';
 import Avatar from '../../../components/common/Avatar';
 import { searchDoctors } from '../../../services/api/doctorService';
 
-const FALLBACK_AVAILABLE = [
-  { 
-    _id: 'avail_1',
-    name: 'Dr. Sarah Wilson',
-    specialty: 'Cardiologist',
-    rating: 4.9,
-    experience: 12,
-    distance: '1.2 km',
-    nextSlot: 'Today, 3:00 PM',
-    fee: 150,
-   photo: null,
-  },
-  {
-    _id: 'avail_2',
-    name: 'Dr. Michael Chen',
-    specialty: 'General Physician',
-    rating: 4.8,
-    experience: 8,
-    distance: '2.4 km',
-    nextSlot: 'Today, 4:15 PM',
-    fee: 80,
-    photo: null,
-  }, 
-  {
-    _id: 'avail_3',
-    name: 'Dr. Emily Parker',
-    specialty: 'Dermatologist',
-    rating: 4.7,
-    experience: 10,
-    distance: '3.1 km',
-    nextSlot: 'Today, 5:00 PM',
-   fee: 120,
-    photo: null,
-  },
-]
 
 const OnlineIndicator = ()=>{
   const { colors } = useTheme();
@@ -141,7 +107,7 @@ const AvailableDoctorCard = ({ doc, index }) => {
             <View style={[styles.onlineBadge, { backgroundColor: colors.success + '15' }]}>
               <Text style={[styles.onlineBadgeText, { color: colors.success }]}>Online Now</Text>
             </View>
-            <Text style={[styles.expLabel, { color: colors.textMuted }]}>{doc.experience || doc.yearsOfExperience || 8} yrs exp</Text>
+            <Text style={[styles.expLabel, { color: colors.textMuted }]}>{doc.yearsOfExperience != null ? `${doc.yearsOfExperience} yrs exp` : ''}</Text>
           </View>
         </View>
 
@@ -150,24 +116,24 @@ const AvailableDoctorCard = ({ doc, index }) => {
             {doc.name}
           </Text>
           <Text style={[styles.docSpec, { color: colors.textMuted }]} numberOfLines={1}>
-            {doc.specialty || doc.specialization || 'General Practitioner'}
+            {doc.specialty || doc.specialization || 'Specialty unavailable'}
           </Text>
         </View>
 
         <View style={styles.distanceRatingRow}>
-          <Text style={[styles.locationText, { color: colors.textMuted }]}>🕒 {doc.nextSlot || 'Available Today'}</Text>
+          <Text style={[styles.locationText, { color: colors.textMuted }]}>🕒 {doc.nextSlot || 'Check availability'}</Text>
           <View style={styles.ratingContainer}>
             <Text style={styles.star}>⭐</Text>
-            <Text style={[styles.ratingVal, { color: colors.textPrimary }]}>{doc.rating || '4.8'}</Text>
+            <Text style={[styles.ratingVal, { color: colors.textPrimary }]}>{doc.rating ?? '—'}</Text>
           </View>
         </View>
 
         <View style={styles.footer}>
           <Text style={[styles.feeVal, { color: colors.primary }]}>
-            ₹{doc.fee || doc.consultationFee || 500} <Text style={[styles.feeSub, { color: colors.textMuted }]}>/ consult</Text>
+            {formatDoctorFee(doc)} <Text style={[styles.feeSub, { color: colors.textMuted }]}>/ consult</Text>
           </Text>
           <View style={[styles.bookPill, { backgroundColor: colors.primary }]}>
-            <Text style={styles.bookText}>Book Now</Text>
+            <Text style={styles.bookText}>View doctor</Text>
           </View>
         </View>
       </TouchableOpacity>
@@ -183,23 +149,14 @@ const AvailableNow = () => {
     searchDoctors({ availability: 'today' })
       .then(res => {
         const list = res?.doctors || res?.data || res || [];
-        if (list.length > 0) {
-  // This might be slow for 1000+ items
-          setAvailableDocs(list.slice(0, 5).map((doc, idx) => ({
-            ...doc,
-            distance: doc.distance ? `${doc.distance.toFixed(1)} km` : `${(1 + idx * 0.7).toFixed(1)} km`,
-            experience: doc.experience || doc.yearsOfExperience || 10,
-            fee: doc.consultationFee || doc.fee || 500,
-            nextSlot: doc.nextSlot || 'Today, 3:00 PM',
-          })));
-        } else {
-          setAvailableDocs(FALLBACK_AVAILABLE);
-        }
+        setAvailableDocs(Array.isArray(list) ? list.filter(doc => doc?.isOnline === true).slice(0, 5) : []);
       })
       .catch(() => {
-        setAvailableDocs(FALLBACK_AVAILABLE);
+        setAvailableDocs([]);
       });
   }, []);
+
+  if (!availableDocs.length) return null;
 
   return (
     <View style={styles.container}>
