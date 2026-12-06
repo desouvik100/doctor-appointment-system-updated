@@ -87,7 +87,7 @@ export const getRefreshToken = () => readSecret(REFRESH_TOKEN_KEY);
 export const saveAuthToken = async (token) => {
   await saveSecret(TOKEN_KEY, token);
   try {
-    const { default: socketManager } = await import('./socketManager');
+    const socketManager = require('./socketManager').default;
     socketManager.updateToken?.(token);
   } catch (error) {
     devError('Socket credential update failed', error.message);
@@ -125,7 +125,9 @@ const refreshAuthToken = () => {
   if (!renewal) {
     renewal = (async () => {
       const refreshToken = await getRefreshToken();
-      if (!refreshToken) throw new Error('No refresh credential available');
+      if (!refreshToken) {
+        throw Object.assign(new Error('Session expired. Please sign in again.'), { code: 'NO_REFRESH_TOKEN' });
+      }
       const { data } = await axios.post(`${API_URL}/auth/token/refresh`, { refreshToken }, { timeout: 10000 });
       await saveRefreshToken(data.refreshToken);
       await saveAuthToken(data.accessToken);
@@ -163,6 +165,20 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    const isAuthEndpoint = /^\/?(?:auth|otp)(?:\/|$)/.test(originalRequest?.url || '');
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
+      originalRequest._retry = true;
+      try {
+        await refreshAuthToken();
+        return apiClient(originalRequest);
+      } catch (refreshError) {
+        if (refreshError.code === 'NO_REFRESH_TOKEN' || refreshError.response?.status === 401) {
+          await clearAuthTokens();
+          authFailureCallback?.('Session expired. Please sign in again.');
+        }
+        return Promise.reject(transformError(refreshError));
+      }
+    }
    if (__DEV__) {
      const isNetworkErr = !error.response && error.request;
       if (isNetworkErr) {
@@ -174,18 +190,6 @@ apiClient.interceptors.response.use(
           `❌ [API] ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url} - ${error.response?.status || 'NETWORK ERROR'}`,
           error.response?.data?.message || error.message
         );
-      }
-    }
-    const isAuthEndpoint = /^\/?(?:auth|otp)(?:\/|$)/.test(originalRequest?.url || '');
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
-      originalRequest._retry = true;
-      try {
-        await refreshAuthToken();
-        return apiClient(originalRequest);
-      } catch (refreshError) {
-        await clearAuthTokens();
-        authFailureCallback?.('Session expired. Please sign in again.');
-        return Promise.reject(transformError(refreshError));
       }
     }
     return Promise.reject(transformError(error));

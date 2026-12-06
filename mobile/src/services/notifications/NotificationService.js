@@ -102,18 +102,14 @@ class NotificationService {
         const devicePushToken = await Notifications.getDevicePushTokenAsync();
         if (devicePushToken?.data) {
           const token = String(devicePushToken.data);
-          console.log('Push token obtained:', `${token.substring(0, 20)}...`);
           return token;
         }
       }
 
-      const mockToken = `mock-fcm-${Platform.OS}-${Date.now()}`;
-      console.log('Using mock FCM token:', mockToken);
-      return mockToken;
+      return null;
     } catch (error) {
-      const fallbackToken = `mock-fcm-${Platform.OS}-${Date.now()}`;
-      console.log('Using fallback mock FCM token:', error?.message || fallbackToken);
-      return fallbackToken;
+      console.log('Push token unavailable:', error?.message);
+      return null;
     }
   }
 
@@ -157,7 +153,12 @@ class NotificationService {
 
   async registerDeviceAfterLogin(userId) {
     try {
+      if (this.useMockMode) return;
       const token = this.fcmToken || (await AsyncStorage.getItem('fcmToken'));
+      if (token?.startsWith('mock-fcm-')) {
+        await AsyncStorage.removeItem('fcmToken');
+        return;
+      }
       if (!token) {
         console.log('No FCM token available for registration');
         return;
