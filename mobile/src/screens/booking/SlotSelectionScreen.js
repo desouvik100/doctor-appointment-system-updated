@@ -160,7 +160,7 @@ const SlotCell = React.memo(({ timeStr, isBooked, isSelected, onSelect }) => {
 
 const SlotSelectionScreen = ({ navigation, route }) => {
   const { doctor, doctorId: routeDoctorId } = route.params || {};
-  const { user } = useUser();
+  const { user, setBookingDraft } = useUser();
   const { colors, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -243,6 +243,12 @@ const SlotSelectionScreen = ({ navigation, route }) => {
 
   const activeDoc = currentDoctor || doctor;
   const doctorId = activeDoc?._id || activeDoc?.id || routeDoctorId || route.params?.doctorId;
+
+  useEffect(() => {
+    if (doctorId && user) {
+      setBookingDraft({ doctorId, consultationType, preselectedDate: selectedDate });
+    }
+  }, [doctorId, consultationType, selectedDate, user, setBookingDraft]);
 
   const commonSymptoms = [
     'Fever', 'Cold & Cough', 'Headache', 'Body Pain',

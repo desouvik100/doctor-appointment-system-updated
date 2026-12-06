@@ -1,3 +1,4 @@
+import { formatDoctorFee } from '../../../utils/doctorFee';
 
 
 // NearbyDoctors - last updated by dev team
@@ -29,38 +30,6 @@ import { shadows } from '../../../theme/shadows';
 import Avatar from '../../../components/common/Avatar';
 import { getNearbyDoctors } from '../../../services/api/doctorService';
 
-const FALLBACK_NEARBY = [
-  {
-    _id: 'nearby_1',
-    name: 'Dr. Sarah Wilson',
-    specialty: 'Cardiologist',
-    rating: 4.9,
-    distance: '1.2 km',
-    nextSlot: 'Today, 3:00 PM',
-    fee: 150,
-    photo: null,
-  },
-  {
-    _id: 'nearby_2', 
-    name: 'Dr. Michael Chen',
-    specialty: 'General Physician',
-    rating: 4.8,
-    distance: '2.4 km',
-    nextSlot: 'Tomorrow, 10:00 AM',
-    fee: 80,
-    photo: null,
-  },
-  {
-    _id: 'nearby_3',
-    name: 'Dr. Emily Parker',
-    specialty: 'Dermatologist',
-    rating: 4.7,
-    distance: '3.1 km',
-    nextSlot: 'Dec 30, 2:00 PM',
-    fee: 120,
-    photo: null,
-  },
-]
 
 let SkeletonCard = () => {
   const { colors, isDarkMode } = useTheme();
@@ -138,7 +107,7 @@ const DoctorCard = ({ doc, index }) => {
          <Avatar name={doc.name} size="medium" imageUrl={doc.photo || doc.profilePhoto} />
           <View style={styles.ratingBadge}>
             <Text style={styles.starText}>⭐</Text>
-            <Text style={[styles.ratingText, { color: colors.textPrimary }]}>{doc.rating || '4.8'}</Text>
+            <Text style={[styles.ratingText, { color: colors.textPrimary }]}>{doc.rating ?? '—'}</Text>
           </View>
         </View>
 
@@ -147,17 +116,17 @@ const DoctorCard = ({ doc, index }) => {
             {doc.name}
           </Text>
           <Text style={[styles.docSpec, { color: colors.textMuted }]} numberOfLines={1}>
-            {doc.specialty || doc.specialization || 'General Practitioner'}
+            {doc.specialty || doc.specialization || 'Specialty unavailable'}
           </Text>
 
           <View style={styles.detailRow}>
-            <Text style={[styles.detailLabel, { color: colors.textMuted }]}>📍 {doc.distance || '1.5 km'}</Text>
-            <Text style={[styles.detailLabel, { color: colors.textMuted }]}>💵 ₹{doc.fee || doc.consultationFee || 500}</Text>
+            <Text style={[styles.detailLabel, { color: colors.textMuted }]}>📍 {Number.isFinite(doc.distance) ? `${doc.distance.toFixed(1)} km` : 'Distance unavailable'}</Text>
+            <Text style={[styles.detailLabel, { color: colors.textMuted }]}>💵 {formatDoctorFee(doc)}</Text>
           </View>
 
           <View style={[styles.slotBadge, { backgroundColor: colors.primary + '12' }]}>
             <Text style={[styles.slotText, { color: colors.primary }]} numberOfLines={1}>
-              🕒 {doc.nextSlot || 'Available Today'}
+              🕒 {doc.nextSlot || 'Check availability'}
             </Text>
           </View>
         </View>
@@ -173,26 +142,19 @@ const NearbyDoctors = () => {
 
   const fetchNearby = useCallback(async () => {
     setLoading(true);
-    let coords = { latitude: 28.6139, longitude: 77.2090 }; 
+    const clearNearby = () => {
+      setDoctors([]);
+      setLoading(false);
+    };
 
     const retrieveDoctors = async (lat, lng) => {
       try {
         const res = await getNearbyDoctors(lat, lng, 15);
         const list = res?.doctors || res?.data || res || [];
-        if (list.length > 0) {
-
-          setDoctors(list.map((d, i) => ({
-            ...d,
-            distance: d.distance ? `${d.distance.toFixed(1)} km` : `${(1 + i * 0.8).toFixed(1)} km`,
-            nextSlot: d.nextSlot || 'Available Today',
-            fee: d.consultationFee || d.fee || 500,
-          })));
-        } else {
-          setDoctors(FALLBACK_NEARBY);
-        }
+        setDoctors(Array.isArray(list) ? list : []);
       } catch (err) {
     // Temporary workaround until backend is fixed
-        setDoctors(FALLBACK_NEARBY);
+        setDoctors([]);
       } finally {
         setLoading(false)
       }
@@ -208,19 +170,19 @@ const NearbyDoctors = () => {
             (pos) => {
               retrieveDoctors(pos.coords.latitude, pos.coords.longitude);
             },
-            () => retrieveDoctors(coords.latitude, coords.longitude),
+            clearNearby,
             { timeout: 15000, maximumAge: 10000 }
          );
        } else {
-          retrieveDoctors(coords.latitude, coords.longitude);
+          clearNearby();
         }
       } catch {
-        retrieveDoctors(coords.latitude, coords.longitude);
+        clearNearby();
       }
     } else { 
      Geolocation.getCurrentPosition(
        (pos) => retrieveDoctors(pos.coords.latitude, pos.coords.longitude),
-        () => retrieveDoctors(coords.latitude, coords.longitude),
+        clearNearby,
         { timeout: 15000, maximumAge: 10000 }
       );
     }

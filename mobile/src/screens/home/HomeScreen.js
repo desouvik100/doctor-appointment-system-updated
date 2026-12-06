@@ -18,19 +18,17 @@ import { useFocusEffect } from '@react-navigation/native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { shadows } from '../../theme/shadows';
+import { formatDoctorFee } from '../../utils/doctorFee';
 import Avatar from '../../components/common/Avatar';
 import { useUser } from '../../context/UserContext'
 import { useTheme } from '../../context/ThemeContext';
 import {
-  UpcomingAppointments,
   WalletSummary,
   LocationDisplay,
   QuickBookActions,
-  LiveQueueStatus,
   AvailableNow,
   SecondaryServices,
   TrendingSpecialties,
-  ContinueJourney,
   NearbyDoctors,
 } from './components';
 import { getUpcomingAppointments } from '../../services/api/appointmentService';
@@ -40,7 +38,7 @@ import { useSocket, SOCKET_EVENTS } from '../../context/SocketContext';
 import { devError, isValid } from '../../utils/errorHandler';
 
 const HomeScreen = ({ navigation })=>{
-  const { user } = useUser();
+  const { user, bookingDraft } = useUser();
   const { colors, isDarkMode } = useTheme();
   const { subscribe, isConnected } = useSocket();
   let insets = useSafeAreaInsets();
@@ -48,31 +46,6 @@ const HomeScreen = ({ navigation })=>{
   const [refreshing, setRefreshing] = useState(false)
   const [recommendedDoctors, setRecommendedDoctors] = useState([]);
   const [loadedSections, setLoadedSections] = useState(1);
-  const [pendingJourneys, setPendingJourneys] = useState([
-    { 
-      id: 'booking',
-      type: 'Pending booking',
-      title: 'Complete Booking',
-      description: 'Dr. Sarah Wilson - Cardiologist',
-     cta: 'Resume',
-      icon: '🩺',
-      color: '#00D4AA',
-      screen: 'DoctorSearch',
-      params: { query: 'Sarah Wilson' }
-    },
-    {
-      id: 'payment',
-      type: 'Pending payment',
-      title: 'Pay Consultation Fee',
-      description: 'Dr. Michael Chen - ₹150.00',
-      cta: 'Pay Now',
-      icon: '💳',
-      color: '#6C5CE7',
-      screen: 'Wallet',
-      params: { action: 'pay' }
-    }
-  ]);
-
   const [dashboardData, setDashboardData] = useState({
     appointments: [],
    walletBalance: 0,
@@ -122,6 +95,8 @@ const HomeScreen = ({ navigation })=>{
         doctorName: app.doctor?.name || 'Unknown Doctor',
        doctorPhoto: app.doctor?.photo || app.doctor?.profilePhoto || null,
         specialty: app.doctor?.specialization || 'General',
+        status: app.status,
+        queueNumber: app.queueNumber,
         dateTime: app.date || app.appointmentDate,
         type: app.type || 'video',
       }));
@@ -133,49 +108,19 @@ const HomeScreen = ({ navigation })=>{
         loyaltyPoints: loyaltyData.points || 280,
       }));
 
-     if (parsedAppointments.length > 0) {
-        setDashboardData(prev => ({
-          ...prev,
-          activeQueue: {
-            userPosition: 3,
-            estimatedWaitMinutes: 15,
-            isYourTurn: false,
-            status: 'waiting',
-         }
-        }));
-      }
-      
-      setRecommendedDoctors(docsRaw.length > 0 ? docsRaw : [
-        { _id: '1', name: 'Dr. Ananya Sharma', specialization: 'Cardiology', profilePhoto: null, rating: 4.9, consultationFee: 600, yearsOfExperience: 14, distance: '1.2 km' },
-        { _id: '2', name: 'Dr. Rohan Mehra', specialization: 'Dermatology', profilePhoto: null, rating: 4.8, consultationFee: 500, yearsOfExperience: 10, distance: '2.5 km' },
-        { _id: '3', name: 'Dr. Priya Nair', specialization: 'Pediatrics', profilePhoto: null, rating: 4.7, consultationFee: 400, yearsOfExperience: 8, distance: '3.8 km' },
-      ])
+      setRecommendedDoctors(docsRaw.filter(doc => doc && (doc._id || doc.id)));
     } catch (e) { devError('Dashboard fetch error:', e?.message); }
     finally { setRefreshing(false); }
   }, [user?.id])
 
-  useEffect(() => { fetchDashboardData(); }, [fetchDashboardData]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!isValid(user?.id)) return
-      getBalance()
-        .then(res => {
-          setDashboardData(prev => ({ ...prev, walletBalance: res?.balance || 0 }));
-        })
-        .catch(() => {});
-    }, [user?.id])
-  );
+  useFocusEffect(useCallback(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]));
 
   useEffect(() => {
     if (!isConnected) return
     const u1 = subscribe(SOCKET_EVENTS.APPOINTMENT_CREATED, (data) => { 
-      if (data.appointment) {
-       setDashboardData(prev => ({
-          ...prev,
-          appointments: [{ id: data.appointment._id, doctorName: data.appointment.doctor?.name || 'Unknown', specialty: data.appointment.doctor?.specialization || 'General', dateTime: data.appointment.date, type: data.appointment.type || 'video' }, ...prev.appointments],
-        }));
-      }
+      if (data.appointment) fetchDashboardData();
     });
     const u2 = subscribe(SOCKET_EVENTS.APPOINTMENT_CANCELLED, (data) => {
       const id = data.appointmentId || data.appointment?._id;
@@ -191,7 +136,7 @@ const HomeScreen = ({ navigation })=>{
      setDashboardData(prev => ({ ...prev, activeQueue: { ...prev.activeQueue, ...data, isYourTurn: true } }));
     });
     return () => { u1(); u2(); u3(); u4(); u5(); };
-  }, [isConnected, subscribe]);
+  }, [isConnected, subscribe, fetchDashboardData]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -200,35 +145,20 @@ const HomeScreen = ({ navigation })=>{
 
   const firstName = user?.name?.split(' ')[0] || 'there';
 
-  const hasLiveQueue = dashboardData.activeQueue && 
-    (dashboardData.activeQueue.status === 'waiting' || dashboardData.activeQueue.status === 'active' || dashboardData.activeQueue.isYourTurn) &&
-    dashboardData.appointments.length > 0;
-  
-  const pendingBooking = pendingJourneys.find(j => j.id === 'booking');
-  const pendingPayment = pendingJourneys.find(j => j.id === 'payment');
+  const queue = dashboardData.appointments.find(appointment =>
+    appointment.status === 'checked-in' ||
+    (appointment.id === dashboardData.activeQueue?.appointmentId &&
+      (dashboardData.activeQueue.isYourTurn || ['active', 'waiting'].includes(dashboardData.activeQueue.status)))
+  );
+  const actionLabel = queue
+    ? (queue.queueNumber != null ? `View queue · Token ${queue.queueNumber}` : 'View queue')
+    : bookingDraft ? 'Continue booking' : 'Find a doctor';
 
-  let homeState = 'D'; 
-  if (hasLiveQueue) {
-    homeState = 'A'
-  } else if (pendingBooking) {
-    homeState = 'B'
-  } else if (pendingPayment) {
-    homeState = 'C';
-  }
-
-  const getGreetingCTA = () => {
-    switch (homeState) {
-      case 'A':
-        return 'Your consultation is ready. Track your live queue position below.'
-      case 'B':
-        return 'Finish your incomplete booking. Resume slot selection now.';
-      case 'C':
-        return 'Appointment slot reserved. Complete payment to secure booking.';
-      case 'D':
-      default:
-        return 'Need a doctor today? Find nearby clinics and book in 10 seconds.';
-    }
-  }
+  const openPrimaryAction = () => {
+    if (queue) navigation.navigate('AppointmentDetails', { appointmentId: queue.id });
+    else if (bookingDraft) navigation.navigate('SlotSelection', bookingDraft);
+    else navigation.navigate('DoctorSearch');
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -275,9 +205,7 @@ const HomeScreen = ({ navigation })=>{
             <Text style={[styles.heroName, { color: colors.textPrimary }]}>
              {firstName}
             </Text>
-            <Text style={[styles.heroCTA, { color: colors.textSecondary }]}>
-              {getGreetingCTA()}
-            </Text>
+
           </View>
           <View style={styles.headerActions}>
             <TouchableOpacity 
@@ -318,52 +246,25 @@ const HomeScreen = ({ navigation })=>{
                 ...shadows.sm,
               }
             ]}
-            onPress={() => navigation.navigate('DoctorSearch')}
+            onPress={openPrimaryAction}
+            accessibilityRole="button"
             activeOpacity={0.9}
           >
-            <Text style={[styles.searchIcon, { color: colors.textMuted }]}>🔍</Text>
-            <Text style={[styles.searchPlaceholder, { color: colors.textMuted }]}>Search doctors, specialities, symptoms...</Text>
+            <Text style={[styles.searchIcon, { color: colors.textMuted }]}>{queue ? '🎫' : bookingDraft ? '📅' : '🔍'}</Text>
+            <Text style={[styles.searchPlaceholder, { color: colors.textPrimary }]}>{actionLabel}</Text>
           </TouchableOpacity>
           <LocationDisplay compact />
         </View>
 
         <View style={styles.body}>
 
-          {homeState === 'A' && (
-            <LiveQueueStatus 
-              appointments={dashboardData.appointments} 
-              activeQueue={dashboardData.activeQueue} 
-            />
-         )}
-
-          {(homeState === 'B' || homeState === 'C') && (
-            <ContinueJourney items={pendingJourneys} />
-          )}
-
           <QuickBookActions />
-
-          {loadedSections >= 2 && (
-            <>
-
-              {homeState !== 'A' && (
-                <LiveQueueStatus 
-                  appointments={dashboardData.appointments} 
-                  activeQueue={dashboardData.activeQueue} 
-                />
-              )}
-
-              {homeState === 'D' && (
-                <ContinueJourney items={pendingJourneys} />
-              )}
-
-              <AvailableNow />
-            </>
-          )}
+          {loadedSections >= 2 && <AvailableNow />}
 
           {loadedSections >= 3 && (
             <>
 
-              <View style={styles.recommendedSection}>
+              {recommendedDoctors.length > 0 && <View style={styles.recommendedSection}>
                 <View style={styles.sectionHeader}>
                   <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Recommended Doctors</Text>
                   <TouchableOpacity onPress={() => navigation.navigate('DoctorSearch')} activeOpacity={0.7}>
@@ -374,7 +275,7 @@ const HomeScreen = ({ navigation })=>{
                   {recommendedDoctors.map((doc, idx) => (
                     <Animated.View 
                       entering={FadeInDown.delay(idx * 80)} 
-                      key={doc._id}
+                      key={doc._id || doc.id}
                     >
                       <TouchableOpacity
                         style={[
@@ -385,50 +286,43 @@ const HomeScreen = ({ navigation })=>{
                             ...shadows.sm,
                           }
                         ]}
-                        onPress={() => {
-                          const id = doc._id || doc.id || '';
-
-                          if (!id || id.length < 20) {
-                            navigation.navigate('DoctorSearch');
-                            return;
-                          }
-                          navigation.navigate('DoctorProfile', { doctor: doc, doctorId: id });
-                        }}
+                        accessibilityRole="button"
+                        onPress={() => navigation.navigate('DoctorProfile', { doctor: doc, doctorId: doc._id || doc.id })}
                         activeOpacity={0.85}
                       >
                         <View style={styles.docCardHeader}>
                           <Avatar name={doc.name} size="large" imageUrl={doc.profilePhoto} />
-                          <View style={styles.docRatingRow}>
+                          {doc.rating > 0 && <View style={styles.docRatingRow}>
                             <Text style={styles.starText}>⭐</Text>
-                            <Text style={[styles.ratingText, { color: colors.textPrimary }]}>{doc.rating || '4.8'}</Text>
-                          </View>
+                            <Text style={[styles.ratingText, { color: colors.textPrimary }]}>{doc.rating}</Text>
+                          </View>}
                         </View>
                         
                         <View style={styles.docCardContent}>
-                          <Text style={[styles.recDocName, { color: colors.textPrimary }]} numberOfLines={1}>
+                          <Text style={[styles.recDocName, { color: colors.textPrimary }]}>
                             {doc.name}
                           </Text>
-                          <Text style={[styles.recDocSpec, { color: colors.textMuted }]} numberOfLines={1}>
-                            {doc.specialization || doc.specialty || 'General Practitioner'}
+                          <Text style={[styles.recDocSpec, { color: colors.textMuted }]}>
+                            {doc.specialization || doc.specialty || 'Specialty unavailable'}
                           </Text>
                           <Text style={[styles.recDocExp, { color: colors.textMuted }]}>
-                            {doc.yearsOfExperience || 10} yrs exp • {doc.distance || '1.5 km'}
+                            {[doc.consultationSettings?.inClinicConsultationEnabled && 'In clinic', doc.consultationSettings?.virtualConsultationEnabled && 'Video'].filter(Boolean).join(' · ')}
                           </Text>
                         </View>
 
                         <View style={styles.docCardFooter}>
                           <Text style={[styles.docFee, { color: colors.primary }]}>
-                            ₹{doc.consultationFee || doc.fee || 500}
+                            {formatDoctorFee(doc)}
                           </Text>
                           <View style={[styles.bookBadge, { backgroundColor: colors.primary }]}>
-                            <Text style={styles.bookBadgeText}>Book</Text>
+                            <Text style={styles.bookBadgeText}>View doctor</Text>
                           </View>
                         </View>
                       </TouchableOpacity>
                    </Animated.View>
                   ))}
                 </ScrollView>
-              </View>
+              </View>}
 
               <NearbyDoctors />
 
@@ -539,7 +433,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   searchIcon: { fontSize: 15, marginRight: spacing.md },
-  searchPlaceholder: { flex: 1, ...typography.bodyMedium, opacity: 0.6, fontSize: 12.5 },
+  searchPlaceholder: { flex: 1, ...typography.bodyMedium, fontWeight: '700', fontSize: 16 },
 
   body: { 
     paddingHorizontal: spacing.lg,
@@ -569,11 +463,11 @@ const styles = StyleSheet.create({
   },
 
   doctorCard: {
-    width: 155,
+    width: 190,
     borderRadius: borderRadius.lg,
     borderWidth: 1,
     padding: spacing.md,
-    height: 185,
+    minHeight: 185,
     justifyContent: 'space-between',
   },
   docCardHeader: {
@@ -607,15 +501,17 @@ const styles = StyleSheet.create({
   },
   recDocSpec: {
     ...typography.labelSmall,
-    fontSize: 9.5,
+    fontSize: 13,
     marginTop: 1,
   },
   recDocExp: {
-    fontSize: 8.5,
+    fontSize: 12,
    fontWeight: '600',
     marginTop: 3,
   },
   docCardFooter: {
+    flexWrap: 'wrap',
+    gap: 4,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -634,7 +530,7 @@ const styles = StyleSheet.create({
   },
   bookBadgeText: {
     color: '#FFFFFF',
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '800',
   },
 });
