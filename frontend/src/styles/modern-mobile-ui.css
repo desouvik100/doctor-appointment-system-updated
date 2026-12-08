@@ -1481,7 +1481,7 @@ html[data-theme="dark"] .m-glass {
   .auth-premium input[type="tel"],
   .auth-premium .input-premium {
     width: 100% !important;
-    padding: 16px 16px 16px 48px !important;
+    padding: 16px 16px 16px 52px !important;
     font-size: 16px !important;
     border: 1.5px solid var(--m-border) !important;
     border-radius: var(--m-radius-md) !important;
@@ -1503,15 +1503,19 @@ html[data-theme="dark"] .m-glass {
   }
   
   /* Fix input icons */
-  .auth-premium .input-group-premium i,
+  .auth-premium .input-group-premium > i,
   .auth-premium .input-icon {
     position: absolute;
     left: 16px;
     top: 50%;
     transform: translateY(-50%);
+    width: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: var(--m-text-tertiary);
-    font-size: 18px;
-    z-index: 1;
+    font-size: 16px;
+    z-index: 2;
     pointer-events: none;
   }
   

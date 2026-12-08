@@ -1,7 +1,7 @@
 import authState from '../api/sessionStorage';
 // frontend/src/components/AuthPremium.js
 // Premium SaaS Auth Page - Stripe/Notion inspired
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "../api/config";
 import toast from 'react-hot-toast';
 import '../styles/premium-saas.css';
@@ -175,18 +175,26 @@ function AuthPremium({ onLogin, onBack }) {
   // Google script loading state
   const [googleScriptLoaded, setGoogleScriptLoaded] = useState(false);
   const [googleScriptError, setGoogleScriptError] = useState(null);
-  const [isNativeMobile, setIsNativeMobile] = useState(false);
+  const [googleButtonReady, setGoogleButtonReady] = useState(false);
+  const googleButtonRef = useRef(null);
+  const tokenClientRef = useRef(null);
+  const submitGoogleAuthRef = useRef(null);
 
   // Check if running on native mobile
   useEffect(() => {
-    setIsNativeMobile(false); // Web-only app
+    // Web-only app
   }, []);
 
   // Load Google Sign-In script
   useEffect(() => {
+    let checkLoaded = null;
+    let loadTimeout = null;
+
+    const isGoogleReady = () => Boolean(window.google?.accounts?.id || window.google?.accounts?.oauth2);
+
     const loadGoogleScript = () => {
       // Check if already loaded
-      if (window.google?.accounts?.oauth2) {
+      if (isGoogleReady()) {
         console.log('✅ Google Sign-In already available');
         setGoogleScriptLoaded(true);
         return;
@@ -194,24 +202,24 @@ function AuthPremium({ onLogin, onBack }) {
 
       if (document.getElementById('google-signin-script')) {
         // Script tag exists, wait for it to load
-        const checkLoaded = setInterval(() => {
-          if (window.google?.accounts?.oauth2) {
+        checkLoaded = setInterval(() => {
+          if (isGoogleReady()) {
             console.log('✅ Google Sign-In script loaded (delayed)');
             setGoogleScriptLoaded(true);
             clearInterval(checkLoaded);
           }
         }, 100);
         // Timeout after 10 seconds
-        setTimeout(() => {
+        loadTimeout = setTimeout(() => {
           clearInterval(checkLoaded);
-          if (!window.google?.accounts?.oauth2) {
+          if (!isGoogleReady()) {
             console.error('❌ Google Sign-In script timeout');
             setGoogleScriptError('Google Sign-In failed to load. Please refresh the page.');
           }
         }, 10000);
         return;
       }
-      
+
       const script = document.createElement('script');
       script.id = 'google-signin-script';
       script.src = 'https://accounts.google.com/gsi/client';
@@ -219,15 +227,14 @@ function AuthPremium({ onLogin, onBack }) {
       script.defer = true;
       script.onload = () => {
         console.log('✅ Google Sign-In script loaded');
-        // Give it a moment to initialize
         setTimeout(() => {
-          if (window.google?.accounts?.oauth2) {
+          if (isGoogleReady()) {
             setGoogleScriptLoaded(true);
           } else {
             console.error('❌ Google Sign-In not initialized after script load');
             setGoogleScriptError('Google Sign-In initialization failed.');
           }
-        }, 500);
+        }, 250);
       };
       script.onerror = (error) => {
         console.error('❌ Failed to load Google Sign-In script:', error);
@@ -235,105 +242,150 @@ function AuthPremium({ onLogin, onBack }) {
       };
       document.body.appendChild(script);
     };
-    
+
     if (GOOGLE_CLIENT_ID) {
       loadGoogleScript();
     } else {
       // Silently set error - Google Sign-In will be disabled
       setGoogleScriptError('Google Sign-In not configured.');
     }
+
+    return () => {
+      if (checkLoaded) clearInterval(checkLoaded);
+      if (loadTimeout) clearTimeout(loadTimeout);
+    };
   }, []);
 
-  // Handle Google Sign-In using OAuth2 popup (web)
+  // Pre-initialize Google Identity Services (ID button + OAuth2 fallback)
+  useEffect(() => {
+    if (!googleScriptLoaded || !GOOGLE_CLIENT_ID) return;
+
+    if (window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: async (credentialResponse) => {
+            if (credentialResponse?.credential) {
+              await submitGoogleAuthRef.current?.({ idToken: credentialResponse.credential });
+            } else {
+              toast.error('Google Sign-In did not return a credential.');
+              setSocialLoading(null);
+            }
+          },
+          use_fedcm_for_prompt: true,
+          context: isLogin ? 'signin' : 'signup'
+        });
+
+        if (googleButtonRef.current) {
+          googleButtonRef.current.innerHTML = '';
+          const containerWidth = googleButtonRef.current.parentElement?.clientWidth || 360;
+          const buttonWidth = Math.max(240, Math.min(400, Math.floor(containerWidth)));
+          window.google.accounts.id.renderButton(googleButtonRef.current, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            text: 'continue_with',
+            shape: 'rectangular',
+            width: buttonWidth,
+            logo_alignment: 'left'
+          });
+          setGoogleButtonReady(true);
+        }
+      } catch (idError) {
+        console.warn('Google Identity button setup skipped:', idError?.message || idError);
+        setGoogleButtonReady(false);
+      }
+    }
+
+    if (window.google?.accounts?.oauth2) {
+      try {
+        tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: 'email profile openid',
+          callback: async (tokenResponse) => {
+            console.log('📥 Google OAuth callback received');
+            if (tokenResponse?.access_token) {
+              console.log('✅ Access token received');
+              await submitGoogleAuthRef.current?.({ accessToken: tokenResponse.access_token });
+            } else if (tokenResponse?.error) {
+              console.error('❌ Google OAuth error:', tokenResponse.error, tokenResponse.error_description);
+              if (tokenResponse.error === 'access_denied') {
+                toast.error('Google Sign-In was cancelled.');
+              } else if (tokenResponse.error === 'popup_closed_by_user') {
+                toast.error('Sign-in popup was closed. Please try again.');
+              } else {
+                toast.error(`Google Sign-In error: ${tokenResponse.error_description || tokenResponse.error}`);
+              }
+              setSocialLoading(null);
+            } else {
+              toast.error('Google Sign-In was cancelled');
+              setSocialLoading(null);
+            }
+          },
+          error_callback: (error) => {
+            console.error('❌ Google OAuth error_callback:', error?.type || 'unknown', error?.message || error);
+            if (error?.type === 'popup_failed_to_open') {
+              toast.error(
+                `Popup blocked for ${window.location.origin}. Allow popups in your browser address bar and try again.`,
+                { duration: 7000 }
+              );
+            } else if (error?.type === 'popup_closed') {
+              toast.error('Sign-in popup was closed. Please try again.');
+            } else {
+              toast.error('Google Sign-In failed. Please try again or use email/password.');
+            }
+            setSocialLoading(null);
+          }
+        });
+      } catch (oauthError) {
+        console.warn('Google OAuth token client setup failed:', oauthError?.message || oauthError);
+      }
+    }
+  }, [googleScriptLoaded, isLogin]);
+
+  // Handle Google Sign-In using pre-initialized OAuth2 token client fallback
   const handleGoogleSignIn = async () => {
-    // Web-only: skip native check, go straight to web OAuth flow
-    
-    // Check configuration
     if (!GOOGLE_CLIENT_ID) {
       toast.error('Google Sign-In not configured. Please use email/password login.');
       console.error('❌ REACT_APP_GOOGLE_CLIENT_ID is not set:', GOOGLE_CLIENT_ID);
       return;
     }
 
-    // Check for script errors
     if (googleScriptError) {
       toast.error(googleScriptError);
       return;
     }
 
     setSocialLoading('google');
-    
+
     try {
-      // Check if Google script is loaded
-      if (!window.google?.accounts?.oauth2) {
+      if (!window.google?.accounts?.oauth2 || !tokenClientRef.current) {
         if (!googleScriptLoaded) {
           toast.error('Google Sign-In is still loading. Please wait a moment and try again.');
-          console.log('⏳ Google script not yet loaded, googleScriptLoaded:', googleScriptLoaded);
+        } else if (window.google?.accounts?.id) {
+          window.google.accounts.id.prompt();
         } else {
           toast.error('Google Sign-In failed to initialize. Please refresh the page.');
-          console.error('❌ Google script loaded but oauth2 not available');
         }
         setSocialLoading(null);
         return;
       }
 
       console.log('🔐 Initiating Google Sign-In with Client ID:', GOOGLE_CLIENT_ID.substring(0, 20) + '...');
-
-      // Use OAuth2 token client for popup-based sign-in
-      const tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: GOOGLE_CLIENT_ID,
-        scope: 'email profile openid',
-        callback: async (tokenResponse) => {
-          console.log('📥 Google OAuth callback received');
-          if (tokenResponse.access_token) {
-            console.log('✅ Access token received');
-            await handleGoogleToken(tokenResponse.access_token);
-          } else if (tokenResponse.error) {
-            console.error('❌ Google OAuth error:', tokenResponse.error, tokenResponse.error_description);
-            if (tokenResponse.error === 'access_denied') {
-              toast.error('Google Sign-In was cancelled.');
-            } else if (tokenResponse.error === 'popup_closed_by_user') {
-              toast.error('Sign-in popup was closed. Please try again.');
-            } else {
-              toast.error(`Google Sign-In error: ${tokenResponse.error_description || tokenResponse.error}`);
-            }
-            setSocialLoading(null);
-          } else {
-            toast.error('Google Sign-In was cancelled');
-            setSocialLoading(null);
-          }
-        },
-        error_callback: (error) => {
-          console.error('❌ Google OAuth error_callback:', error);
-          // Provide more specific error messages with instructions
-          if (error.type === 'popup_failed_to_open') {
-            toast.error('⚠️ Popup blocked! Click the 🚫 icon in your address bar, allow popups, then try again.', { duration: 8000 });
-            // Show alert as backup
-            setTimeout(() => {
-              alert('Google Sign-In requires popups.\n\n1. Look for the 🚫 icon in your browser address bar\n2. Click it and select "Always allow popups from localhost:3001"\n3. Try "Continue with Google" again\n\nOR use Email/Password login instead.');
-            }, 500);
-          } else if (error.type === 'popup_closed') {
-            toast.error('Sign-in popup was closed. Please try again.');
-          } else {
-            toast.error('Google Sign-In failed. Please try again or use email/password.');
-          }
-          setSocialLoading(null);
-        }
-      });
-
-      // Request access token (opens popup)
       console.log('🚀 Requesting access token...');
-      tokenClient.requestAccessToken();
+      tokenClientRef.current.requestAccessToken({ prompt: 'select_account' });
     } catch (error) {
+      console.error('Google Sign-In invocation failed:', error);
       toast.error('Google Sign-In failed. Please try email/password login.');
       setSocialLoading(null);
     }
   };
 
-  // Handle Google access token
-  const handleGoogleToken = async (accessToken) => {
+  // Handle Google credential (ID token or access token)
+  const submitGoogleAuth = async (payload) => {
+    setSocialLoading('google');
     try {
-      const response = await axios.post('/api/auth/google-signin', { accessToken });
+      const response = await axios.post('/api/auth/google-signin', payload);
 
       const userData = {
         ...response.data.user,
@@ -348,6 +400,7 @@ function AuthPremium({ onLogin, onBack }) {
       setSocialLoading(null);
     }
   };
+  submitGoogleAuthRef.current = submitGoogleAuth;
 
   // Handle Apple Sign-In (placeholder - requires Apple Developer account)
   const handleAppleSignIn = () => {
@@ -514,7 +567,7 @@ function AuthPremium({ onLogin, onBack }) {
                     type="text"
                     name="name"
                     className="input-premium"
-                    placeholder="John Doe"
+                    placeholder=""
                     value={formData.name}
                     onChange={handleChange}
                     required
@@ -732,41 +785,53 @@ function AuthPremium({ onLogin, onBack }) {
 
           {/* Social Login - Show on all platforms */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <button 
-              className="btn-premium btn-premium-secondary google-signin-btn" 
-              style={{ 
+            <div
+              ref={googleButtonRef}
+              style={{
                 width: '100%',
-                display: 'flex',
-                alignItems: 'center',
+                display: googleButtonReady && socialLoading !== 'google' ? 'flex' : 'none',
                 justifyContent: 'center',
-                gap: '12px',
-                padding: '14px 20px',
-                background: '#ffffff',
-                border: '1.5px solid #e2e8f0',
-                borderRadius: '12px',
-                fontSize: '15px',
-                fontWeight: '600',
-                color: '#1e293b',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease'
+                minHeight: googleButtonReady && socialLoading !== 'google' ? '44px' : 0
               }}
-              onClick={handleGoogleSignIn}
-              disabled={socialLoading === 'google'}
-            >
-              {socialLoading === 'google' ? (
-                <><i className="fas fa-spinner fa-spin"></i> {t('signingIn')}</>
-              ) : (
-                <>
-                  <svg width="20" height="20" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  Continue with Google
-                </>
-              )}
-            </button>
+            />
+            {(!googleButtonReady || socialLoading === 'google') && (
+              <button
+                type="button"
+                className="btn-premium btn-premium-secondary google-signin-btn"
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '12px',
+                  padding: '14px 20px',
+                  background: '#ffffff',
+                  border: '1.5px solid #e2e8f0',
+                  borderRadius: '12px',
+                  fontSize: '15px',
+                  fontWeight: '600',
+                  color: '#1e293b',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+                onClick={handleGoogleSignIn}
+                disabled={socialLoading === 'google'}
+              >
+                {socialLoading === 'google' ? (
+                  <><i className="fas fa-spinner fa-spin"></i> {t('signingIn')}</>
+                ) : (
+                  <>
+                    <svg width="20" height="20" viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                    </svg>
+                    Continue with Google
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Footer */}

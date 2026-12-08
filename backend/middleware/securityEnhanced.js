@@ -35,6 +35,7 @@ const corsOptions = {
   origin: function (origin, callback) {
     const allowedOrigins = [
       process.env.FRONTEND_URL,
+      'https://doctor-appointment-system-updated.vercel.app',
       'https://healthsyncpro.in',
       'https://www.healthsyncpro.in',
      'http://localhost:3000',
@@ -47,11 +48,11 @@ const corsOptions = {
 
    if (!origin) return callback(null, true);
 
-    if (allowedOrigins.indexOf(origin) !== -1) {
+    if (allowedOrigins.includes(origin) || /^https:\/\/doctor-appointment-system-updated(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
       callback(null, true);
     } else {
       console.warn(`🚨 CORS blocked origin: ${origin}`)
-     callback(new Error('Not allowed by CORS'));
+     callback(null, false);
     }
   },
   credentials: true,

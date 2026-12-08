@@ -128,6 +128,7 @@ const ALLOWED_ORIGINS = [
   'http://127.0.0.1:3001',
   process.env.FRONTEND_URL,
   process.env.CORS_ORIGIN,
+  'https://doctor-appointment-system-updated.vercel.app',
   'https://healthsyncpro.in',
   'https://www.healthsyncpro.in',
   'capacitor://localhost',
@@ -137,15 +138,21 @@ const ALLOWED_ORIGINS = [
   'file://'
 ].filter(Boolean);
 
+const isAllowedCorsOrigin = (origin) => {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  return /^https:\/\/doctor-appointment-system-updated(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);
+};
+
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) {
       return callback(null, true);
     }
-    if (ALLOWED_ORIGINS.includes(origin)) {
-     return callback(null, true);
+    if (isAllowedCorsOrigin(origin)) {
+      return callback(null, true);
     }
-    return callback(new Error(`CORS: origin '${origin}' not allowed`));
+    return callback(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],

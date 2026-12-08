@@ -272,15 +272,18 @@ p {
   color: #94a3b8;
   pointer-events: none;
   z-index: 10;
-  font-size: 14px;
-  width: 16px;
+  font-size: 15px;
+  width: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
 }
 
 .input-group-premium .input-premium,
 .input-group-premium input,
 .auth-premium .input-group-premium input {
-  padding-left: 48px !important;
+  padding-left: 52px !important;
   width: 100%;
   box-sizing: border-box;
 }
@@ -290,7 +293,7 @@ p {
 .auth-premium input[type="email"],
 .auth-premium input[type="password"],
 .auth-premium input[type="tel"] {
-  padding-left: 48px !important;
+  padding-left: 52px !important;
   padding-right: 16px;
   padding-top: 12px;
   padding-bottom: 12px;
@@ -748,7 +751,7 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 48px;
+  margin-bottom: 52px;
 }
 
 .auth-premium__logo-icon {

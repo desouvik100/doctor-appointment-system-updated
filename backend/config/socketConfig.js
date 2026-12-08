@@ -9,6 +9,7 @@ const SOCKET_CONFIG = {
       'http://127.0.0.1:3001',
       process.env.FRONTEND_URL,
       process.env.CORS_ORIGIN,
+      'https://doctor-appointment-system-updated.vercel.app',
       'https://healthsyncpro.in',
       'https://www.healthsyncpro.in',
       'capacitor://localhost',

@@ -704,21 +704,45 @@ router.post('/doctor/verify-reset-otp', otpLimiter, async (req, res) => {
   }
 });
 
+const DEFAULT_GOOGLE_SIGNIN_CLIENT_IDS = [
+  '850851668814-u5ush3p2ue4tt0jginltngstejv1im8c.apps.googleusercontent.com',
+  '703204659246-q2jpikuoqkjsmsvbsrtfp3bcoush4h3r.apps.googleusercontent.com',
+  '165217048978-tjpm8njugsfjaskboiietqm0pne1el43.apps.googleusercontent.com'
+];
+
+function getAllowedGoogleClientIds() {
+  const configured = [
+    process.env.GOOGLE_SIGNIN_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_WEB_CLIENT_ID,
+    process.env.GOOGLE_ANDROID_CLIENT_ID,
+    ...(process.env.GOOGLE_SIGNIN_ALLOWED_CLIENT_IDS || '').split(',')
+  ]
+    .map((id) => (typeof id === 'string' ? id.trim() : ''))
+    .filter(Boolean);
+
+  return [...new Set([...configured, ...DEFAULT_GOOGLE_SIGNIN_CLIENT_IDS])];
+}
+
 async function verifiedGoogleProfile(req, res) {
   const { idToken, accessToken } = req.body;
-  const clientId = process.env.GOOGLE_SIGNIN_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
-  if (!clientId) {
+  const allowedClientIds = getAllowedGoogleClientIds();
+  const primaryClientId = allowedClientIds[0];
+  if (!primaryClientId) {
     res.status(503).json({ message: 'Google sign-in is temporarily unavailable' });
     return null;
   }
   try {
-    const client = new OAuth2Client(clientId);
+    const client = new OAuth2Client(primaryClientId);
     let profile;
     if (typeof idToken === 'string' && idToken) {
-      profile = (await client.verifyIdToken({ idToken, audience: clientId })).getPayload();
+      profile = (await client.verifyIdToken({ idToken, audience: allowedClientIds })).getPayload();
     } else if (typeof accessToken === 'string' && accessToken) {
       const info = await client.getTokenInfo(accessToken);
-      if (info.aud !== clientId || info.expiry_date <= Date.now()) throw new Error('Invalid audience or expiration');
+      const tokenAud = info.aud || info.azp;
+      if (!allowedClientIds.includes(tokenAud) || (info.expiry_date && info.expiry_date <= Date.now())) {
+        throw new Error('Invalid audience or expiration');
+      }
       const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(10000)
@@ -729,7 +753,7 @@ async function verifiedGoogleProfile(req, res) {
     }
     if (profile?.email_verified === true && validEmail(profile.email) && profile.sub) return profile;
   } catch (error) {
-    console.warn('Google credential verification failed', error.name);
+    console.warn('Google credential verification failed', error.name, error.message);
   }
   res.status(401).json({ message: 'A valid Google credential with verified email is required' });
   return null;
