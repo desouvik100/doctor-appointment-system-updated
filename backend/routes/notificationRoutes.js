@@ -337,7 +337,8 @@ async function sendBulkPushNotification(tokens, title, body, data = {}) {
 module.exports.sendPushNotification = sendPushNotification; 
 module.exports.sendBulkPushNotification = sendBulkPushNotification;
 
-router.get('/:userId', async (req, res) => {
+router.get('/:userId', verifyToken, async (req, res) => {
+  if (String(req.user.id) !== req.params.userId) return res.sendStatus(403);
   try {
    const { userId } = req.params;
     const { page = 1, limit = 20, unreadOnly } = req.query;
@@ -368,7 +369,8 @@ router.put('/:id/read', async (req, res) => {
   }
 });
 
-router.put('/read-all/:userId', async (req, res) => {
+router.put('/read-all/:userId', verifyToken, async (req, res) => {
+  if (String(req.user.id) !== req.params.userId) return res.sendStatus(403);
   try {
    await Notification.updateMany(
       {  userId: req.params.userId, isRead: false },
@@ -389,15 +391,17 @@ router.post('/', async (req, res) => {
     res.status(500).json({  message: 'Server error', error: error.message });
   }
 });
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', verifyToken, async (req, res) => {
   try {
-   await Notification.findByIdAndDelete(req.params.id);
+   await Notification.deleteOne({ _id: req.params.id, userId: req.user.id });
     res.json({  message: 'Notification deleted' });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
-router.delete('/clear/:userId', async (req, res) => { 
+router.delete('/clear/:userId', verifyToken, async (req, res) => {
+  if (String(req.user.id) !== req.params.userId) return res.sendStatus(403);
+ 
   try {
     await Notification.deleteMany({  userId: req.params.userId });
     res.json({  message: 'All notifications cleared' });
@@ -405,7 +409,8 @@ router.delete('/clear/:userId', async (req, res) => {
     res.status(500).json({  message: 'Server error', error: error.message });
   }
 });
-router.get('/unread-count/:userId', async (req, res) => {
+router.get('/unread-count/:userId', verifyToken, async (req, res) => {
+  if (String(req.user.id) !== req.params.userId) return res.sendStatus(403);
   try {
     const count = await Notification.countDocuments({ userId: req.params.userId, isRead: false });
     res.json({  unreadCount: count });

@@ -163,7 +163,7 @@ app.use((req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (req.originalUrl === '/api/payments/webhook') {
+  if (['/api/payments/webhook', '/api/patient-checkout/webhook'].includes(req.path)) {
     return next();
   }
   return express.json({ limit: '10mb' })(req, res, next);
@@ -281,6 +281,7 @@ app.use('/api/family', require('./routes/familyRoutes'));
 app.use('/api/reviews', require('./routes/reviewRoutes')); 
 app.use('/api/prescriptions', require('./routes/prescriptionRoutes'));
 app.use('/api/favorites', require('./routes/favoritesRoutes'));
+app.use('/api/patient-checkout', require('./routes/patientCheckoutRoutes'));
 app.use('/api/health', require('./routes/healthRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/lab-reports', require('./routes/labReportRoutes'));

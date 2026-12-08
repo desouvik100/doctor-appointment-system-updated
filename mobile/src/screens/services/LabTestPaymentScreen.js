@@ -1,3 +1,5 @@
+import PendingPayments from '../../components/common/PendingPayments';
+import { Linking } from 'react-native';
 
 
 import React, { useState } from 'react';
@@ -32,81 +34,28 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
     {  id: 'cod', label: 'Pay at Collection', sub: 'Cash / UPI to technician', icon: '🏠' },
   ];
 
-  const goToConfirmation = (paymentMethod, paymentId = null) => {
-    navigation.replace('LabTestConfirmation', { cart, total, paymentMethod, paymentId });
-  };
-
+  const attempt = React.useRef({});
+  const [revision, setRevision] = useState(0);
+  const busy = React.useRef(false);
+  const confirm = data => navigation.replace('LabTestConfirmation', {
+    bookingId: data.id, total: data.total, cart: data.items, paymentMethod: 'razorpay',
+  });
   const handlePay = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setLoading(true);
     try {
-
-      if (selectedMethod === 'cod') {
-        goToConfirmation('cod');
-       return;
-      }
-
-
-      if (selectedMethod === 'wallet') {
-        const res = await apiClient.post('/wallet/pay', {
-          amount: total,
-          description: `Lab Test Home Collection (${cart.length} tests)`,
-        }).catch(e => ({ data: {  success: false, message: e?.response?.data?.message || 'Wallet payment failed' } }));
-
-        if (res.data?.success) {
-         goToConfirmation('wallet', res.data?.transactionId);
-        } else {
-          Alert.alert('Wallet Error', res.data?.message || 'Insufficient wallet balance');
-        }
-       return;
-      }
-
-      const orderRes = await apiClient.post('/payments/create-lab-order', {
-        amount: total,
-        description: `Lab Test Home Collection (${cart.length} tests)`,
-      }).catch(e => ({  data: {  success: false, message: e?.response?.data?.message || 'Order creation failed' } }));
-
-      const orderId = orderRes?.data?.orderId;
-
-      if (!orderId) {
-        Alert.alert(
-          'Payment Unavailable',
-          orderRes?.data?.message || 'Could not initiate online payment. Please try Pay at Collection.',
-          [
-            {  text: 'Cancel', style: 'cancel' },
-            {  text: 'Pay at Collection', onPress: () => goToConfirmation('cod') },
-          ]
-        );
-        return;
-      }
-
-
-      navigation.navigate('RazorpayPayment', {
-        orderId,
-        amount: total,
-        appointmentId: `lab_${Date.now()}`,
-        user: { name: user?.name, email: user?.email, phone: user?.phone },
-        doctor: { name: 'Lab Test Home Collection' },
-        date: new Date().toISOString(),
-        time: '',
-        queueNumber: null,
-        consultationType: 'lab',
-        patient: { name: user?.name },
-
-        onPaymentSuccess: (paymentId) => {
-          goToConfirmation('razorpay', paymentId);
-        },
-     });
-    } catch (err) {
-    // Quick fix: ignore this error for now
-      console.error('Lab payment error:', err);
-      Alert.alert('Payment Error', err?.message || 'Something went wrong. Please try again.');
-    } finally {
-      setLoading(false);
-   }
+      const payload = { purpose: 'lab', method: selectedMethod, itemIds: cart.map(item => item._id) };
+      const key = JSON.stringify(payload);
+      if (attempt.current.key !== key) attempt.current = { key, id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) };
+      const { data } = await apiClient.post('/patient-checkout', { ...payload, requestId: attempt.current.id });
+      if (data.url) {
+        setRevision(value => value + 1);
+        await Linking.openURL(data.url);
+      } else navigation.replace('LabTestConfirmation', { bookingId: data.id, cart, total: data.amount / 100, paymentMethod: selectedMethod });
+    } catch (error) { Alert.alert('Checkout', error.message); }
+    finally { busy.current = false; setLoading(false); }
   };
-
-
-
   return (
     <View style={styles.container}>
      <StatusBar barStyle={colors.statusBar} backgroundColor={colors.background} />
@@ -143,6 +92,7 @@ const LabTestPaymentScreen = ({ navigation, route }) => {
           </View>
         </View>
        <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Choose Payment Method</Text>
+        <PendingPayments purpose="lab" revision={revision} onConfirmed={confirm} />
         {paymentMethods.map((method) => (
           <TouchableOpacity
             key={method.id}

@@ -73,7 +73,7 @@ const WalletSummary = ({ balance = 0, loyaltyPoints = 0, currency = '₹', onAdd
           <View>
             <Text style={styles.balanceLabel}>Available Credits</Text>
             <Text style={styles.balanceAmount}>
-              {currency}{safeBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              {balance == null ? 'Unavailable' : currency + safeBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </Text>
          </View>
           <View style={styles.pointsBadge}>

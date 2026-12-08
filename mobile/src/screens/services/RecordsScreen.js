@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 
 
 
@@ -25,11 +26,13 @@ import apiClient from '../../services/api/apiClient';
 const RecordsScreen = ({ navigation })=>{
   const { colors } = useTheme();
   const { user } = useUser();
+  const [unavailable, setUnavailable] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [prescriptions, setPrescriptions] = useState([]);
   const [labReports, setLabReports] = useState([]);
+  const [labBills, setLabBills] = useState([]);
   const [bills, setBills] = useState([]);
 
   const userId = user?.id || user?._id;
@@ -44,12 +47,15 @@ const RecordsScreen = ({ navigation })=>{
   const fetchData = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
     try {
-     const [rxRes, labRes, billRes] = await Promise.allSettled([
+     const [rxRes, labRes, billRes, labBillRes] = await Promise.allSettled([
         apiClient.get(`/prescriptions/patient/${userId}`),
         apiClient.get(`/lab-reports/patient/${userId}`),
-        apiClient.get(`/payments/history/${userId}`),
+        apiClient.get('/payments/history'),
+        apiClient.get('/patient-checkout/lab-history'),
       ]);
 
+      if (labBillRes.status === 'fulfilled') setLabBills(labBillRes.value.data);
+      setUnavailable(['Prescriptions', 'Lab reports', 'Bills', 'Lab bookings'].filter((_, i) => [rxRes, labRes, billRes, labBillRes][i].status === 'rejected'));
       if (rxRes.status === 'fulfilled') {
         const data = rxRes.value?.data;
         setPrescriptions(Array.isArray(data) ? data : (data?.prescriptions || []));
@@ -104,13 +110,13 @@ const RecordsScreen = ({ navigation })=>{
       pdfUrl: r.pdfUrl || null,
       raw: r,
     })),
-    ...bills.map(b => ({
-      id: b._id || b.razorpayPaymentId,
+    ...[...bills, ...labBills].map(b => ({
+      id: b.id || b._id || b.razorpayPaymentId,
       type: 'bill',
-      title: 'Consultation Bill',
-      doctor: b.doctorName || 'Doctor',
-      date: formatDate(b.paidAt || b.createdAt),
-      amount: b.amount ? `₹${b.amount}` : null,
+      title: b.title || 'Consultation Bill',
+      doctor: b.doctor || b.doctorName || 'Doctor',
+      date: formatDate(b.paidAt || b.date || b.createdAt),
+      amount: b.amount != null ? `₹${b.amount}` : null,
       icon: '🧾',
       color: colors.warning,
       pdfUrl: null,
@@ -131,10 +137,11 @@ const RecordsScreen = ({ navigation })=>{
   const stats = {
     prescriptions: prescriptions.length,
     reports: labReports.length,
-   bills: bills.length,
+   bills: bills.length + labBills.length,
   };
 
   const handleRecordPress = (record) => {
+    if (record.type === 'bill') return Alert.alert(record.title, [record.doctor, record.date, record.amount, record.raw.status].filter(Boolean).join('\n'));
     if (record.pdfUrl) {
       Linking.openURL(record.pdfUrl).catch(() =>
         Alert.alert('Error', 'Could not open the document.')
@@ -204,6 +211,7 @@ const RecordsScreen = ({ navigation })=>{
           ))}
         </ScrollView>
       </View>
+      {unavailable.length > 0 && <Text onPress={onRefresh} accessibilityRole="button" style={{ padding: 12, color: colors.primary }}>{unavailable.join(', ')} unavailable · Retry</Text>}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -236,7 +244,7 @@ const RecordsScreen = ({ navigation })=>{
               <Card variant="default" style={styles.recordCard}>
                <View style={styles.recordRow}>
                  <View style={[styles.recordIcon, { backgroundColor: `${record.color}20` }]}>
-                    <Text style={styles.recordEmoji}>{record.icon}</Text>
+                    <Feather name={{ prescription: 'file-text', report: 'activity', bill: 'credit-card' }[record.type]} size={20} color={record.color} />
                   </View>
                   <View style={styles.recordInfo}>
                     <Text style={[styles.recordTitle, { color: colors.textPrimary }]} numberOfLines={1}>{record.title}</Text>
@@ -252,7 +260,7 @@ const RecordsScreen = ({ navigation })=>{
                         style={[styles.downloadBtn, { backgroundColor: colors.surfaceLight }]}
                         onPress={() => Linking.openURL(record.pdfUrl)}
                       >
-                        <Text style={styles.downloadIcon}>⬇️</Text>
+                        <Feather name="download" size={20} color={colors.textPrimary} />
                       </TouchableOpacity>
                     ) : null}
                   </View>

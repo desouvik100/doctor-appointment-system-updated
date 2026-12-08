@@ -288,6 +288,7 @@ const userSchema = new mongoose.Schema(
       min: 0
     },
     walletHistory: [{
+      gatewayPaymentId: String,
       type: {
         type: String,
         enum: ['credit', 'debit', 'refund', 'compensation'],

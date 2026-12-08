@@ -96,6 +96,7 @@ router.get('/', verifyToken, async (req, res) => {
   }
 });
 router.get('/patient/:patientId', verifyToken, async (req, res) => {
+  if (req.user.role === 'patient' && String(req.user.id) !== req.params.patientId) return res.sendStatus(403);
   try {
     const prescriptions = await Prescription.find({ patientId: req.params.patientId })
       .populate('doctorId', 'name specialization')
@@ -134,9 +135,9 @@ router.get('/doctor/:doctorId', verifyTokenWithRole(['doctor', 'admin']), async 
    res.status(500).json({ message: 'Failed to fetch prescriptions', error: error.message });
   }
 });
-router.get('/:id', async (req, res) => {
+router.get('/:id', verifyToken, async (req, res) => {
   try {
-    const prescription = await Prescription.findById(req.params.id)
+    const prescription = await Prescription.findOne({ _id: req.params.id, ...(req.user.role === 'patient' ? { patientId: req.user.id } : {}) })
       .populate('doctorId', 'name specialization')
       .populate('patientId', 'name email phone age gender address');
     if (!prescription) {

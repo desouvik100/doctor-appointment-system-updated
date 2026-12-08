@@ -124,6 +124,7 @@ router.get('/', verifyToken, async (req, res) => {
   }
 });
 router.get('/patient/:patientId', verifyToken, async (req, res) => {
+  if (req.user.role === 'patient' && String(req.user.id) !== req.params.patientId) return res.sendStatus(403);
   try {
     const { patientId } = req.params;
 
@@ -140,7 +141,7 @@ router.get('/patient/:patientId', verifyToken, async (req, res) => {
 });
 router.get('/:id', verifyToken, async (req, res) => {
   try {
-    const report = await LabReport.findById(req.params.id)
+    const report = await LabReport.findOne({ _id: req.params.id, ...(req.user.role === 'patient' ? { patientId: req.user.id } : {}) })
       .populate('patientId', 'name phone email age gender')
       .populate('orderedBy', 'name specialization')
       .populate('verifiedBy', 'name');

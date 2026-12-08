@@ -14,7 +14,7 @@ const LabTestConfirmationScreen = ({ navigation, route })=>{
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
 
-  let bookingId = `LT-${Date.now().toString().slice(-8)}`;
+  const bookingId = route.params?.bookingId;
 
   return (
     <View style={styles.container}>
@@ -24,7 +24,7 @@ const LabTestConfirmationScreen = ({ navigation, route })=>{
         <Text style={styles.checkIcon}>✅</Text>
         <Text style={styles.successTitle}>Booking Confirmed!</Text>
 
-        <Text style={styles.successSub}>Your home collection has been scheduled</Text>
+        <Text style={styles.successSub}>Your lab test request has been received</Text>
       </LinearGradient>
 
       <View style={styles.content}>
@@ -51,7 +51,7 @@ const LabTestConfirmationScreen = ({ navigation, route })=>{
 
         <View style={[styles.infoBox, {  backgroundColor: `${colors.info}15`, borderColor: `${colors.info}30` }]}>
          <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-            📞 Our team will call you within 2 hours to confirm the pickup time. Reports will be available within 24 hours.
+            Keep your booking ID for collection and report enquiries.
          </Text>
         </View>
 

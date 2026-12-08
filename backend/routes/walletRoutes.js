@@ -29,54 +29,11 @@ const logFinancialActivity = async (req, action, details) => {
   }
 };
 
-router.get('/balance', async (req, res) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.json({
-        success: true,
-       balance: 0,
-        currency: 'INR'
-      });
-    }
-    const jwt = require('../services/jwtTokenService');
-    const token = authHeader.split(' ')[1];
-    
-    let decoded;
-    try {
-      decoded = await jwt.verifyAccessToken(token);
-    } catch (tokenError) {
-      return res.json({
-        success: true,
-        balance: 0,
-        currency: 'INR'
-      });
-    }
-
-    const userId = decoded.userId || decoded.id;
-    const user = await User.findById(userId).select('walletBalance walletHistory name');
-    
-    if (!user) {
-      return res.json({
-        success: true,
-        balance: 0,
-        currency: 'INR'
-      });
-    }
-    
-    res.json({
-      success: true,
-      balance: user.walletBalance || 0,
-      currency: 'INR'
-    });
-  } catch (error) {
-    console.error('Error fetching wallet balance:', error);
-    res.json({
-      success: true,
-      balance: 0,
-      currency: 'INR'
-    });
-  }
+router.get('/balance', verifyToken, async (req, res, next) => {
+  try {    const user = await User.findById(req.user.id).select('walletBalance');
+    if (!user) return res.sendStatus(404);
+    res.json({ success: true, balance: user.walletBalance ?? 0, currency: 'INR' });
+  } catch (error) { next(error); }
 });
 
 router.get('/transactions', verifyToken, async (req, res) => {
@@ -112,7 +69,7 @@ router.post('/add/create-order', verifyToken, async (req, res) => {
   try {
     const { amount } = req.body;
 
-    if (!amount || amount < 1) {
+    if (!Number.isFinite(Number(amount)) || Number(amount) < 1) {
       return res.status(400).json({ success: false, message: 'Minimum top-up amount is ₹1' });
     }
     if (amount > 50000) {
@@ -136,7 +93,7 @@ router.post('/add/create-order', verifyToken, async (req, res) => {
     const order = await razorpay.orders.create({
       amount: Math.round(amount * 100), 
       currency: 'INR',
-      receipt: `wallet_${req.user.id}_${Date.now()}`,
+      receipt: `w_${req.user.id}_${Date.now().toString(36)}`,
       notes: {
         userId: req.user.id.toString(),
        purpose: 'wallet_topup',
@@ -180,32 +137,23 @@ router.post('/add/verify', verifyToken, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Payment verification failed — invalid signature' });
     }
 
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-   }
-    const alreadyProcessed = (user.walletHistory || []).some(
-      t => t.referenceId === razorpay_payment_id
-    );
-   if (alreadyProcessed) {
-      return res.json({ success: true, message: 'Payment already processed', balance: user.walletBalance });
-    }
-
-    const topupAmount = parseFloat(amount);
-    const newBalance = (user.walletBalance || 0) + topupAmount;
-
-    user.walletBalance = newBalance;
-    user.walletHistory.push({
-      type: 'credit',
-      amount: topupAmount,
-      description: 'Wallet top-up via Razorpay',
-      referenceId: razorpay_payment_id,
-      balanceAfter: newBalance,
-      createdAt: new Date()
-    });
-
-    await user.save();
-
+    const Razorpay = require('razorpay');
+    const { RAZORPAY_KEY_ID } = require('../config/paymentConfig');
+    const gateway = new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET });
+    const [order, payment] = await Promise.all([gateway.orders.fetch(razorpay_order_id), gateway.payments.fetch(razorpay_payment_id)]);
+    if (order.notes?.purpose !== 'wallet_topup' || String(order.notes?.userId) !== String(req.user.id) ||
+        payment.order_id !== order.id || payment.status !== 'captured' || payment.amount !== order.amount ||
+        payment.currency !== 'INR' || order.currency !== 'INR') return res.status(409).json({ message: 'Payment has not been verified for this wallet' });
+    const topupAmount = Number(order.amount) / 100;
+    const user = await User.findOneAndUpdate({ _id: req.user.id, 'walletHistory.gatewayPaymentId': { $ne: razorpay_payment_id } }, [
+      { $set: { walletBalance: { $add: [{ $ifNull: ['$walletBalance', 0] }, topupAmount] } } },
+      { $set: { walletHistory: { $concatArrays: [{ $ifNull: ['$walletHistory', []] }, [{
+        type: 'credit', amount: topupAmount, description: 'Wallet top-up via Razorpay',
+        gatewayPaymentId: razorpay_payment_id, balanceAfter: '$walletBalance', createdAt: '$$NOW',
+      }]] } } },
+    ], { new: true });
+    if (!user) return res.json({ success: true, message: 'Payment already processed', balance: (await User.findById(req.user.id))?.walletBalance });
+    const newBalance = user.walletBalance;
     emitWalletTransaction(req.user.id, {
       type: 'credit',
       amount: topupAmount,

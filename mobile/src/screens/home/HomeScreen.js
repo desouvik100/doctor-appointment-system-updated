@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { palette } from '../../theme/palette';
 
 
@@ -49,7 +50,7 @@ const HomeScreen = ({ navigation })=>{
   const [loadedSections, setLoadedSections] = useState(1);
   const [dashboardData, setDashboardData] = useState({
     appointments: [],
-   walletBalance: 0,
+   walletBalance: null,
    loyaltyPoints: 0,
     activeQueue: null,
   });
@@ -81,7 +82,7 @@ const HomeScreen = ({ navigation })=>{
     try {
       const [appointmentsData, balanceData, loyaltyData, doctorsData] = await Promise.all([
         getUpcomingAppointments().catch(() => []),
-       getBalance().catch(() => ({ balance: 0 })),
+       getBalance().catch(() => ({ balance: null })),
         getLoyaltyPoints().catch(() => ({ points: 0 })),
         searchDoctors({ limit: 5 }).catch(() => ({ doctors: [] })),
      ]);
@@ -104,7 +105,7 @@ const HomeScreen = ({ navigation })=>{
      setDashboardData(prev => ({
         ...prev,
         appointments: parsedAppointments,
-        walletBalance: balanceData.balance || 0,
+        walletBalance: balanceData.balance ?? null,
         loyaltyPoints: loyaltyData.points ?? 0,
       }));
 
@@ -246,13 +247,16 @@ const HomeScreen = ({ navigation })=>{
                 ...shadows.sm,
               }
             ]}
-            onPress={openPrimaryAction}
+            onPress={() => navigation.navigate('DoctorSearch')}
             accessibilityRole="button"
             activeOpacity={0.9}
           >
-            <Text style={[styles.searchIcon, { color: colors.textMuted }]}>{queue ? '🎫' : bookingDraft ? '📅' : '🔍'}</Text>
-            <Text style={[styles.searchPlaceholder, { color: colors.textPrimary }]}>{actionLabel}</Text>
+            <Feather name="search" size={20} color={colors.textSecondary} style={styles.searchIcon} />
+            <Text style={[styles.searchPlaceholder, { color: colors.textPrimary }]}>Search doctors</Text>
           </TouchableOpacity>
+          {(queue || bookingDraft) && <TouchableOpacity accessibilityRole="button" onPress={openPrimaryAction} style={{ paddingVertical: 12 }}>
+            <Text style={{ color: colors.primary, fontWeight: '600' }}>{actionLabel}</Text>
+          </TouchableOpacity>}
           <LocationDisplay compact />
         </View>
 

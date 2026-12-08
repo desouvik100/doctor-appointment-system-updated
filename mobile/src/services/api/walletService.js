@@ -5,24 +5,9 @@ import apiClient from './apiClient';
 // import moment from 'moment';
 
 export const getBalance = async () => {
-  try {
-    const response = await apiClient.get('/wallet/balance');
-    return response.data;
-  } catch (error) {
-
-    return { success: true, balance: 0, currency: 'INR' };
-  }
+  return (await apiClient.get('/wallet/balance')).data;
 };
-
-export const getTransactions = async (params = {}) => {
-  try {
-   const response = await apiClient.get('/wallet/transactions', { params });
-    return response.data;
-  } catch (error) {
-
-    return { success: true, transactions: [], total: 0 };
-  }
-};
+export const getTransactions = async (params = {}) => (await apiClient.get('/wallet/transactions', { params })).data;
 
 export const addMoney = async (amount, paymentMethod) => {
   const response = await apiClient.post('/wallet/add', { amount, paymentMethod });

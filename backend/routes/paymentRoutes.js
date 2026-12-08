@@ -274,6 +274,7 @@ router.get('/history', verifyToken, async (req, res) => {
   }
 });
 router.get('/history/:userId', verifyToken, async (req, res) => {
+  if (req.user.role === 'patient' && String(req.user.id) !== req.params.userId) return res.sendStatus(403);
   try {
     const { userId } = req.params;
     const paymentHistory = await razorpayService.getPaymentHistory(userId);

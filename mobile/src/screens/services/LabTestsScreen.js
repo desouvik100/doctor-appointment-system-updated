@@ -1,3 +1,5 @@
+import PendingPayments from '../../components/common/PendingPayments';
+import { Feather } from '@expo/vector-icons';
 import { palette } from '../../theme/palette';
 
 
@@ -36,80 +38,19 @@ const LabTestsScreen = ({ navigation }) => {
   const [healthPackages, setHealthPackages] = useState([]);
   const [cartModalVisible, setCartModalVisible] = useState(false);
 
-  const defaultTests = [
-    { _id: '1', name: 'Complete Blood Count (CBC)', price: 299, originalPrice: 450, discount: 33, icon: '🩸', category: 'blood' },
-   { _id: '2', name: 'Thyroid Profile (T3, T4, TSH)', price: 499, originalPrice: 800, discount: 38, icon: '🦋', category: 'hormone' },
-    { _id: '3', name: 'Lipid Profile', price: 399, originalPrice: 600, discount: 33, icon: '❤️', category: 'heart' },
-    { _id: '4', name: 'Liver Function Test (LFT)', price: 449, originalPrice: 700, discount: 36, icon: '🫁', category: 'organ' },
-    { _id: '5', name: 'Kidney Function Test (KFT)', price: 399, originalPrice: 650, discount: 39, icon: '🫘', category: 'organ' },
-   { _id: '6', name: 'HbA1c (Diabetes)', price: 349, originalPrice: 500, discount: 30, icon: '🍬', category: 'diabetes' },
-    { _id: '7', name: 'Vitamin D Test', price: 599, originalPrice: 900, discount: 33, icon: '☀️', category: 'vitamin' },
-    { _id: '8', name: 'Vitamin B12 Test', price: 449, originalPrice: 700, discount: 36, icon: '💊', category: 'vitamin' },
-  ];
-
-  const defaultPackages = [
-    {
-      _id: 'basic',
-      name: 'Basic Health Checkup',
-      tests: 45,
-      price: 999,
-      originalPrice: 2500,
-      discount: 60,
-      includes: ['CBC', 'Lipid Profile', 'Liver Function', 'Kidney Function', 'Thyroid'],
-      popular: true,
-    },
-   {
-      _id: 'comprehensive',
-      name: 'Comprehensive Health Package',
-      tests: 78,
-      price: 1999,
-      originalPrice: 5000,
-      discount: 60,
-      includes: ['All Basic Tests', 'Vitamin Panel', 'Hormone Tests', 'Cancer Markers'],
-      popular: false,
-    },
-   {
-      _id: 'senior',
-      name: 'Senior Citizen Package',
-      tests: 92,
-      price: 2499,
-      originalPrice: 6500,
-      discount: 62,
-      includes: ['Full Body Checkup', 'Heart Health', 'Bone Health', 'Eye & Ear Tests'],
-      popular: false,
-    },
-  ];
-
+  const [catalogError, setCatalogError] = useState(false);
   const fetchLabTests = useCallback(async () => {
     try {
-
-      const testsRes = await apiClient.get('/emr/lab-tests/catalog').catch(() => ({ data: null }));
-
-      const catalogTests = testsRes.data?.catalog?.tests;
-     if (Array.isArray(catalogTests) && catalogTests.length > 0) {
-        const mapped = catalogTests.slice(0, 20).map((t, i) => ({
-          _id: t.id || String(i),
-          name: t.name,
-          price: t.price || 299,
-          originalPrice: Math.round((t.price || 299) * 1.5),
-          discount: 33,
-          icon: '🧪',
-          category: t.category || 'general',
-        }));
-        setPopularTests(mapped);
-      } else {
-        setPopularTests(defaultTests);
-      }
-     setHealthPackages(defaultPackages);
-    } catch (err) {
-    // Temporary workaround until backend is fixed
-      console.error('Error fetching lab tests:', err);
-      setPopularTests(defaultTests);
-     setHealthPackages(defaultPackages);
+      const { data } = await apiClient.get('/patient-checkout/catalog');
+      setPopularTests(data.tests);
+      setHealthPackages(data.packages);
+      setCatalogError(false);
+    } catch {
+      setCatalogError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
-   }
+    }
   }, []);
 
   useEffect(() => {
@@ -123,7 +64,7 @@ const LabTestsScreen = ({ navigation }) => {
 
   const addToCart = (item) => {
     if (!cart.find(c => c._id === item._id)) {
-      setCart([...cart, item]);
+      setCart(prev => prev.some(entry => entry._id === item._id) ? prev : [...prev, item]);
     }
   };
 
@@ -180,16 +121,17 @@ const LabTestsScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
+      {catalogError && <Text accessibilityRole="button" onPress={fetchLabTests}>Lab prices unavailable. Tap to retry.</Text>}
       <StatusBar barStyle={colors.statusBar} backgroundColor={colors.background} />
 
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-         <Text style={styles.backIcon}>←</Text>
+         <Feather name="arrow-left" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Lab Tests</Text>
         <TouchableOpacity style={styles.cartBtn} onPress={() => setCartModalVisible(true)}>
-          <Text style={styles.cartIcon}>🛒</Text>
+          <Feather name="shopping-bag" size={20} color={colors.textPrimary} />
          {cart.length > 0 && (
             <View style={styles.cartBadge}>
               <Text style={styles.cartBadgeText}>{cart.length}</Text>
@@ -198,9 +140,12 @@ const LabTestsScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
 
-     <View style={styles.searchContainer}>
+     <PendingPayments purpose="lab" onConfirmed={data => navigation.navigate('LabTestConfirmation', {
+          bookingId: data.id, cart: data.items, total: data.total, paymentMethod: 'razorpay',
+        })} />
+        <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Feather name="search" size={20} color={colors.textPrimary} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search tests, packages..."

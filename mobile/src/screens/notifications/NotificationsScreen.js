@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { palette } from '../../theme/palette';
 
 
@@ -48,6 +49,7 @@ const NotificationItem = React.memo(({ item, index, colors, onPress, onDelete, g
           useNativeDriver: true,
         }).start(() => {
 
+          translateX.setValue(0);
           onDelete(item._id);
         });
       } else {
@@ -109,23 +111,25 @@ const NotificationsScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState('all');
 
   const userId = user?.id || user?._id;
 
-  const headerOpacity = useRef(new Animated.Value(0)).current;
+  const headerOpacity = useRef(new Animated.Value(1)).current;
   const listAnimations = useRef([]).current;
 
   const fetchNotifications = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) { setNotifications([]); setUnreadCount(0); setLoading(false); return; }
     try {
       const params = filter === 'unread' ? '?unreadOnly=true' : '';
-      const response = await apiClient.get(`/notifications/${userId}${params}`);
+      const response = await apiClient.get(`/notifications${params}`);
+      setFailed(false);
       setNotifications(response.data.notifications || []);
       setUnreadCount(response.data.unreadCount || 0);
       fadeIn(headerOpacity, 300).start();
     } catch (error) {
-      console.log('Error fetching notifications:', error.message);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -155,7 +159,7 @@ const NotificationsScreen = ({ navigation }) => {
 
   const markAllAsRead = async () => {
     try {
-      await apiClient.put(`/notifications/read-all/${userId}`);
+      await apiClient.put(`/notifications/read-all`);
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
       setUnreadCount(0);
     } catch (error) {
@@ -184,17 +188,17 @@ const NotificationsScreen = ({ navigation }) => {
       case 'appointment':
      case 'appointment_reminder':
         if (data?.appointmentId) {
-          navigation.navigate('AppointmentDetail', { appointmentId: data.appointmentId });
+          navigation.navigate('AppointmentDetails', { appointmentId: data.appointmentId });
         }
         break;
       case 'prescription':
         if (data?.prescriptionId) {
-          navigation.navigate('PrescriptionDetail', { prescriptionId: data.prescriptionId });
+          navigation.navigate('PrescriptionView', { prescriptionId: data.prescriptionId });
         }
         break;
       case 'lab_result':
         if (data?.reportId) {
-          navigation.navigate('LabReportDetail', { reportId: data.reportId });
+          navigation.navigate('ReportDetails', { reportId: data.reportId });
         }
         break;
       default:
@@ -244,7 +248,7 @@ const NotificationsScreen = ({ navigation }) => {
   const deleteNotification = async (notificationId) => {
     try {
       await apiClient.delete(`/notifications/${notificationId}`);
-      setNotifications(prev => prev.filter(n => n._id !== notificationId));
+      await fetchNotifications();
 
     } catch (error) {
       console.log('Error deleting notification:', error.message);
@@ -264,11 +268,11 @@ const NotificationsScreen = ({ navigation }) => {
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <Animated.View style={[styles.header, { opacity: headerOpacity }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backIcon}>←</Text>
+          <Feather name="arrow-left" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Notifications</Text>
        <TouchableOpacity onPress={() => navigation.navigate('NotificationSettings')} style={styles.settingsBtn}>
-          <Text style={styles.settingsIcon}>⚙️</Text>
+          <Feather name="sliders" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
       </Animated.View>
       <View style={styles.actionsRow}>
@@ -292,8 +296,9 @@ const NotificationsScreen = ({ navigation }) => {
           </TouchableOpacity>
         )}
      </View>
+      {failed && <Text accessibilityRole="button" onPress={fetchNotifications} style={{ padding: 16, color: colors.primary }}>Notifications unavailable · Retry</Text>}
       <FlatList
-        data={notifications}
+        data={filter === 'unread' ? notifications.filter(item => !item.isRead) : notifications}
         renderItem={renderNotification}
        keyExtractor={(item, index) => item._id || item.id || index.toString()}
         contentContainerStyle={styles.listContent}

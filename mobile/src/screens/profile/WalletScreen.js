@@ -1,3 +1,7 @@
+import { Feather } from '@expo/vector-icons';
+import PendingPayments from '../../components/common/PendingPayments';
+import { Linking } from 'react-native';
+import apiClient from '../../services/api/apiClient';
 
 
 // Working on this module - WIP
@@ -21,7 +25,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useUser } from '../../context/UserContext';
-import { getBalance, getTransactions, addMoney } from '../../services/api/walletService';
+import { getBalance, getTransactions } from '../../services/api/walletService';
 import { fadeIn, slideUp, stagger, bounce } from '../../utils/animations';
 import { EmptyState } from '../../components/common';
 
@@ -69,15 +73,15 @@ const WalletScreen = ({ navigation, route }) => {
       stagger(statsAnimations, fadeIn, 100).start();
 
     } catch {
-      setBalance(0);
-      setTransactions([]);
+      setBalance(null);
+      balanceOpacity.setValue(1);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => { fetchWallet(); }, [fetchWallet]);
+
 
   useFocusEffect(
     useCallback(() => {
@@ -85,34 +89,26 @@ const WalletScreen = ({ navigation, route }) => {
     }, [fetchWallet])
   );
 
+  const attempt = React.useRef({});
+  const [revision, setRevision] = useState(0);
+  const paying = useRef(false);
   const handleAddMoney = async () => {
-    const amount = Math.round(parseFloat(addAmount));
-    if (!addAmount || isNaN(amount) || amount < 10) {
-  // TODO: add error boundary here
-      Alert.alert('Invalid Amount', 'Please enter a valid amount (min ₹10)');
-      return;
-    }
-   Alert.alert('Add Money', `Add ₹${amount} to your wallet?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Proceed',
-        onPress: async () => {
-          setAdding(true);
-          try {
-            await addMoney(amount, 'upi');
-            setAddMoneyVisible(false);
-            setAddAmount('');
-            await fetchWallet();
-            Alert.alert('Success', `₹${amount} added to your wallet`);
-          } catch (err) {
-    // Temporary workaround until backend is fixed
-            Alert.alert('Failed', err?.response?.data?.message || 'Could not add money. Please try again.');
-          } finally {
-            setAdding(false);
-         }
-        },
-      },
-    ]);
+    if (paying.current) return;
+    const amountPaise = Math.round(Number(addAmount) * 100);
+    if (!/^\d+(\.\d{1,2})?$/.test(addAmount.trim()) || amountPaise < 1000 || amountPaise > 5000000)
+      return Alert.alert('Invalid amount', 'Enter ₹10 to ₹50,000 with up to two decimal places.');
+    paying.current = true;
+    setAdding(true);
+    try {
+      const payload = { purpose: 'wallet', method: 'razorpay', amountPaise };
+      const key = JSON.stringify(payload);
+      if (attempt.current.key !== key) attempt.current = { key, id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) };
+      const { data } = await apiClient.post('/patient-checkout', { ...payload, requestId: attempt.current.id });
+      setRevision(value => value + 1);
+      setAddMoneyVisible(false);
+      await Linking.openURL(data.url);
+    } catch (error) { Alert.alert('Wallet top-up', error.message); }
+    finally { paying.current = false; setAdding(false); }
   };
 
   const formatDate = (d) => {
@@ -135,7 +131,7 @@ const WalletScreen = ({ navigation, route }) => {
       <StatusBar barStyle={colors.statusBar} backgroundColor={colors.background} />
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backIcon}>←</Text>
+          <Feather name="arrow-left" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Health Wallet</Text>
         <View style={{ width: 44 }} />
@@ -152,10 +148,11 @@ const WalletScreen = ({ navigation, route }) => {
           />
        }
       >
+        <PendingPayments purpose="wallet" revision={revision} onConfirmed={() => { attempt.current = {}; fetchWallet(); }} />
         <Animated.View style={{ opacity: balanceOpacity, transform: [{ scale: balanceScale }] }}>
           <LinearGradient colors={colors.gradientPrimary} style={styles.balanceCard}>
            <Text style={styles.balanceLabel}>Available Balance</Text>
-            <Text style={styles.balanceAmount}>₹{balance.toLocaleString('en-IN')}</Text>
+            <Text style={styles.balanceAmount}>{balance == null ? 'Balance unavailable' : '₹' + balance.toLocaleString('en-IN')}</Text>
             <Text style={styles.balanceSubtext}>Use for appointments, lab tests & more</Text>
             <TouchableOpacity style={styles.addMoneyBtn} onPress={() => setAddMoneyVisible(true)}>
               <Text style={styles.addMoneyBtnText}>+ Add Money</Text>
@@ -164,8 +161,8 @@ const WalletScreen = ({ navigation, route }) => {
         </Animated.View>
         <View style={styles.statsRow}>
           {[
-            { icon: '💸', value: transactions.filter(t => t.type === 'debit').reduce((s, t) => s + Number(t.amount), 0), label: 'Total Spent' },
-            { icon: '💰', value: transactions.filter(t => t.type === 'credit').reduce((s, t) => s + Number(t.amount), 0), label: 'Total Added' },
+            { icon: '💸', value: transactions.filter(t => t.type === 'debit').reduce((s, t) => s + Number(t.amount), 0), label: 'Recent debits' },
+            { icon: '💰', value: transactions.filter(t => t.type === 'credit').reduce((s, t) => s + Number(t.amount), 0), label: 'Recent credits' },
             { icon: '🎁', value: transactions.filter(t => t.type === 'credit' && t.description?.toLowerCase().includes('cashback')).reduce((s, t) => s + Number(t.amount), 0), label: 'Cashback' },
           ].map((stat, index) => (
             <Animated.View
