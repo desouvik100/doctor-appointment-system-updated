@@ -7,6 +7,8 @@ let emailServiceReady = false;
 let useResend = false;
 let lastFailureCode = null;
 let lastFailureProvider = null;
+let lastResendCode = null;
+let lastGmailCode = null;
 
 function isConfiguredSecret(val) {
   if (typeof val !== 'string') return false;
@@ -33,8 +35,13 @@ function classifyEmailError(err, provider = 'email') {
   ) {
     return 'SMTP_UNREACHABLE';
   }
-  if (provider === 'resend' && (msg.includes('domain') || msg.includes('testing emails') || msg.includes('verify'))) {
-    return 'RESEND_DOMAIN_RESTRICTED';
+  if (provider === 'resend') {
+    if (msg.includes('api key') || msg.includes('unauthorized') || msg.includes('forbidden')) {
+      return 'RESEND_INVALID_KEY';
+    }
+    if (msg.includes('domain') || msg.includes('testing emails') || msg.includes('verify')) {
+      return 'RESEND_DOMAIN_RESTRICTED';
+    }
   }
   return provider === 'resend' ? 'RESEND_FAILED' : 'SMTP_FAILED';
 }
@@ -87,6 +94,7 @@ if (transporter) {
     .catch((error) => {
       lastFailureCode = classifyEmailError(error, 'gmail');
       lastFailureProvider = 'gmail';
+      lastGmailCode = lastFailureCode;
       console.warn('⚠️ Gmail SMTP unavailable:', error.message, `(${lastFailureCode})`);
       console.log('📧 Will use Resend API as fallback if configured');
       emailServiceReady = false;
@@ -103,8 +111,10 @@ if (transporter) {
 function getEmailServiceStatus() {
   return {
     resendConfigured: isConfiguredSecret(process.env.RESEND_API_KEY),
+    resendStatus: lastResendCode || (isConfiguredSecret(process.env.RESEND_API_KEY) ? 'ready_or_untested' : 'not_configured'),
     gmailConfigured: isConfiguredSecret(process.env.EMAIL_USER) && isConfiguredSecret(process.env.EMAIL_PASS),
     gmailSmtpReady: emailServiceReady,
+    gmailStatus: lastGmailCode || (emailServiceReady ? 'ready' : 'untested'),
     lastFailureCode,
     lastFailureProvider
   };
@@ -197,10 +207,12 @@ async function sendEmail({ to, subject, html, text }) {
       console.log('📧 To:', to);
       lastFailureCode = null;
       lastFailureProvider = null;
+      lastResendCode = 'sent';
       return result;
     } catch (resendError) {
       lastFailureCode = classifyEmailError(resendError, 'resend');
       lastFailureProvider = 'resend';
+      lastResendCode = lastFailureCode;
       latestError = resendError;
       latestError.code = lastFailureCode;
       console.error('❌ Resend error:', resendError.message, `(${lastFailureCode})`);
@@ -225,11 +237,13 @@ async function sendEmail({ to, subject, html, text }) {
         emailServiceReady = true;
         lastFailureCode = null;
         lastFailureProvider = null;
+        lastGmailCode = 'sent';
         return { success: true, messageId: info.messageId, provider: 'gmail' };
       } catch (gmailError) {
         const errCode = classifyEmailError(gmailError, 'gmail');
         lastFailureCode = errCode;
         lastFailureProvider = 'gmail';
+        lastGmailCode = errCode;
         emailServiceReady = false;
         latestError = gmailError;
         latestError.code = errCode;
