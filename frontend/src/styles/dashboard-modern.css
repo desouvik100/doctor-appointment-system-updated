@@ -2,13 +2,37 @@
  * Patient Dashboard — Modern Design System
  * Matches the landing page (LandingPagePremium) aesthetic exactly.
  * Geist font, shadcn-style cards, sky/teal/green palette.
- */z
+ */
 
 /* ── Reset & Font ─────────────────────────────────────────────────────── */
 .dashboard-modern,
-.dashboard-modern * {
+.dashboard-modern *:not(i):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands) {
   font-family: 'Geist', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   box-sizing: border-box;
+}
+
+.dashboard-modern *,
+.dashboard-modern *::before,
+.dashboard-modern *::after {
+  box-sizing: border-box;
+}
+
+.dashboard-modern .fas,
+.dashboard-modern .fa-solid {
+  font-family: "Font Awesome 6 Free" !important;
+  font-weight: 900 !important;
+}
+
+.dashboard-modern .far,
+.dashboard-modern .fa-regular {
+  font-family: "Font Awesome 6 Free" !important;
+  font-weight: 400 !important;
+}
+
+.dashboard-modern .fab,
+.dashboard-modern .fa-brands {
+  font-family: "Font Awesome 6 Brands" !important;
+  font-weight: 400 !important;
 }
 
 /* ── Root tokens (mirror landing-page-premium-v2) ─────────────────────── */
