@@ -5,32 +5,73 @@ const otpChallenge = require('./otpChallenge');
 
 let emailServiceReady = false;
 let useResend = false;
+let lastFailureCode = null;
+let lastFailureProvider = null;
 
+function isConfiguredSecret(val) {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  return !trimmed.includes('your_') && !trimmed.includes('disabled_') && !trimmed.includes('disabled_for_perf_test');
+}
+
+function classifyEmailError(err, provider = 'email') {
+  const msg = String(err?.message || '').toLowerCase();
+  const code = String(err?.code || '').toUpperCase();
+  if (code === 'EAUTH' || msg.includes('invalid login') || msg.includes('username and password not accepted') || msg.includes('badcredentials')) {
+    return 'SMTP_AUTH_FAILED';
+  }
+  if (
+    code === 'ETIMEDOUT' ||
+    code === 'ESOCKET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'EHOSTUNREACH' ||
+    code === 'ENETUNREACH' ||
+    msg.includes('timeout') ||
+    msg.includes('greeting never received') ||
+    msg.includes('econnrefused')
+  ) {
+    return 'SMTP_UNREACHABLE';
+  }
+  if (provider === 'resend' && (msg.includes('domain') || msg.includes('testing emails') || msg.includes('verify'))) {
+    return 'RESEND_DOMAIN_RESTRICTED';
+  }
+  return provider === 'resend' ? 'RESEND_FAILED' : 'SMTP_FAILED';
+}
+
+function createGmailTransport(port = 587) {
+  if (!isConfiguredSecret(process.env.EMAIL_USER) || !isConfiguredSecret(process.env.EMAIL_PASS)) {
+    return null;
+  }
+
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port,
+    secure: port === 465,
+    requireTLS: port === 587,
+    family: 4,
+    auth: {
+      user: process.env.EMAIL_USER.trim(),
+      pass: process.env.EMAIL_PASS.trim()
+    },
+    pool: false,
+    connectionTimeout: 4500,
+    greetingTimeout: 4500,
+    socketTimeout: 8000,
+    tls: {
+      minVersion: 'TLSv1.2'
+    }
+  });
+}
 
 let transporter = null;
 
 function initializeTransporter() {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+  if (!isConfiguredSecret(process.env.EMAIL_USER) || !isConfiguredSecret(process.env.EMAIL_PASS)) {
     console.warn('⚠️ Email credentials not configured');
-    return null
+    return null;
   }
-
-  return nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-     pass: process.env.EMAIL_PASS
-    },
-
-    pool: true,
-    maxConnections: 1,
-   rateDelta: 20000,
-    rateLimit: 5,
-
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000
-  });
+  return createGmailTransport(587);
 }
 
 transporter = initializeTransporter();
@@ -38,46 +79,75 @@ transporter = initializeTransporter();
 if (transporter) {
   transporter.verify()
     .then(() => {
-      console.log('✅ Email transporter ready');
+      console.log('✅ Email transporter ready (IPv4 port 587)');
       emailServiceReady = true;
+      lastFailureCode = null;
+      lastFailureProvider = null;
     })
     .catch((error) => {
-      console.warn('⚠️ Gmail SMTP unavailable:', error.message);
+      lastFailureCode = classifyEmailError(error, 'gmail');
+      lastFailureProvider = 'gmail';
+      console.warn('⚠️ Gmail SMTP unavailable:', error.message, `(${lastFailureCode})`);
       console.log('📧 Will use Resend API as fallback if configured');
       emailServiceReady = false;
 
-      if (process.env.RESEND_API_KEY && !process.env.RESEND_API_KEY.includes('your_')) {
+      if (isConfiguredSecret(process.env.RESEND_API_KEY)) {
         useResend = true;
         console.log('✅ Resend API configured as email fallback');
       }
-    })
+    });
 } else {
   console.warn('⚠️ Email transporter not initialized');
 }
 
+function getEmailServiceStatus() {
+  return {
+    resendConfigured: isConfiguredSecret(process.env.RESEND_API_KEY),
+    gmailConfigured: isConfiguredSecret(process.env.EMAIL_USER) && isConfiguredSecret(process.env.EMAIL_PASS),
+    gmailSmtpReady: emailServiceReady,
+    lastFailureCode,
+    lastFailureProvider
+  };
+}
+
 async function sendViaResend({ to, subject, html, text }) {
-  if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY.includes('your_')) {
+  if (!isConfiguredSecret(process.env.RESEND_API_KEY)) {
     throw new Error('Resend API not configured');
   }
 
   const { Resend } = require('resend');
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = new Resend(process.env.RESEND_API_KEY.trim());
 
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'HealthSync <onboarding@resend.dev>';
+  const defaultResendFrom = 'HealthSync <onboarding@resend.dev>';
+  const configuredFrom = process.env.RESEND_FROM_EMAIL?.trim() || defaultResendFrom;
 
-  const { data, error } = await resend.emails.send({
-   from: fromEmail,
+  let response = await resend.emails.send({
+    from: configuredFrom,
     to: [to],
-    subject: subject,
-    html: html,
-    text: text
+    subject,
+    html,
+    text
   });
 
-  if (error) {
-    throw new Error(error.message);
+  if (response.error && configuredFrom !== defaultResendFrom) {
+    const errMsg = String(response.error.message || '').toLowerCase();
+    if (errMsg.includes('domain') || errMsg.includes('verified')) {
+      console.warn(`⚠️ Resend custom sender failed (${response.error.message}); retrying with ${defaultResendFrom}`);
+      response = await resend.emails.send({
+        from: defaultResendFrom,
+        to: [to],
+        subject,
+        html,
+        text
+      });
+    }
   }
 
-  return { success: true, messageId: data.id, provider: 'resend' }
+  if (response.error) {
+    throw new Error(response.error.message);
+  }
+
+  return { success: true, messageId: response.data.id, provider: 'resend' };
 }
 
 const FAKE_EMAIL_DOMAINS = [
@@ -105,15 +175,19 @@ async function sendEmail({ to, subject, html, text }) {
     return { success: true, message: 'Skipped - fake/test email address', skipped: true };
   }
 
-  const hasGmail = process.env.EMAIL_USER && process.env.EMAIL_PASS;
-  const hasResend = process.env.RESEND_API_KEY && !process.env.RESEND_API_KEY.includes('your_');
+  const hasGmail = isConfiguredSecret(process.env.EMAIL_USER) && isConfiguredSecret(process.env.EMAIL_PASS);
+  const hasResend = isConfiguredSecret(process.env.RESEND_API_KEY);
 
   if (!hasGmail && !hasResend) {
-    console.warn('⚠️ No email service configured. Email will not be sent.')
-    console.log('📧 Email would have been sent to:', to);
-   console.log('📧 Subject:', subject);
-    return { success: true, message: 'Email service not configured (development mode)' };
+    console.warn('⚠️ No email service configured. Email will not be sent.');
+    lastFailureCode = 'EMAIL_NOT_CONFIGURED';
+    lastFailureProvider = null;
+    const err = new Error('Email service not configured');
+    err.code = 'EMAIL_NOT_CONFIGURED';
+    return { success: false, message: 'Email service not configured', code: 'EMAIL_NOT_CONFIGURED' };
   }
+
+  let latestError = null;
 
   if (hasResend) {
     try {
@@ -121,37 +195,55 @@ async function sendEmail({ to, subject, html, text }) {
       const result = await sendViaResend({ to, subject, html, text });
       console.log('✅ Email sent via Resend');
       console.log('📧 To:', to);
+      lastFailureCode = null;
+      lastFailureProvider = null;
       return result;
     } catch (resendError) {
-      console.error('❌ Resend error:', resendError.message);
-
+      lastFailureCode = classifyEmailError(resendError, 'resend');
+      lastFailureProvider = 'resend';
+      latestError = resendError;
+      latestError.code = lastFailureCode;
+      console.error('❌ Resend error:', resendError.message, `(${lastFailureCode})`);
     }
   }
 
-  if (hasGmail && transporter) {
-    try {
-      console.log('📧 Attempting to send via Gmail...');
-      const mailOptions = {
-        from: process.env.EMAIL_USER,
-        to,
-        subject,
-        html,
-        text
-      };
-
-      const info = await transporter.sendMail(mailOptions);
-      console.log('✅ Email sent via Gmail');
-      console.log('📧 Message ID:', info.messageId);
-      console.log('📧 To:', to);
-      return { success: true, messageId: info.messageId, provider: 'gmail' };
-    } catch (gmailError) {
-      console.error('❌ Gmail error:', gmailError.message);
-      throw gmailError;
+  if (hasGmail) {
+    for (const port of [587, 465]) {
+      try {
+        console.log(`📧 Attempting to send via Gmail SMTP IPv4 port ${port}...`);
+        const smtpTransport = createGmailTransport(port);
+        if (!smtpTransport) break;
+        const info = await smtpTransport.sendMail({
+          from: process.env.EMAIL_USER.trim(),
+          to,
+          subject,
+          html,
+          text
+        });
+        console.log(`✅ Email sent via Gmail (port ${port})`);
+        console.log('📧 Message ID:', info.messageId);
+        emailServiceReady = true;
+        lastFailureCode = null;
+        lastFailureProvider = null;
+        return { success: true, messageId: info.messageId, provider: 'gmail' };
+      } catch (gmailError) {
+        const errCode = classifyEmailError(gmailError, 'gmail');
+        lastFailureCode = errCode;
+        lastFailureProvider = 'gmail';
+        emailServiceReady = false;
+        latestError = gmailError;
+        latestError.code = errCode;
+        console.error(`❌ Gmail error (port ${port}):`, gmailError.message, `(${errCode})`);
+        if (errCode === 'SMTP_AUTH_FAILED') break;
+      }
     }
+  }
+
+  if (latestError) {
+    throw latestError;
   }
 
   console.warn('⚠️ Could not send email - no working email service');
-
   return { success: false, message: 'No email service available', warning: true };
 }
 
@@ -415,11 +507,18 @@ async function sendOTP(email, type = 'register') {
 
   try {
     const result = await sendEmail({ to: normalizedEmail, subject, html, text });
-    if (!result?.messageId || result.skipped) throw new Error('Email delivery failed');
+    if (!result?.messageId || result.skipped) {
+      const err = new Error('Email delivery failed');
+      err.code = result?.code || (result?.skipped ? 'EMAIL_SKIPPED' : 'EMAIL_DELIVERY_FAILED');
+      throw err;
+    }
     return { success: true };
-  } catch {
+  } catch (err) {
+    console.error('❌ OTP email delivery failed:', err?.code || 'UNKNOWN', err?.message || err);
     await otpChallenge.discard(normalizedEmail, type, otp);
-    throw new Error('OTP delivery failed');
+    const outErr = new Error('OTP delivery failed');
+    outErr.code = err?.code || 'OTP_DELIVERY_FAILED';
+    throw outErr;
   }
 }
 
@@ -996,4 +1095,5 @@ module.exports = {
   sendQueueNotificationEmail,
   sendQueueBookingEmail,
   sendCancellationEmail,
+  getEmailServiceStatus,
 };

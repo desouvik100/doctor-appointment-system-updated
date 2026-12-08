@@ -47,6 +47,8 @@ function AuthPremium({ onLogin, onBack }) {
   const [otpVerified, setOtpVerified] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const [otpTimer, setOtpTimer] = useState(0);
+  const [otpError, setOtpError] = useState("");
+  const [googleAuthError, setGoogleAuthError] = useState("");
   
   // Forgot password states
   const [showForgotPassword, setShowForgotPassword] = useState(false);
@@ -69,13 +71,14 @@ function AuthPremium({ onLogin, onBack }) {
       toast.error("Please enter your email first");
       return;
     }
-    
+
+    setOtpError("");
     setOtpSending(true);
     try {
       const response = await axios.post("/api/auth/send-registration-otp", {
         email: formData.email
       });
-      
+
       if (response.data.success) {
         toast.success("OTP sent to your email!");
         // Show OTP for debugging (remove in production)
@@ -86,7 +89,9 @@ function AuthPremium({ onLogin, onBack }) {
         setOtpTimer(60); // 60 second cooldown
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to send OTP");
+      const message = error.response?.data?.message || "Failed to send OTP";
+      setOtpError(message);
+      toast.error(message);
     } finally {
       setOtpSending(false);
     }
@@ -175,22 +180,16 @@ function AuthPremium({ onLogin, onBack }) {
   // Google script loading state
   const [googleScriptLoaded, setGoogleScriptLoaded] = useState(false);
   const [googleScriptError, setGoogleScriptError] = useState(null);
-  const [googleButtonReady, setGoogleButtonReady] = useState(false);
-  const googleButtonRef = useRef(null);
+  const googleIdInitializedRef = useRef(false);
   const tokenClientRef = useRef(null);
   const submitGoogleAuthRef = useRef(null);
-
-  // Check if running on native mobile
-  useEffect(() => {
-    // Web-only app
-  }, []);
 
   // Load Google Sign-In script
   useEffect(() => {
     let checkLoaded = null;
     let loadTimeout = null;
 
-    const isGoogleReady = () => Boolean(window.google?.accounts?.id || window.google?.accounts?.oauth2);
+    const isGoogleReady = () => Boolean(window.google?.accounts?.oauth2 || window.google?.accounts?.id);
 
     const loadGoogleScript = () => {
       // Check if already loaded
@@ -256,11 +255,11 @@ function AuthPremium({ onLogin, onBack }) {
     };
   }, []);
 
-  // Pre-initialize Google Identity Services (ID button + OAuth2 fallback)
+  // Pre-initialize Google Identity Services once (avoids duplicate initialize warnings and page-load 403s)
   useEffect(() => {
     if (!googleScriptLoaded || !GOOGLE_CLIENT_ID) return;
 
-    if (window.google?.accounts?.id) {
+    if (window.google?.accounts?.id && !googleIdInitializedRef.current) {
       try {
         window.google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
@@ -272,32 +271,15 @@ function AuthPremium({ onLogin, onBack }) {
               setSocialLoading(null);
             }
           },
-          use_fedcm_for_prompt: true,
-          context: isLogin ? 'signin' : 'signup'
+          use_fedcm_for_prompt: true
         });
-
-        if (googleButtonRef.current) {
-          googleButtonRef.current.innerHTML = '';
-          const containerWidth = googleButtonRef.current.parentElement?.clientWidth || 360;
-          const buttonWidth = Math.max(240, Math.min(400, Math.floor(containerWidth)));
-          window.google.accounts.id.renderButton(googleButtonRef.current, {
-            type: 'standard',
-            theme: 'outline',
-            size: 'large',
-            text: 'continue_with',
-            shape: 'rectangular',
-            width: buttonWidth,
-            logo_alignment: 'left'
-          });
-          setGoogleButtonReady(true);
-        }
+        googleIdInitializedRef.current = true;
       } catch (idError) {
-        console.warn('Google Identity button setup skipped:', idError?.message || idError);
-        setGoogleButtonReady(false);
+        console.warn('Google Identity initialization skipped:', idError?.message || idError);
       }
     }
 
-    if (window.google?.accounts?.oauth2) {
+    if (window.google?.accounts?.oauth2 && !tokenClientRef.current) {
       try {
         tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
           client_id: GOOGLE_CLIENT_ID,
@@ -306,16 +288,17 @@ function AuthPremium({ onLogin, onBack }) {
             console.log('📥 Google OAuth callback received');
             if (tokenResponse?.access_token) {
               console.log('✅ Access token received');
+              setGoogleAuthError('');
               await submitGoogleAuthRef.current?.({ accessToken: tokenResponse.access_token });
             } else if (tokenResponse?.error) {
               console.error('❌ Google OAuth error:', tokenResponse.error, tokenResponse.error_description);
-              if (tokenResponse.error === 'access_denied') {
-                toast.error('Google Sign-In was cancelled.');
-              } else if (tokenResponse.error === 'popup_closed_by_user') {
-                toast.error('Sign-in popup was closed. Please try again.');
-              } else {
-                toast.error(`Google Sign-In error: ${tokenResponse.error_description || tokenResponse.error}`);
-              }
+              const errMsg = tokenResponse.error === 'access_denied'
+                ? 'Google Sign-In was cancelled.'
+                : tokenResponse.error === 'popup_closed_by_user'
+                  ? 'Sign-in popup was closed. Please try again.'
+                  : `Google Sign-In error: ${tokenResponse.error_description || tokenResponse.error}`;
+              setGoogleAuthError(errMsg);
+              toast.error(errMsg);
               setSocialLoading(null);
             } else {
               toast.error('Google Sign-In was cancelled');
@@ -325,14 +308,15 @@ function AuthPremium({ onLogin, onBack }) {
           error_callback: (error) => {
             console.error('❌ Google OAuth error_callback:', error?.type || 'unknown', error?.message || error);
             if (error?.type === 'popup_failed_to_open') {
-              toast.error(
-                `Popup blocked for ${window.location.origin}. Allow popups in your browser address bar and try again.`,
-                { duration: 7000 }
-              );
+              const msg = `Popup blocked or ${window.location.origin} is not added to Authorized JavaScript origins in Google Cloud Console.`;
+              setGoogleAuthError(msg);
+              toast.error(msg, { duration: 7000 });
             } else if (error?.type === 'popup_closed') {
               toast.error('Sign-in popup was closed. Please try again.');
             } else {
-              toast.error('Google Sign-In failed. Please try again or use email/password.');
+              const msg = `Google Sign-In could not open for ${window.location.origin}. Ensure this domain is added to Google Cloud Console Authorized JavaScript origins.`;
+              setGoogleAuthError(msg);
+              toast.error(msg, { duration: 7000 });
             }
             setSocialLoading(null);
           }
@@ -341,10 +325,12 @@ function AuthPremium({ onLogin, onBack }) {
         console.warn('Google OAuth token client setup failed:', oauthError?.message || oauthError);
       }
     }
-  }, [googleScriptLoaded, isLogin]);
+  }, [googleScriptLoaded]);
 
-  // Handle Google Sign-In using pre-initialized OAuth2 token client fallback
+  // Handle Google Sign-In using pre-initialized OAuth2 token client
   const handleGoogleSignIn = async () => {
+    setGoogleAuthError('');
+
     if (!GOOGLE_CLIENT_ID) {
       toast.error('Google Sign-In not configured. Please use email/password login.');
       console.error('❌ REACT_APP_GOOGLE_CLIENT_ID is not set:', GOOGLE_CLIENT_ID);
@@ -352,6 +338,7 @@ function AuthPremium({ onLogin, onBack }) {
     }
 
     if (googleScriptError) {
+      setGoogleAuthError(googleScriptError);
       toast.error(googleScriptError);
       return;
     }
@@ -588,6 +575,7 @@ function AuthPremium({ onLogin, onBack }) {
                   value={formData.email}
                   onChange={(e) => {
                     handleChange(e);
+                    if (otpError) setOtpError("");
                     // Reset OTP verification if email changes
                     if (!isLogin && otpVerified) {
                       setOtpVerified(false);
@@ -610,21 +598,28 @@ function AuthPremium({ onLogin, onBack }) {
             {!isLogin && !otpVerified && (
               <div className="auth-premium__field">
                 {!showOtpStep ? (
-                  <button
-                    type="button"
-                    onClick={handleSendOtp}
-                    disabled={otpSending || !formData.email || otpTimer > 0}
-                    className="btn-premium btn-premium-secondary"
-                    style={{ width: '100%', padding: '12px' }}
-                  >
-                    {otpSending ? (
-                      <><i className="fas fa-spinner fa-spin"></i> Sending OTP...</>
-                    ) : otpTimer > 0 ? (
-                      `Resend OTP in ${otpTimer}s`
-                    ) : (
-                      <><i className="fas fa-paper-plane"></i> Send OTP to verify email</>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleSendOtp}
+                      disabled={otpSending || !formData.email || otpTimer > 0}
+                      className="btn-premium btn-premium-secondary"
+                      style={{ width: '100%', padding: '12px' }}
+                    >
+                      {otpSending ? (
+                        <><i className="fas fa-spinner fa-spin"></i> Sending OTP...</>
+                      ) : otpTimer > 0 ? (
+                        `Resend OTP in ${otpTimer}s`
+                      ) : (
+                        <><i className="fas fa-paper-plane"></i> Send OTP to verify email</>
+                      )}
+                    </button>
+                    {otpError && (
+                      <p role="alert" style={{ color: '#dc2626', fontSize: '13px', marginTop: '8px', marginBottom: 0 }}>
+                        {otpError}
+                      </p>
                     )}
-                  </button>
+                  </>
                 ) : (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '12px', padding: '16px' }}>
                     <label className="auth-premium__label" style={{ color: '#166534', marginBottom: '8px', display: 'block' }}>
@@ -785,61 +780,55 @@ function AuthPremium({ onLogin, onBack }) {
 
           {/* Social Login - Show on all platforms */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div
-              ref={googleButtonRef}
+            <button
+              type="button"
+              className="btn-premium btn-premium-secondary google-signin-btn"
               style={{
                 width: '100%',
-                display: googleButtonReady && socialLoading !== 'google' ? 'flex' : 'none',
+                display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'center',
-                minHeight: googleButtonReady && socialLoading !== 'google' ? '44px' : 0
+                gap: '12px',
+                padding: '14px 20px',
+                background: '#ffffff',
+                border: '1.5px solid #e2e8f0',
+                borderRadius: '12px',
+                fontSize: '15px',
+                fontWeight: '600',
+                color: '#1e293b',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease'
               }}
-            />
-            {(!googleButtonReady || socialLoading === 'google') && (
-              <button
-                type="button"
-                className="btn-premium btn-premium-secondary google-signin-btn"
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '12px',
-                  padding: '14px 20px',
-                  background: '#ffffff',
-                  border: '1.5px solid #e2e8f0',
-                  borderRadius: '12px',
-                  fontSize: '15px',
-                  fontWeight: '600',
-                  color: '#1e293b',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
-                onClick={handleGoogleSignIn}
-                disabled={socialLoading === 'google'}
-              >
-                {socialLoading === 'google' ? (
-                  <><i className="fas fa-spinner fa-spin"></i> {t('signingIn')}</>
-                ) : (
-                  <>
-                    <svg width="20" height="20" viewBox="0 0 24 24">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                    </svg>
-                    Continue with Google
-                  </>
-                )}
-              </button>
+              onClick={handleGoogleSignIn}
+              disabled={socialLoading === 'google'}
+            >
+              {socialLoading === 'google' ? (
+                <><i className="fas fa-spinner fa-spin"></i> {t('signingIn')}</>
+              ) : (
+                <>
+                  <svg width="20" height="20" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                  </svg>
+                  Continue with Google
+                </>
+              )}
+            </button>
+            {googleAuthError && (
+              <p role="alert" style={{ color: '#dc2626', fontSize: '12.5px', lineHeight: '1.45', margin: 0, textAlign: 'center' }}>
+                {googleAuthError}
+              </p>
             )}
           </div>
 
           {/* Footer */}
           <div className="auth-premium__footer">
             {isLogin ? (
-              <>{t('dontHaveAccount')} <a href="#" onClick={(e) => { e.preventDefault(); setIsLogin(false); }}>{t('signUp')}</a></>
+              <>{t('dontHaveAccount')} <a href="#" onClick={(e) => { e.preventDefault(); setOtpError(''); setGoogleAuthError(''); setIsLogin(false); }}>{t('signUp')}</a></>
             ) : (
-              <>{t('alreadyHaveAccount')} <a href="#" onClick={(e) => { e.preventDefault(); setIsLogin(true); }}>{t('signIn')}</a></>
+              <>{t('alreadyHaveAccount')} <a href="#" onClick={(e) => { e.preventDefault(); setOtpError(''); setGoogleAuthError(''); setIsLogin(true); }}>{t('signIn')}</a></>
             )}
           </div>
         </div>

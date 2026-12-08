@@ -250,6 +250,12 @@ app.get('/api/health', async (req, res) => {
     cacheStatus = val === '1' ? 'healthy' : 'degraded';
   } catch { cacheStatus = 'unavailable'; }
 
+  let emailStatus = null;
+  try {
+    const { getEmailServiceStatus } = require('./services/emailService');
+    emailStatus = getEmailServiceStatus();
+  } catch { emailStatus = { error: 'unavailable' }; }
+
   const healthy = dbState === 1;
   res.status(healthy ? 200 : 503).json({ 
     status: healthy ? 'OK' : 'DEGRADED',
@@ -260,6 +266,7 @@ app.get('/api/health', async (req, res) => {
       host: mongoose.connection.host
    },
     cache: cacheStatus,
+    email: emailStatus,
     uptime: Math.floor(process.uptime()),
     memory: {
       used: Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + 'MB',

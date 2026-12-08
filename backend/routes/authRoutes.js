@@ -23,29 +23,49 @@ router.post('/refresh', loginLimiter, handleTokenRefresh);
 
 router.post('/send-registration-otp', otpLimiter, async (req, res) => {
   try {
-   const { email } = req.body;
+    const { email } = req.body;
 
     if (!validEmail(email)) {
       return res.status(400).json({ success: false, message: 'Valid email is required' });
     }
 
-    let normalizedEmail = email.toLowerCase().trim();
+    let normalizedEmail = email.toLowerCase().trim();
+
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(400).json({ success: false, message: 'User with this email already exists' });
-    }
+    }
+
     const { sendOTP } = require('../services/emailService');
     await sendOTP(normalizedEmail, 'registration');
 
 
     res.status(200).json({
       success: true,
-      message: 'OTP sent to your email. Please verify to complete registration.',
-   });
+      message: 'OTP sent to your email. Please verify to complete registration.',
+
+    });
 
   } catch (error) {
-    console.error('❌ Send registration OTP error:', error);
-    res.status(500).json({ success: false, message: 'Failed to send OTP' });
+    console.error('❌ Send registration OTP error:', error?.code || '', error);
+    const deliveryError = [
+      'EMAIL_NOT_CONFIGURED',
+      'SMTP_UNREACHABLE',
+      'SMTP_AUTH_FAILED',
+      'RESEND_DOMAIN_RESTRICTED',
+      'RESEND_FAILED',
+      'SMTP_FAILED',
+      'EMAIL_DELIVERY_FAILED',
+      'OTP_DELIVERY_FAILED'
+    ].includes(error?.code) || error?.message === 'OTP delivery failed';
+
+    res.status(deliveryError ? 503 : 500).json({
+      success: false,
+      code: error?.code || 'OTP_SEND_FAILED',
+      message: deliveryError
+        ? 'Verification email could not be sent right now. Please try again later or contact support.'
+        : 'Failed to send OTP'
+    });
   }
 });
 
@@ -57,7 +77,8 @@ router.post('/verify-registration-otp', otpLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email and OTP are required' });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = email.toLowerCase().trim();
+
     const { verifyOTP } = require('../services/emailService');
     const verification = await verifyOTP(normalizedEmail, otp, 'registration');
 
@@ -69,9 +90,9 @@ router.post('/verify-registration-otp', otpLimiter, async (req, res) => {
     res.status(200).json({
       success: true,
       message: 'OTP verified successfully. You can now complete registration.',
-     verified: true,
-     proof: verification.proof
-   });
+      verified: true,
+      proof: verification.proof
+    });
 
   } catch (error) {
     console.error('❌ Verify registration OTP error:', error);
@@ -85,16 +106,19 @@ router.post('/register', registrationLimiter, async (req, res) => {
     const { name, email, password, phone, proof } = req.body;
     if (typeof name !== 'string' || !name.trim() || !validEmail(email) || !validPassword(password)) {
       return res.status(400).json({ message: 'Name, email, and password are required' });
-    }
-    if (!await consume(email, 'registration', proof)) {
-     return res.status(400).json({ message: 'Please verify your email with OTP first' });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    if (!await consume(email, 'registration', proof)) {
+      return res.status(400).json({ message: 'Please verify your email with OTP first' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(400).json({ message: 'User already exists' });
-    }
+    }
+
     const hashedPassword = await bcrypt.hash(password, 12);
     const user = new User({
       name,
@@ -104,7 +128,8 @@ router.post('/register', registrationLimiter, async (req, res) => {
       role: 'patient'
     });
 
-    await user.save();
+    await user.save();
+
     let signupBonus = null;
     try {
       const loyalty = new LoyaltyPoints({ userId: user._id });
@@ -128,11 +153,11 @@ router.post('/register', registrationLimiter, async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-       role: user.role,
+        role: user.role,
         phone: user.phone,
         profilePhoto: user.profilePhoto,
         clinicId: user.clinicId || null,
-        locationCaptured: false 
+        locationCaptured: false
       },
       loyaltyBonus: signupBonus
     });
@@ -146,49 +171,58 @@ router.post('/login', loginLimiter, async (req, res) => {
   try {
     const authenticatedAt = new Date();
     const { email, password } = req.body;
-    const aiSecurityService = require('../services/aiSecurityService');
+    const aiSecurityService = require('../services/aiSecurityService');
+
     if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
       return res.status(400).json({ message: 'Email and password are required' });
-    }
+    }
+
     const normalizedEmail = email.toLowerCase().trim();
     const ipAddress = req.ip || req.headers['x-forwarded-for'];
-    const userAgent = req.headers['user-agent'];
+    const userAgent = req.headers['user-agent'];
+
     const userCheck = await User.findOne({ email: normalizedEmail, role: 'patient' }).select('+password');
-   if (userCheck && userCheck.isActive === false) {
+    if (userCheck && userCheck.isActive === false) {
       console.log(`🚫 Login blocked: User suspended - ${normalizedEmail}`);
-      return res.status(403).json({ 
+      return res.status(403).json({
         message: 'Your account has been suspended',
         reason: userCheck.suspendReason || 'Contact admin for more information',
         suspended: true
       });
-    }
+    }
+
     const user = userCheck && userCheck.isActive !== false ? userCheck : null;
     if (!user) {
-      console.log(`❌ Login failed: User not found for email: ${normalizedEmail}`);
+      console.log(`❌ Login failed: User not found for email: ${normalizedEmail}`);
+
       await aiSecurityService.trackFailedLogin(normalizedEmail, ipAddress, userAgent);
       return res.status(400).json({ message: 'Invalid credentials' });
-    }
+    }
+
     const isMatch = Boolean(user.password) && await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      console.log(`❌ Login failed: Password mismatch for ${normalizedEmail}`);
+      console.log(`❌ Login failed: Password mismatch for ${normalizedEmail}`);
+
       await aiSecurityService.trackFailedLogin(normalizedEmail, ipAddress, userAgent);
       return res.status(400).json({ message: 'Invalid credentials' });
-    }
+    }
+
     const { token, refreshToken } = await createSession(
       { userId: user._id, role: user.role, clinicId: user.clinicId || null },
       authenticatedAt
-    );
-   User.findByIdAndUpdate(user._id, {
+    );
+
+    User.findByIdAndUpdate(user._id, {
       lastLogin: new Date(),
       lastLoginIP: req.ip || req.headers['x-forwarded-for']
-    }).catch(() => {});
+    }).catch(() => { });
 
-   res.json({
+    res.json({
       token,
       refreshToken,
       user: {
         id: user._id,
-       name: user.name,
+        name: user.name,
         email: user.email,
         role: user.role,
         phone: user.phone,
@@ -200,7 +234,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
-   res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Server error' });
   }
 });
 
@@ -210,36 +244,43 @@ router.post('/admin/login', loginLimiter, async (req, res) => {
     const { email, password } = req.body;
     const aiSecurityService = require('../services/aiSecurityService');
     const ipAddress = req.ip || req.headers['x-forwarded-for'];
-    const userAgent = req.headers['user-agent'];
+    const userAgent = req.headers['user-agent'];
+
     if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
       return res.status(400).json({ message: 'Email and password are required' });
-    }
+    }
+
     const userCheck = await User.findOne({ email: email.trim().toLowerCase(), role: 'admin' }).select('+password');
     if (userCheck && userCheck.isActive === false) {
       console.log(`🚫 Admin login blocked: Account suspended - ${email}`);
-      return res.status(403).json({ 
+      return res.status(403).json({
         message: 'Your admin account has been suspended',
         reason: userCheck.suspendReason || 'Contact system administrator',
         suspended: true
       });
-    }
+    }
+
     const user = userCheck && userCheck.isActive !== false ? userCheck : null;
     if (!user) {
       console.log(`❌ Admin login failed: User not found or inactive - ${email}`);
       await aiSecurityService.trackFailedLogin(email, ipAddress, userAgent);
       return res.status(400).json({ message: 'Invalid admin credentials' });
-    }
+    }
+
     const isMatch = Boolean(user.password) && await bcrypt.compare(password, user.password);
     if (!isMatch) {
       await aiSecurityService.trackFailedLogin(email, ipAddress, userAgent);
       return res.status(400).json({ message: 'Invalid admin credentials' });
-    }
+    }
+
     const { token, refreshToken } = await createSession(
       { userId: user._id, role: user.role, clinicId: null },
       authenticatedAt
-    );
-   const loginTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-    const adminEmailAddr = process.env.ADMIN_EMAIL || user.email;
+    );
+
+    const loginTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const adminEmailAddr = process.env.ADMIN_EMAIL || user.email;
+
     setImmediate(async () => {
       try {
         const nodemailer = require('nodemailer');
@@ -251,11 +292,11 @@ router.post('/admin/login', loginLimiter, async (req, res) => {
           },
         });
 
-       transporter.sendMail({
-        from: `"HealthSync Pro Security" <${process.env.EMAIL_USER}>`,
-        to: adminEmailAddr,
-        subject: '🔐 Admin Login Alert - HealthSync Pro',
-        html: `
+        transporter.sendMail({
+          from: `"HealthSync Pro Security" <${process.env.EMAIL_USER}>`,
+          to: adminEmailAddr,
+          subject: '🔐 Admin Login Alert - HealthSync Pro',
+          html: `
           <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
             <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
   // Old implementation - keeping for reference
@@ -303,96 +344,107 @@ router.post('/admin/login', loginLimiter, async (req, res) => {
             </div>
          </div>
         `,
-        text: `Admin Login Alert\n\nA successful admin login was detected.\n\nAdmin: ${user.name}\nEmail: ${user.email}\nTime: ${loginTime}\nIP: ${ipAddress || 'Unknown'}\n\nIf this wasn't you, please secure your account immediately.`
+          text: `Admin Login Alert\n\nA successful admin login was detected.\n\nAdmin: ${user.name}\nEmail: ${user.email}\nTime: ${loginTime}\nIP: ${ipAddress || 'Unknown'}\n\nIf this wasn't you, please secure your account immediately.`
         }).then(() => {
-         console.log(`📧 Admin login notification sent to ${adminEmailAddr}`);
+          console.log(`📧 Admin login notification sent to ${adminEmailAddr}`);
         }).catch((emailError) => {
           console.error('Failed to send admin login email:', emailError.message);
         });
       } catch (emailError) {
         console.error('Failed to send admin login email:', emailError.message);
       }
-   });
+    });
 
     res.json({
-     token,
-     refreshToken,
+      token,
+      refreshToken,
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
-       role: user.role,
-       profilePhoto: user.profilePhoto
+        role: user.role,
+        profilePhoto: user.profilePhoto
       }
     });
   } catch (error) {
     console.error('Admin login error:', error);
-   res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Server error' });
   }
 });
 
 router.post('/clinic/login', loginLimiter, async (req, res) => {
   try {
     const authenticatedAt = new Date();
-    const { email, password } = req.body;
+    const { email, password } = req.body;
+
     if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
       return res.status(400).json({ message: 'Email and password are required' });
-    }
-    const normalizedEmail = email.toLowerCase().trim();
-   const anyUser = await User.findOne({ 
-      email: normalizedEmail, 
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const anyUser = await User.findOne({
+      email: normalizedEmail,
       role: { $in: ['receptionist', 'clinic'] }
-    });
+    });
+
     if (!anyUser) {
       const otherUser = await User.findOne({ email: normalizedEmail });
       if (otherUser) {
         console.log(`⚠️ Login attempt with non-staff email: ${normalizedEmail} (role: ${otherUser.role})`);
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: 'This email is not registered as a staff account. If you registered as a patient, please use the patient login instead.',
           wrongRole: true
         });
-      }
-      return res.status(400).json({ 
+      }
+
+      return res.status(400).json({
         message: 'No staff account found with this email. Please register first or check your email address.',
         notFound: true
       });
-    }
+    }
+
     if (anyUser && anyUser.approvalStatus === 'pending') {
       console.log(`⏳ Receptionist login blocked: Pending approval - ${normalizedEmail}`);
-     return res.status(403).json({ 
+      return res.status(403).json({
         message: 'Your account is pending admin approval. You will receive a confirmation email within 24–48 hours.',
         pending: true
       });
-    }
+    }
+
     if (anyUser && anyUser.approvalStatus === 'rejected') {
       console.log(`❌ Receptionist login blocked: Rejected - ${normalizedEmail}`);
-      return res.status(403).json({ 
+      return res.status(403).json({
         message: 'Your account registration was rejected. Please contact admin at support@healthsyncpro.in for assistance.',
-       rejected: true
+        rejected: true
       });
-    }
-    const userCheck = await User.findOne({ 
-      email: normalizedEmail, 
+    }
+
+    const userCheck = await User.findOne({
+      email: normalizedEmail,
       role: { $in: ['receptionist', 'clinic'] },
       approvalStatus: 'approved'
     }).select('+password');
     if (userCheck && userCheck.isActive === false) {
       console.log(`🚫 Receptionist login blocked: Account suspended - ${normalizedEmail}`);
-      return res.status(403).json({ 
+      return res.status(403).json({
         message: 'Your account has been suspended',
         reason: userCheck.suspendReason || 'Contact admin for more information',
         suspended: true
       });
-    }
+    }
+
     const user = userCheck && userCheck.isActive !== false ? userCheck : null;
-    
+
     if (!user) {
       return res.status(400).json({ message: 'No approved staff account found with this email. Please contact admin.' });
-    }
+    }
+
     const isMatch = Boolean(user.password) && await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid receptionist credentials' });
-    }
+    }
+
     const { token, refreshToken } = await createSession(
       { userId: user._id, role: user.role, clinicId: user.clinicId || null },
       authenticatedAt
@@ -430,58 +482,68 @@ router.post('/receptionist/register', registrationLimiter, async (req, res) => {
     const { name, email, password, phone, clinicName, proof } = req.body;
     if (typeof name !== 'string' || !name.trim() || !validEmail(email) || !validPassword(password) || !clinicName) {
       return res.status(400).json({ message: 'Name, email, password, and clinic name are required' });
-    }
+    }
+
     if (!await consume(email, 'staff-registration', proof)) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         message: 'Email verification is required. Please verify your email with OTP first.',
         requiresOTP: true
       });
-    }
-    const normalizedEmail = email.toLowerCase().trim();
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
     const existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser) {
+    if (existingUser) {
+
       if (['receptionist', 'clinic'].includes(existingUser.role) && existingUser.approvalStatus === 'pending') {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: 'Your registration is already submitted and pending admin approval. Please wait 24–48 hours for confirmation email.',
           pending: true
         });
-      }
+      }
+
       if (['receptionist', 'clinic'].includes(existingUser.role) && existingUser.approvalStatus === 'rejected') {
-        return res.status(400).json({ 
-         message: 'Your previous registration was rejected. Please contact admin at support@healthsyncpro.in for assistance.',
-         rejected: true
+        return res.status(400).json({
+          message: 'Your previous registration was rejected. Please contact admin at support@healthsyncpro.in for assistance.',
+          rejected: true
         });
-      }
+      }
+
       if (['receptionist', 'clinic'].includes(existingUser.role) && existingUser.approvalStatus === 'approved') {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: 'An account with this email already exists and is active. Please use the Sign In option instead.',
-         alreadyActive: true
+          alreadyActive: true
         });
-      }
+      }
+
       return res.status(400).json({ message: 'This email is already registered. Please use a different email or sign in.' });
-    }
-   const hashedPassword = await bcrypt.hash(password, 12);
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
     const user = new User({
-     name,
+      name,
       email: normalizedEmail,
       password: hashedPassword,
       phone: phone || '',
       role: 'receptionist',
-      approvalStatus: 'pending', 
-      emailVerified: true, 
-      clinicName: clinicName,
+      approvalStatus: 'pending',
+      emailVerified: true,
+      clinicName: clinicName,
+
       termsAccepted: true,
       termsAcceptedAt: new Date(),
-     privacyPolicyAccepted: true,
+      privacyPolicyAccepted: true,
       privacyPolicyAcceptedAt: new Date()
     });
 
     try {
       await user.save();
     } catch (saveError) {
-      console.error('Error saving user:', saveError);
+      console.error('Error saving user:', saveError);
+
       if (saveError.name === 'ValidationError') {
-  // TODO: Optimize this loop for large datasets
+        // TODO: Optimize this loop for large datasets
         const errors = Object.values(saveError.errors).map(err => err.message);
         return res.status(400).json({ message: errors.join(', ') });
       }
@@ -499,21 +561,22 @@ router.post('/receptionist/register', registrationLimiter, async (req, res) => {
         email: user.email,
         role: user.role,
         approvalStatus: user.approvalStatus,
-       clinicName: user.clinicName
+        clinicName: user.clinicName
       }
     });
   } catch (error) {
-    console.error('Receptionist registration error:', error);
+    console.error('Receptionist registration error:', error);
+
     if (error.name === 'ValidationError') {
-     const errors = Object.values(error.errors).map(err => err.message);
+      const errors = Object.values(error.errors).map(err => err.message);
       return res.status(400).json({ message: errors.join(', ') });
     }
-    
+
     if (error.code === 11000) {
       return res.status(400).json({ message: 'Email already exists' });
-   }
-    
-    res.status(500).json({ 
+    }
+
+    res.status(500).json({
       message: 'Server error',
       details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
@@ -522,38 +585,46 @@ router.post('/receptionist/register', registrationLimiter, async (req, res) => {
 
 router.post('/forgot-password', otpLimiter, async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email } = req.body;
+
     if (!validEmail(email)) {
-     return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
-        message: 'Email is required' 
+        message: 'Email is required'
       });
-    }
-    const normalizedEmail = email.toLowerCase().trim();
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
     const user = await User.findOne({ email: normalizedEmail });
-   if (!user) {
-      return res.status(200).json({ 
+    if (!user) {
+
+      return res.status(200).json({
         success: true,
-        message: 'If an account exists with this email, a password reset code has been sent.' 
+        message: 'If an account exists with this email, a password reset code has been sent.'
       });
-    }
-    const { sendOTP } = require('../services/emailService');
+    }
+
+    const { sendOTP } = require('../services/emailService');
+
     await sendOTP(normalizedEmail, 'password-reset');
 
 
     res.status(200).json({
       success: true,
-      message: 'If an account exists with this email, a password reset code has been sent.',
+      message: 'If an account exists with this email, a password reset code has been sent.',
+
     });
 
   } catch (error) {
     console.error('❌ Forgot password error:', error);
-    res.status(500).json({ 
-     success: false,
+    res.status(500).json({
+      success: false,
       message: 'Failed to process password reset request'
     });
   }
-});
+});
+
 router.post('/clinic/reset-password', otpLimiter, changePassword(User, 'clinic-password-reset', ['clinic', 'receptionist']));
 
 
@@ -565,7 +636,7 @@ router.post('/doctor/login', loginLimiter, async (req, res) => {
     const authenticatedAt = new Date();
     const { email, password } = req.body;
     const aiSecurityService = require('../services/aiSecurityService');
-   const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
     const userAgent = req.headers['user-agent'];
 
     if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
@@ -574,7 +645,8 @@ router.post('/doctor/login', loginLimiter, async (req, res) => {
 
     const normalizedEmail = email.toLowerCase().trim();
     const doctorCheck = await Doctor.findOne({ email: normalizedEmail }).select('+password')
-      .populate('clinicId', 'name address city phone');
+      .populate('clinicId', 'name address city phone');
+
     if (doctorCheck && doctorCheck.isActive === false) {
       console.log(`🚫 Doctor login blocked: Account suspended - ${normalizedEmail}`);
       return res.status(403).json({
@@ -582,39 +654,44 @@ router.post('/doctor/login', loginLimiter, async (req, res) => {
         reason: doctorCheck.suspendReason || 'Contact admin for more information',
         suspended: true
       });
-    }
-   const doctor = doctorCheck && doctorCheck.isActive ? doctorCheck : null;
+    }
+
+    const doctor = doctorCheck && doctorCheck.isActive ? doctorCheck : null;
 
     if (!doctor) {
       await aiSecurityService.trackFailedLogin(normalizedEmail, ipAddress, userAgent);
-     return res.status(400).json({ message: 'Invalid credentials or doctor not found' });
-    }
+      return res.status(400).json({ message: 'Invalid credentials or doctor not found' });
+    }
+
     if (doctor.approvalStatus === 'pending') {
-     return res.status(403).json({ 
+      return res.status(403).json({
         message: 'Your account is pending admin approval. Please wait for confirmation.',
         status: 'pending'
       });
     }
 
     if (doctor.approvalStatus === 'rejected') {
-      return res.status(403).json({ 
+      return res.status(403).json({
         message: 'Your account has been rejected. Please contact admin.',
         status: 'rejected',
         reason: doctor.rejectionReason
       });
-    }
+    }
+
     if (!doctor.password) {
-     return res.status(400).json({ 
+      return res.status(400).json({
         message: 'Please set up your password first',
         needsPasswordSetup: true,
         doctorEmail: doctor.email
       });
-    }
+    }
+
     const isMatch = await bcrypt.compare(password, doctor.password);
     if (!isMatch) {
       await aiSecurityService.trackFailedLogin(normalizedEmail, ipAddress, userAgent);
       return res.status(400).json({ message: 'Invalid credentials' });
-    }
+    }
+
     doctor.lastLogin = new Date();
     await doctor.save();
     const { token, refreshToken } = await createSession(
@@ -623,13 +700,13 @@ router.post('/doctor/login', loginLimiter, async (req, res) => {
     );
 
     res.json({
-     token,
-     refreshToken,
+      token,
+      refreshToken,
       doctor: {
         id: doctor._id,
         name: doctor.name,
-       email: doctor.email,
-       phone: doctor.phone,
+        email: doctor.email,
+        phone: doctor.phone,
         specialization: doctor.specialization,
         clinicId: doctor.clinicId,
         profilePhoto: doctor.profilePhoto,
@@ -641,7 +718,8 @@ router.post('/doctor/login', loginLimiter, async (req, res) => {
     console.error('Doctor login error:', error);
     res.status(500).json({ message: 'Server error' });
   }
-});
+});
+
 router.post('/doctor/setup-password', otpLimiter, changePassword(Doctor, 'doctor-password-reset', null, true));
 
 
@@ -656,12 +734,13 @@ router.post('/doctor/forgot-password', otpLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid email is required' });
     }
 
-   const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = email.toLowerCase().trim();
     const doctor = await Doctor.findOne({ email: normalizedEmail });
-   if (!doctor) {
+    if (!doctor) {
       return res.status(404).json({ success: false, message: 'No doctor account found with this email' });
-    }
-   const { sendOTP } = require('../services/emailService');
+    }
+
+    const { sendOTP } = require('../services/emailService');
     await sendOTP(normalizedEmail, 'doctor-password-reset');
 
 
@@ -674,7 +753,8 @@ router.post('/doctor/forgot-password', otpLimiter, async (req, res) => {
     console.error('❌ Doctor forgot password error:', error);
     res.status(500).json({ success: false, message: 'Failed to send OTP' });
   }
-});
+});
+
 router.post('/doctor/verify-reset-otp', otpLimiter, async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -683,7 +763,8 @@ router.post('/doctor/verify-reset-otp', otpLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email and OTP are required' });
     }
 
-   const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = email.toLowerCase().trim();
+
     const { verifyOTP } = require('../services/emailService');
     const verification = await verifyOTP(normalizedEmail, otp, 'doctor-password-reset');
 
@@ -692,8 +773,8 @@ router.post('/doctor/verify-reset-otp', otpLimiter, async (req, res) => {
     }
 
 
-   res.status(200).json({
-     success: true,
+    res.status(200).json({
+      success: true,
       message: 'OTP verified successfully',
       proof: verification.proof
     });
@@ -702,7 +783,10 @@ router.post('/doctor/verify-reset-otp', otpLimiter, async (req, res) => {
     console.error('❌ Doctor verify reset OTP error:', error);
     res.status(500).json({ success: false, message: 'Failed to verify OTP' });
   }
-});
+});
+
+
+
 
 const DEFAULT_GOOGLE_SIGNIN_CLIENT_IDS = [
   '850851668814-u5ush3p2ue4tt0jginltngstejv1im8c.apps.googleusercontent.com',
@@ -812,19 +896,21 @@ router.post('/google-signin', loginLimiter, async (req, res) => {
     const profilePhoto = googleProfile.picture || null;
     let isNewUser = false;
 
-   let user = await User.findOne({ email: normalizedEmail, role: 'patient' });
+    let user = await User.findOne({ email: normalizedEmail, role: 'patient' });
     if (user?.googleId && user.googleId !== googleId) {
       return res.status(401).json({ message: 'Google account does not match the linked identity' });
     }
 
     if (user) {
-     if (!user.googleId) user.googleId = googleId;
+      if (!user.googleId) user.googleId = googleId;
       if (profilePhoto && !user.profilePhoto) {
         user.profilePhoto = profilePhoto;
       }
       await user.save();
-    } else {
-      isNewUser = true;
+    } else {
+
+      isNewUser = true;
+
       const randomPassword = randomBytes(32).toString('hex');
       const hashedPassword = await bcrypt.hash(randomPassword, 10);
 
@@ -838,16 +924,18 @@ router.post('/google-signin', loginLimiter, async (req, res) => {
         isActive: true
       });
 
-      await user.save();
+      await user.save();
+
       try {
         const loyalty = new LoyaltyPoints({ userId: user._id });
-       loyalty.addPoints(100, 'earned', 'Welcome bonus: 100 points for signing up with Google!', user._id);
+        loyalty.addPoints(100, 'earned', 'Welcome bonus: 100 points for signing up with Google!', user._id);
         await loyalty.save();
-       console.log(`🎁 Awarded 100 signup bonus points to new Google user ${user._id}`);
+        console.log(`🎁 Awarded 100 signup bonus points to new Google user ${user._id}`);
       } catch (loyaltyError) {
         console.error('Error creating loyalty account:', loyaltyError);
       }
-    }
+    }
+
     const { token, refreshToken } = await createSession(
       { userId: user._id, role: user.role, clinicId: user.clinicId || null },
       authenticatedAt
@@ -859,14 +947,14 @@ router.post('/google-signin', loginLimiter, async (req, res) => {
       token,
       refreshToken,
       isNewUser,
-     user: {
+      user: {
         id: user._id,
         name: user.name,
         email: user.email,
         role: user.role,
         phone: user.phone,
         profilePhoto: user.profilePhoto,
-       clinicId: user.clinicId || null,
+        clinicId: user.clinicId || null,
         locationCaptured: user.locationCaptured || false
       }
     });
@@ -874,7 +962,10 @@ router.post('/google-signin', loginLimiter, async (req, res) => {
     console.error('Google sign-in error:', error);
     res.status(500).json({ message: 'Server error' });
   }
-});
+});
+
+
+
 
 
 
