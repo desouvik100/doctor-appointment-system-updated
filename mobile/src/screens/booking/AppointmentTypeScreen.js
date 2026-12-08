@@ -12,6 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -98,7 +99,7 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
   const CONSULT_TYPES = [
     {
       id: 'in_person',
-      icon: '🏥',
+      icon: 'medkit-outline',
       title: 'In-Clinic Visit',
       desc: clinicName
         ? `Physical consultation at ${clinicName}`
@@ -112,7 +113,7 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
     },
     {
       id: 'online',
-      icon: '📹',
+      icon: 'videocam-outline',
       title: 'Video Consultation',
       desc: 'Connect securely online via Google Meet from home',
       duration: `${settings.virtualSlotDuration || 20} min slot`,
@@ -187,7 +188,7 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
           ]}
           onPress={() => navigation.goBack()}
         >
-          <Text style={[styles.backIcon, { color: colors.textPrimary }]}>←</Text>
+          <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Consultation Mode</Text>
         <View style={{ width: 40 }} />
@@ -223,9 +224,12 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
               {activeDoc?.specialization || activeDoc?.specialty || 'Specialist'}
             </Text>
             {clinicName ? (
-              <Text style={[styles.clinicLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                🏥 {clinicName}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}>
+                <Ionicons name="location-outline" size={13} color={colors.textMuted} />
+                <Text style={[styles.clinicLabel, { color: colors.textMuted, marginTop: 0 }]} numberOfLines={1}>
+                  {clinicName}
+                </Text>
+              </View>
             ) : null}
           </View>
         </View>
@@ -237,11 +241,15 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
               {
                 backgroundColor: colors.primary + '14',
                 borderColor: colors.primary + '35',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
               },
             ]}
           >
+            <Ionicons name="time-outline" size={15} color={colors.primary} />
             <Text style={[styles.preselectedText, { color: colors.primary }]}>
-              🕒 Selected Slot: {preselectedDate} · {formatTime12(preselectedTime)}
+              Selected Slot: {preselectedDate} · {formatTime12(preselectedTime)}
             </Text>
           </View>
         ) : null}
@@ -290,7 +298,7 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
                 )}
 
                 <View style={[styles.iconContainer, { backgroundColor: type.color + '18' }]}>
-                  <Text style={styles.typeIcon}>{type.icon}</Text>
+                  <Ionicons name={type.icon} size={26} color={type.color} />
                 </View>
 
                 <View style={styles.textContainer}>
@@ -303,16 +311,19 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
                   </Text>
 
                   <View style={styles.metaRow}>
-                    <Text style={[styles.waitText, { color: type.enabled ? type.color : colors.textMuted }]}>
-                      ⏱ {type.duration}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Ionicons name="time-outline" size={13} color={type.enabled ? type.color : colors.textMuted} />
+                      <Text style={[styles.waitText, { color: type.enabled ? type.color : colors.textMuted }]}>
+                        {type.duration}
+                      </Text>
+                    </View>
                     <Text style={[styles.timingText, { color: colors.textMuted }]}>{type.timing}</Text>
                   </View>
                 </View>
 
                 {active && (
                   <View style={[styles.checkIndicator, { backgroundColor: accent }]}>
-                    <Text style={styles.checkIcon}>✓</Text>
+                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
                   </View>
                 )}
               </TouchableOpacity>

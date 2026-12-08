@@ -431,7 +431,6 @@ const styles = StyleSheet.create({
   },
   recentText: {
     fontSize: 8,
-    fontWeight: '600',
     fontWeight: '500',
   },
   recentDot: {

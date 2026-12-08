@@ -57,6 +57,7 @@ const AppointmentsScreen = ({ navigation }) => {
         dateTime: apt.date || apt.appointmentDate,
         type: apt.consultationType || apt.type || 'clinic',
         status: activeTab === 'upcoming' ? 'upcoming' : activeTab === 'past' ? 'completed' : 'cancelled',
+        queueNumber: apt.queueNumber || apt.tokenNumber || 1,
         clinicName: apt.clinicName || apt.clinic?.name,
         clinicAddress: apt.clinicAddress || apt.clinic?.address,
         rawData: apt,

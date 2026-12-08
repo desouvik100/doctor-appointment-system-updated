@@ -5,14 +5,14 @@ import { useTheme } from '../../context/ThemeContext';
 
 const icons = { Dashboard: 'grid', Appointments: 'calendar', Patients: 'users', Profile: 'user' };
 
-export default function RoleTabBar({ state, descriptors, navigation, insets }) {
+export function RoleTabBar({ state, descriptors, navigation, insets }) {
   const { colors } = useTheme();
 
   return (
     <View style={[styles.bar, {
       backgroundColor: colors.surface,
       borderTopColor: colors.divider,
-      paddingBottom: Math.max(insets.bottom, 6),
+      paddingBottom: Math.max(insets?.bottom || 0, 6),
     }]}>
       {state.routes.map((route, index) => {
         const selected = state.index === index;
@@ -39,6 +39,9 @@ export default function RoleTabBar({ state, descriptors, navigation, insets }) {
     </View>
   );
 }
+
+export const renderRoleTabBar = (props) => <RoleTabBar {...props} />;
+export default RoleTabBar;
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', paddingTop: 6, paddingHorizontal: 8, borderTopWidth: 1 },

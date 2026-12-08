@@ -170,7 +170,7 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
         >
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>👤 Patient</Text>
           <View style={styles.patientRow}>
-  // Performance: Consider memoizing this if it causes rerenders
+            {/* Performance: Consider memoizing this if it causes rerenders */}
             <View style={styles.patientAvatar}>
               <Text style={styles.patientAvatarText}>{appointment.patient?.name?.charAt(0) || 'P'}</Text>
             </View>

@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../../context/ThemeContext';
 
 const actions = [
-  { title: 'Book a doctor', detail: 'In-clinic visit', icon: 'calendar', screen: 'DoctorSearch' },
+  { title: 'Book a doctor', detail: 'In-clinic visit', icon: 'calendar', screen: 'DoctorSearch', params: { visitMode: 'in_person' } },
   { title: 'Video consult', detail: 'Online appointment', icon: 'video', screen: 'VideoConsult' },
 ];
 
@@ -15,11 +15,11 @@ function QuickBookActions() {
   const { width, fontScale } = useWindowDimensions();
   return (
     <View style={[styles.row, (width < 340 || fontScale > 1.35) && styles.stack]}>
-      {actions.map(({ title, detail, icon, screen }, index) => {
+      {actions.map(({ title, detail, icon, screen, params }, index) => {
         const primary = index === 0;
         const ink = primary ? colors.textInverse : colors.textPrimary;
         return (
-          <Pressable key={screen} accessibilityRole="button" onPress={() => navigation.navigate(screen)}
+          <Pressable key={screen} accessibilityRole="button" onPress={() => navigation.navigate(screen, params)}
             style={({ pressed }) => [styles.tile, {
               opacity: pressed ? 0.84 : 1,
               backgroundColor: primary ? colors.primary : colors.surface,

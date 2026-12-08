@@ -1,7 +1,7 @@
 import { palette } from '../../theme/palette';
 
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 // import moment from 'moment';
 import {
   View,
@@ -14,8 +14,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '../../context/ThemeContext';
+import { useSocket, SOCKET_EVENTS } from '../../context/SocketContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { shadows } from '../../theme/shadows';
 import Card from '../../components/common/Card';
@@ -28,6 +31,7 @@ import dayjs from 'dayjs';
 
 const AppointmentDetailsScreen = ({ navigation, route }) => {
   const { colors, isDarkMode } = useTheme();
+  const { subscribe, isConnected } = useSocket();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
 
@@ -37,32 +41,50 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
   const [loading, setLoading] = useState(!appointment);
   const [appointmentData, setAppointmentData] = useState(null);
 
+  const fetchAppointment = useCallback(async (showSpinner = true) => {
+    const id = appointmentId || appointment?._id || appointment?.id;
+    if (!id) return;
+    try {
+      if (showSpinner) setLoading(true);
+      const response = await getAppointmentById(id);
+      const apt = response?.data || response;
+      setAppointmentData(formatAppointment(apt));
+    } catch (error) {
+      if (showSpinner) {
+        Alert.alert('Error', 'Failed to load appointment details');
+        navigation.goBack();
+      }
+    } finally {
+      if (showSpinner) setLoading(false);
+    }
+  }, [appointmentId, appointment]);
+
   useEffect(() => {
     if (appointment) {
       setAppointmentData(formatAppointment(appointment));
       setLoading(false);
+      fetchAppointment(false);
     } else if (appointmentId) {
-      fetchAppointment();
+      fetchAppointment(true);
     } else {
-
       setLoading(false);
     }
   }, [appointment, appointmentId]);
 
-  const fetchAppointment = async () => {
-    try {
-      setLoading(true);
-      const response = await getAppointmentById(appointmentId);
-      const apt = response?.data || response;
-      setAppointmentData(formatAppointment(apt));
-    } catch (error) {
-      Alert.alert('Error', 'Failed to load appointment details');
-      navigation.goBack();
+  useFocusEffect(
+    useCallback(() => {
+      if (appointmentId || appointment?._id || appointment?.id) {
+        fetchAppointment(false);
+      }
+    }, [appointmentId, appointment, fetchAppointment])
+  );
 
-    } finally {
-      setLoading(false);
-   }
-  };
+  useEffect(() => {
+    if (!isConnected) return;
+    const u1 = subscribe(SOCKET_EVENTS.APPOINTMENT_UPDATED, () => fetchAppointment(false));
+    const u2 = subscribe(SOCKET_EVENTS.QUEUE_UPDATED, () => fetchAppointment(false));
+    return () => { u1(); u2(); };
+  }, [isConnected, subscribe, fetchAppointment]);
 
   const formatAppointment = (apt) => ({
    id: apt._id || apt.id,
@@ -83,7 +105,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
 
       id: apt.userId || apt.patient?._id,
     },
-    queuePosition: apt.queueNumber || apt.queuePosition || 1,
+     queuePosition: apt.queueNumber || apt.tokenNumber || apt.queuePosition || 1,
    estimatedWait: apt.estimatedWait || 15,
     clinicAddress: apt.clinicAddress || apt.clinic?.address || 'Clinic Address',
     clinicName: apt.clinicName || apt.clinic?.name,
@@ -167,14 +189,35 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <LinearGradient
-          colors={appointmentData.status === 'confirmed' ? (colors.gradientPrimary || [palette.mint, palette.teal]) : (colors.gradientSecondary || [palette.iris, palette.deepIris])}
+          colors={
+            appointmentData.status === 'completed' || appointmentData.status === 'confirmed'
+              ? (colors.gradientPrimary || [palette.mint, palette.teal])
+              : (colors.gradientSecondary || [palette.iris, palette.deepIris])
+          }
           style={styles.statusBanner}
-       >
-          <Text style={styles.statusIcon}>
-            {appointmentData.status === 'confirmed' ? '✓' : '⏳'}
-          </Text>
+        >
+          <Ionicons
+            name={
+              appointmentData.status === 'completed'
+                ? 'checkmark-done-circle'
+                : appointmentData.status === 'in_progress'
+                  ? 'radio-button-on'
+                  : appointmentData.status === 'confirmed'
+                    ? 'checkmark-circle'
+                    : 'time-outline'
+            }
+            size={20}
+            color="#FFFFFF"
+            style={{ marginRight: 8 }}
+          />
           <Text style={styles.statusText}>
-            {appointmentData.status === 'confirmed' ? 'Appointment Confirmed' : 'Pending Confirmation'}
+            {appointmentData.status === 'completed'
+              ? `Appointment Completed (Queue #${appointmentData.queuePosition})`
+              : appointmentData.status === 'in_progress'
+                ? `In Consultation Now (Queue #${appointmentData.queuePosition})`
+                : appointmentData.status === 'confirmed'
+                  ? `Confirmed · Queue #${appointmentData.queuePosition}`
+                  : `Pending · Queue #${appointmentData.queuePosition}`}
           </Text>
         </LinearGradient>
         <Card variant="gradient" style={styles.doctorCard}>
@@ -189,7 +232,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
         <Card variant="default" style={styles.detailsCard}>
           <View style={styles.detailRow}>
            <View style={styles.detailItem}>
-             <Text style={styles.detailIcon}>📅</Text>
+             <Ionicons name="calendar-outline" size={18} color={colors.primary} style={styles.detailIcon} />
               <View>
                 <Text style={styles.detailLabel}>Date</Text>
                 <Text style={styles.detailValue}>{formatDate(appointmentData.date)}</Text>
@@ -198,10 +241,10 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
           </View>
           <View style={styles.detailRow}>
             <View style={styles.detailItem}>
-              <Text style={styles.detailIcon}>⏰</Text>
+              <Ionicons name="ticket-outline" size={18} color={colors.primary} style={styles.detailIcon} />
               <View>
-                <Text style={styles.detailLabel}>Time</Text>
-                <Text style={styles.detailValue}>{appointmentData.time}</Text>
+                <Text style={styles.detailLabel}>Your Queue Number</Text>
+                <Text style={[styles.detailValue, { color: colors.primary }]}>Queue #{appointmentData.queuePosition}</Text>
               </View>
             </View>
           </View>
@@ -236,10 +279,10 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
             </View>
           </View>
         </Card>
-        {appointmentData.type === 'clinic' && ['confirmed', 'checked-in'].includes(appointmentData.status) && (
+        {['pending', 'confirmed', 'checked-in', 'in_progress', 'completed'].includes(appointmentData.status) && (
           <QueueTracker
             appointmentId={appointmentData.id}
-           clinicId={appointmentData.clinicId}
+            clinicId={appointmentData.clinicId}
             doctorId={appointmentData.doctor?.id}
             initialPosition={appointmentData.queuePosition}
             initialWait={appointmentData.estimatedWait}

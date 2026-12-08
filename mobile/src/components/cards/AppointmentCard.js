@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
@@ -29,6 +30,7 @@ const AppointmentCard = ({
     specialty,
     dateTime,
     type,
+    queueNumber,
     status = 'upcoming',
     clinicName,
     clinicAddress,
@@ -77,13 +79,7 @@ const AppointmentCard = ({
       dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     }
 
-    const timeStr = date.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    });
-
-    return `${dateStr}, ${timeStr}`;
+    return queueNumber ? `${dateStr} · Queue #${queueNumber}` : dateStr;
   };
 
   return (
@@ -135,8 +131,8 @@ const AppointmentCard = ({
 
         <View style={styles.infoRow}>
           <View style={styles.infoItem}>
-            <Text style={styles.infoIcon}>📅</Text>
-            <Text style={[styles.infoText, { color: colors.textSecondary }]}>{formatDateTime(dateTime)}</Text>
+            <Ionicons name="ticket-outline" size={15} color={colors.primary} style={{ marginRight: 5 }} />
+            <Text style={[styles.infoText, { color: colors.textSecondary, fontWeight: '700' }]}>{formatDateTime(dateTime)}</Text>
          </View>
           
           <View style={styles.infoItem}>

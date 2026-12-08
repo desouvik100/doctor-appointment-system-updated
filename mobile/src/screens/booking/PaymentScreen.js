@@ -71,9 +71,11 @@ const UPI_APPS = [
 const PaymentScreen = ({ navigation, route })=>{
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
-  const { doctor, date, time, queueNumber, consultationType, patient, appointmentId, reason, pendingBooking } = route.params || {};
+  const { doctor, date, time, consultationWindow, queueNumber, consultationType, patient, appointmentId, reason, pendingBooking } = route.params || {};
 
   const createdAppointmentId = useRef(appointmentId || null);
+  const confirmedQueueRef = useRef(queueNumber || null);
+  const confirmedTimeRef = useRef(time || null);
 
   const [selectedMethod, setSelectedMethod] = useState('upi');
   const [selectedUpiApp, setSelectedUpiApp] = useState('gpay');
@@ -329,6 +331,12 @@ const PaymentScreen = ({ navigation, route })=>{
     const id = res.data?._id || res.data?.id || res.data?.appointmentId
       || res.data?.appointment?._id || res.data?.appointment?.id;
     createdAppointmentId.current = id;
+    if (res.data?.queueNumber) {
+      confirmedQueueRef.current = res.data.queueNumber;
+    }
+    if (res.data?.estimatedTime || res.data?.time) {
+      confirmedTimeRef.current = res.data.estimatedTime || res.data.time;
+    }
     return id;
   };
 
@@ -426,7 +434,18 @@ const PaymentScreen = ({ navigation, route })=>{
         const res = await apiClient.post('/wallet/pay', { amount: totalAmount, appointmentId: activeAppointmentId });
         if (res.data.success) {
           navigation.replace('BookingConfirmation', {
-            booking: { id: activeAppointmentId, doctor, date, time, queueNumber, consultationType, patient, amount: totalAmount, paymentMethod: 'wallet' },
+            booking: {
+              id: activeAppointmentId,
+              doctor,
+              date,
+              time: confirmedTimeRef.current || time,
+              consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
+              queueNumber: confirmedQueueRef.current || queueNumber,
+              consultationType,
+              patient,
+              amount: totalAmount,
+              paymentMethod: 'wallet',
+            },
           });
 
         }
@@ -447,7 +466,18 @@ const PaymentScreen = ({ navigation, route })=>{
 
       if (orderRes.data.testMode) {
         navigation.replace('BookingConfirmation', {
-          booking: { id: activeAppointmentId, doctor, date, time, queueNumber, consultationType, patient, amount: totalAmount, paymentMethod: selectedMethod },
+          booking: {
+            id: activeAppointmentId,
+            doctor,
+            date,
+            time: confirmedTimeRef.current || time,
+            consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
+            queueNumber: confirmedQueueRef.current || queueNumber,
+            consultationType,
+            patient,
+            amount: totalAmount,
+            paymentMethod: selectedMethod,
+          },
         });
         setLoading(false);
         return;
@@ -478,8 +508,10 @@ const PaymentScreen = ({ navigation, route })=>{
         setLoading(false);
         navigation.navigate('RazorpayPayment', {
          orderId, keyId,
-          amount: totalAmount, appointmentId: activeAppointmentId, doctor, date, time,
-         queueNumber, consultationType, patient,
+          amount: totalAmount, appointmentId: activeAppointmentId, doctor, date,
+          time: confirmedTimeRef.current || time,
+          queueNumber: confirmedQueueRef.current || queueNumber,
+          consultationType, patient,
           user: { email: user?.email, phone: user?.phone, name: user?.name },
           method: 'upi',
           upiApp: selectedUpiApp !== 'other' ? selectedUpiApp : null,
@@ -493,8 +525,10 @@ const PaymentScreen = ({ navigation, route })=>{
         setLoading(false);
         navigation.navigate('RazorpayPayment', {
           orderId, keyId,
-          amount: totalAmount, appointmentId: activeAppointmentId, doctor, date, time,
-          queueNumber, consultationType, patient,
+          amount: totalAmount, appointmentId: activeAppointmentId, doctor, date,
+          time: confirmedTimeRef.current || time,
+          queueNumber: confirmedQueueRef.current || queueNumber,
+          consultationType, patient,
           user: { email: user?.email, phone: user?.phone, name: user?.name },
           method: selectedMethod,
         });
@@ -609,7 +643,7 @@ const PaymentScreen = ({ navigation, route })=>{
           <Text style={styles.amountLabel}>Total Payable Amount</Text>
           <Text style={styles.amountValue}>₹{totalAmount.toLocaleString('en-IN')}</Text>
           <Text style={styles.amountSub}>
-            {doctor?.name?.startsWith('Dr.') ? doctor?.name : `Dr. ${doctor?.name || 'Doctor'}`} · {formatDate(date)} at {time}
+            {doctor?.name?.startsWith('Dr.') ? doctor?.name : `Dr. ${doctor?.name || 'Doctor'}`} · {formatDate(date)}{consultationWindow || pendingBooking?.consultationWindow ? ` · ${consultationWindow || pendingBooking?.consultationWindow}` : ''}
           </Text>
           <View style={styles.amountBadgesRow}>
            <View style={styles.amountBadge}><Text style={styles.amountBadgeText}>Token #{queueNumber || '—'}</Text></View>

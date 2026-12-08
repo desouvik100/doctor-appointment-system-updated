@@ -15,6 +15,7 @@ import {
   RefreshControl,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -34,6 +35,7 @@ import {
   NearbyDoctors,
 } from './components';
 import { getUpcomingAppointments } from '../../services/api/appointmentService';
+import apiClient from '../../services/api/apiClient';
 import { getBalance, getLoyaltyPoints } from '../../services/api/walletService';
 import { searchDoctors } from '../../services/api/doctorService';
 import { useSocket, SOCKET_EVENTS } from '../../context/SocketContext';
@@ -93,18 +95,44 @@ const HomeScreen = ({ navigation })=>{
 
       const parsedAppointments = raw.map(app => ({
         id: app._id || app.id,
-        doctorName: app.doctor?.name || 'Unknown Doctor',
-       doctorPhoto: app.doctor?.photo || app.doctor?.profilePhoto || null,
-        specialty: app.doctor?.specialization || 'General',
+        doctorName: app.doctor?.name || app.doctorId?.name || 'Unknown Doctor',
+       doctorPhoto: app.doctor?.photo || app.doctor?.profilePhoto || app.doctorId?.profilePhoto || null,
+        specialty: app.doctor?.specialization || app.doctorId?.specialization || 'General',
         status: app.status,
-        queueNumber: app.queueNumber,
+        queueNumber: app.queueNumber || app.tokenNumber,
         dateTime: app.date || app.appointmentDate,
-        type: app.type || 'video',
+        type: app.type || (app.consultationType === 'online' ? 'video' : 'clinic'),
       }));
+
+      const todayStr = new Date().toDateString();
+      const activeTodayApt = parsedAppointments.find(a =>
+        a.dateTime &&
+        new Date(a.dateTime).toDateString() === todayStr &&
+        ['pending', 'confirmed', 'checked-in', 'in_progress'].includes(a.status)
+      );
+
+      let liveQueuePayload = null;
+      if (activeTodayApt?.id) {
+        try {
+          const qRes = await apiClient.get(`/appointments/my-queue/${activeTodayApt.id}`, {
+            params: { _t: Date.now() },
+          });
+          if (qRes.data?.success) {
+            liveQueuePayload = {
+              ...qRes.data,
+              appointmentId: activeTodayApt.id,
+              status: qRes.data.userCompleted ? 'completed' : (qRes.data.isYourTurn ? 'active' : 'waiting'),
+            };
+          }
+        } catch {
+          liveQueuePayload = null;
+        }
+      }
 
      setDashboardData(prev => ({
         ...prev,
         appointments: parsedAppointments,
+        activeQueue: liveQueuePayload || prev.activeQueue,
         walletBalance: balanceData.balance ?? null,
         loyaltyPoints: loyaltyData.points ?? 0,
       }));
@@ -130,13 +158,19 @@ const HomeScreen = ({ navigation })=>{
     const u3 = subscribe(SOCKET_EVENTS.WALLET_TRANSACTION, (data) => {
       if (data.balance !== undefined) setDashboardData(prev => ({ ...prev, walletBalance: data.balance }));
     });
-   const u4 = subscribe(SOCKET_EVENTS.QUEUE_POSITION_CHANGED, (data) => {
+    const u4 = subscribe(SOCKET_EVENTS.QUEUE_POSITION_CHANGED, (data) => {
       setDashboardData(prev => ({ ...prev, activeQueue: data }));
     });
     const u5 = subscribe(SOCKET_EVENTS.QUEUE_YOUR_TURN, (data) => {
-     setDashboardData(prev => ({ ...prev, activeQueue: { ...prev.activeQueue, ...data, isYourTurn: true } }));
+      setDashboardData(prev => ({ ...prev, activeQueue: { ...prev.activeQueue, ...data, isYourTurn: true } }));
     });
-    return () => { u1(); u2(); u3(); u4(); u5(); };
+    const u6 = subscribe(SOCKET_EVENTS.APPOINTMENT_UPDATED, () => {
+      fetchDashboardData();
+    });
+    const u7 = subscribe(SOCKET_EVENTS.QUEUE_UPDATED, () => {
+      fetchDashboardData();
+    });
+    return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); };
   }, [isConnected, subscribe, fetchDashboardData]);
 
   const onRefresh = useCallback(async () => {
@@ -147,9 +181,9 @@ const HomeScreen = ({ navigation })=>{
   const firstName = user?.name?.split(' ')[0] || 'there';
 
   const queue = dashboardData.appointments.find(appointment =>
-    appointment.status === 'checked-in' ||
-    (appointment.id === dashboardData.activeQueue?.appointmentId &&
-      (dashboardData.activeQueue.isYourTurn || ['active', 'waiting'].includes(dashboardData.activeQueue.status)))
+    ['checked-in', 'in_progress', 'confirmed'].includes(appointment.status) &&
+    (appointment.id === dashboardData.activeQueue?.appointmentId ||
+      (appointment.dateTime && new Date(appointment.dateTime).toDateString() === new Date().toDateString()))
   );
   const actionLabel = queue
     ? (queue.queueNumber != null ? `View queue · Token ${queue.queueNumber}` : 'View queue')
@@ -251,7 +285,7 @@ const HomeScreen = ({ navigation })=>{
             accessibilityRole="button"
             activeOpacity={0.9}
           >
-            <Feather name="search" size={20} color={colors.textSecondary} style={styles.searchIcon} />
+            <Ionicons name="search-outline" size={20} color={colors.textSecondary} style={styles.searchIcon} />
             <Text style={[styles.searchPlaceholder, { color: colors.textPrimary }]}>Search doctors</Text>
           </TouchableOpacity>
           {(queue || bookingDraft) && <TouchableOpacity accessibilityRole="button" onPress={openPrimaryAction} style={{ paddingVertical: 12 }}>

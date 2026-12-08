@@ -10,10 +10,13 @@ import {
   BackHandler,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useUser } from '../../context/UserContext';
+import { useSocket, SOCKET_EVENTS } from '../../context/SocketContext';
 import apiClient from '../../services/api/apiClient';
 import doctorService from '../../services/api/doctorService';
 
@@ -90,84 +93,10 @@ const DateCell = React.memo(({ day, isSelected, onSelect }) => {
 });
 
 
-const SlotCell = React.memo(({ timeStr, isBooked, isSelected, onSelect }) => {
-  const { colors, isDarkMode } = useTheme();
-  const animatedValue = useRef(new Animated.Value(isSelected ? 1 : 0)).current;
-
-  useEffect(() => {
-   Animated.spring(animatedValue, {
-      toValue: isSelected ? 1 : 0,
-      friction: 6,
-      tension: 60,
-     useNativeDriver: true,
-    }).start();
-  }, [isSelected]);
-
-  const scale = animatedValue.interpolate({
-   inputRange: [0, 1],
-    outputRange: [1, 1.05],
-  });
-
-  let background = colors.surface;
-  let border = isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)';
-  let text = colors.textPrimary;
-
-
-  if (isBooked) {
-    background = isDarkMode ? 'rgba(255, 255, 255, 0.02)' : palette.wash;
-    border = 'transparent';
-    text = colors.textMuted;
-  }
-
-  return (
-    <Animated.View style={{ width: '31%', transform: [{ scale }] }}>
-      <TouchableOpacity
-        disabled={isBooked}
-        onPress={onSelect}
-        activeOpacity={0.8}
-        style={{ width: '100%' }}
-      >
-        {isSelected ? (
-         <LinearGradient
-            colors={colors.gradientPrimary || [palette.mint, palette.teal]}
-            style={[
-              styles.slotChip,
-             {
-                width: '100%',
-                borderColor: 'transparent',
-                backgroundColor: 'transparent',
-              }
-           ]}
-          >
-            <Text style={[styles.slotChipText, { color: '#FFFFFF', fontWeight: '700' }]}>
-              {timeStr}
-           </Text>
-          </LinearGradient>
-        ) : (
-          <View
-            style={[
-             styles.slotChip,
-              {
-                width: '100%',
-                backgroundColor: background,
-                borderColor: border,
-              }
-            ]}
-         >
-            <Text style={[styles.slotChipText, { color: text, fontWeight: '600' }]}>
-              {timeStr}
-            </Text>
-          </View>
-        )}
-      </TouchableOpacity>
-    </Animated.View>
-
-  );
-});
-
 const SlotSelectionScreen = ({ navigation, route }) => {
   const { doctor, doctorId: routeDoctorId } = route.params || {};
   const { user, setBookingDraft } = useUser();
+  const { subscribe, isConnected } = useSocket();
   const { colors, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -183,20 +112,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     const minutesStr = parts[1];
     const ampm = hours >= 12 ? 'PM' : 'AM';
     const displayHours = hours % 12 === 0 ? 12 : hours % 12;
-    return `${displayHours.toString().padStart(2, '0')}:${minutesStr} ${ampm}`;
-  };
-
-  const formatToTwentyFourHour = (timeStr) => {
-    if (!timeStr || typeof timeStr !== 'string') return null;
-    const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-    if (!match) return timeStr;
-
-    let hours = Number(match[1]);
-    const minutes = match[2];
-    const period = match[3].toUpperCase();
-    if (period === 'AM') hours = hours === 12 ? 0 : hours
-    else hours = hours === 12 ? 12 : hours + 12;
-    return `${String(hours).padStart(2, '0')}:${minutes}`;
+    return `${displayHours}:${minutesStr} ${ampm}`;
   };
 
   const getInitialDefaultDate = () => {
@@ -214,17 +130,11 @@ const SlotSelectionScreen = ({ navigation, route }) => {
   const [consultationType, setConsultationType] = useState(route.params?.consultationType || null);
   const [step, setStep] = useState(route.params?.consultationType ? 2 : 1);
   const [selectedDate, setSelectedDate] = useState(route.params?.preselectedDate || getInitialDefaultDate());
-  const [selectedSlot, setSelectedSlot] = useState(
-    route.params?.preselectedTime ? formatToTwentyFourHour(route.params.preselectedTime) : null
-  );
   const [reason, setReason] = useState('');
   const [selectedSymptoms, setSelectedSymptoms] = useState([]);
   const [urgencyLevel, setUrgencyLevel] = useState('normal');
   const [queueInfo, setQueueInfo] = useState(null);
   const [queueLoading, setQueueLoading] = useState(false);
-  const [availableSlots, setAvailableSlots] = useState([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
-  const [slotsMessage, setSlotsMessage] = useState('');
 
   useEffect(() => {
     const fetchDoctor = async () => {
@@ -309,7 +219,11 @@ const SlotSelectionScreen = ({ navigation, route }) => {
       setQueueLoading(true);
       const typeParam = consultationType === 'online' ? 'online' : 'in_person';
       const res = await apiClient.get(
-        `/appointments/queue-info/${doctorId}/${dateStr}?consultationType=${typeParam}`
+        `/appointments/queue-info/${doctorId}/${dateStr}`,
+        {
+          params: { consultationType: typeParam, fresh: 1, _t: Date.now() },
+          headers: { 'Cache-Control': 'no-cache' },
+        }
       );
       if (res.data?.success) setQueueInfo(res.data);
       else setQueueInfo(null);
@@ -323,40 +237,31 @@ const SlotSelectionScreen = ({ navigation, route }) => {
   useEffect(() => {
     if (selectedDate && consultationType && step === 3) {
       fetchQueueInfo(selectedDate);
-   }
+    }
   }, [selectedDate, consultationType, step, fetchQueueInfo]);
 
-  const fetchAvailableSlots = useCallback(async () => {
-    if (!doctorId || !selectedDate || step !== 3) return;
-
-    try {
-      setSlotsLoading(true);
-      setSlotsMessage('');
-      const response = await doctorService.getAvailableSlots(doctorId, selectedDate, activeDoc);
-      const slots = Array.isArray(response?.slots) ? response.slots : [];
-      const permittedTypes = consultationType === 'online'
-        ? ['virtual', 'online', 'both']
-        : ['in-clinic', 'clinic', 'both'];
-
-      const matchingSlots = slots.filter(slot => permittedTypes.includes(slot.type || 'both'));
-      setAvailableSlots(matchingSlots);
-      if (!response?.available) {
-        setSlotsMessage(response?.reason || 'This doctor is not available on the selected date.');
-      } else if (matchingSlots.length === 0) {
-        setSlotsMessage('No slots are available for this consultation type on the selected date.');
+  useFocusEffect(
+    useCallback(() => {
+      if (step === 3 && selectedDate && consultationType) {
+        fetchQueueInfo(selectedDate);
       }
-    } catch (error) {
-      console.error('Failed to load available slots:', error);
-      setAvailableSlots([]);
-      setSlotsMessage('Unable to load live availability. Please try another date.');
-    } finally {
-      setSlotsLoading(false);
-    }
-  }, [doctorId, selectedDate, consultationType, step, activeDoc]);
+    }, [step, selectedDate, consultationType, fetchQueueInfo])
+  );
 
   useEffect(() => {
-    fetchAvailableSlots();
-  }, [fetchAvailableSlots]);
+    if (step !== 3 || !selectedDate || !consultationType) return;
+    const poll = setInterval(() => {
+      fetchQueueInfo(selectedDate);
+    }, 10000);
+    return () => clearInterval(poll);
+  }, [step, selectedDate, consultationType, fetchQueueInfo]);
+
+  useEffect(() => {
+    if (!isConnected || step !== 3 || !selectedDate || !consultationType) return;
+    const u1 = subscribe(SOCKET_EVENTS.QUEUE_UPDATED, () => fetchQueueInfo(selectedDate));
+    const u2 = subscribe(SOCKET_EVENTS.APPOINTMENT_UPDATED, () => fetchQueueInfo(selectedDate));
+    return () => { u1(); u2(); };
+  }, [isConnected, subscribe, step, selectedDate, consultationType, fetchQueueInfo]);
 
   const handleBookingNavigation = () => {
     let fullReason = selectedSymptoms.length > 0
@@ -396,13 +301,17 @@ const SlotSelectionScreen = ({ navigation, route }) => {
         : String(rawClinicId))
       : null;
 
-    const selectedTime = selectedSlot && typeof selectedSlot === 'object'
-      ? (selectedSlot.time || queueInfo?.estimatedTime || '09:00')
-      : (formatToTwentyFourHour(selectedSlot) || queueInfo?.estimatedTime || '09:00');
-
-    const cleanSlotId = selectedSlot && typeof selectedSlot === 'object'
-      ? (selectedSlot._id || selectedSlot.id || null)
-      : null;
+    const fallbackStart = consultationType === 'online'
+      ? (activeDoc?.consultationSettings?.virtualStartTime || '08:00')
+      : (activeDoc?.consultationSettings?.inClinicStartTime || '09:00');
+    const fallbackEnd = consultationType === 'online'
+      ? (activeDoc?.consultationSettings?.virtualEndTime || '20:00')
+      : (activeDoc?.consultationSettings?.inClinicEndTime || '19:00');
+    const doctorWindowLabel =
+      queueInfo?.windowLabel ||
+      `${formatToTwelveHour(fallbackStart)} – ${formatToTwelveHour(fallbackEnd)}`;
+    const selectedTime = queueInfo?.estimatedTime || fallbackStart || '09:00';
+    const cleanSlotId = null;
 
     const consultationFee = Number(
       consultationType === 'online'
@@ -417,11 +326,12 @@ const SlotSelectionScreen = ({ navigation, route }) => {
       userId: cleanUserId,
       doctorId: cleanDoctorId,
       clinicId: cleanClinicId,
-     date: selectedDate,
+      date: selectedDate,
       time: selectedTime,
+      consultationWindow: doctorWindowLabel,
       consultationType: consultationType === 'online' ? 'online' : 'in_person',
       urgencyLevel,
-     amount: totalAmount,
+      amount: totalAmount,
       amountInPaisa: totalAmount * 100,
     });
 
@@ -431,6 +341,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
       clinicId: cleanClinicId,
       date: selectedDate,
       time: selectedTime,
+      consultationWindow: doctorWindowLabel,
       queueNumber: queueInfo?.nextQueueNumber || 1,
       consultationType: consultationType || 'in_person',
       patient: { id: 'self', name: user?.name || 'Patient', relation: 'Self' },
@@ -440,6 +351,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
         clinicId: cleanClinicId,
         date: selectedDate,
         time: selectedTime,
+        consultationWindow: doctorWindowLabel,
         slotId: cleanSlotId,
         slotType: consultationType === 'online' ? 'online' : 'clinic',
         reason: fullReason,
@@ -468,7 +380,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
   const CONSULT_TYPES = [
     {
       key: 'in_person',
-      icon: '🏥',
+      icon: 'medkit-outline',
       title: 'In-Clinic Booking',
       desc: 'Physical examination at clinic',
       wait: 'Avg wait: 20 min',
@@ -478,7 +390,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     },
     {
      key: 'online',
-      icon: '💻',
+      icon: 'videocam-outline',
       title: 'Online / Google Meet',
       desc: 'Consult via video call from home',
       wait: 'Connect instantly',
@@ -532,9 +444,13 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             >
               <View style={[
                 styles.typeIconWrap,
-                { backgroundColor: active ? (key === 'online' ? 'rgba(108,92,231,0.1)' : 'rgba(0,212,170,0.1)') : colors.surfaceLight }
+                { backgroundColor: active ? (key === 'online' ? 'rgba(108,92,231,0.14)' : 'rgba(0,212,170,0.14)') : colors.surfaceLight }
               ]}>
-                <Text style={styles.typeIcon}>{icon}</Text>
+                <Ionicons
+                  name={icon}
+                  size={24}
+                  color={key === 'online' ? (colors.secondary || '#6C5CE7') : colors.primary}
+                />
               </View>
               <View style={styles.typeInfo}>
                 <View style={styles.typeNameRow}>
@@ -547,13 +463,16 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                 </View>
                 <Text style={[styles.typeDesc, { color: colors.textSecondary }]}>{desc}</Text>
                 <View style={styles.typeMetaRow}>
-                  <Text style={[styles.typeWait, { color: active ? borderStyleColor : colors.textSecondary }]}>⚡ {wait}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons name="flash-outline" size={13} color={active ? borderStyleColor : colors.textSecondary} />
+                    <Text style={[styles.typeWait, { color: active ? borderStyleColor : colors.textSecondary }]}>{wait}</Text>
+                  </View>
                   <Text style={[styles.typeHours, { color: colors.textMuted }]}>{hours}</Text>
                 </View>
               </View>
               {active && (
                 <View style={[styles.checkBadge, { backgroundColor: borderStyleColor }]}>
-                  <Text style={styles.checkIcon}>✓</Text>
+                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
                 </View>
               )}
             </TouchableOpacity>
@@ -562,9 +481,9 @@ const SlotSelectionScreen = ({ navigation, route }) => {
       })}
 
       <View style={[styles.infoNote, { backgroundColor: colors.surfaceLight, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider }]}>
-        <Text style={styles.infoIcon}>💡</Text>
+        <Ionicons name="bulb-outline" size={18} color={colors.primary} style={styles.infoIcon} />
         <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-          HealthSync uses a smart queue system. No specific time slots are required; you will receive a live token number.
+          HealthSync uses one unified live queue system. Doctor walk-ins and patient bookings share the exact same sequential queue index (#1, #2, #3...).
         </Text>
       </View>
     </View>
@@ -572,28 +491,13 @@ const SlotSelectionScreen = ({ navigation, route }) => {
 
   const renderDetailsStep = () => {
     const URGENCY_CONFIG = {
-      normal: { icon: '🟢', label: 'Normal', color: colors.success, bg: 'rgba(16,185,129,0.08)' },
-      urgent: { icon: '🟡', label: 'Urgent', color: colors.warning, bg: 'rgba(245,158,11,0.08)' },
-      emergency: { icon: '🔴', label: 'Priority', color: colors.error, bg: 'rgba(239,68,68,0.08)' },
+      normal: { icon: 'checkmark-circle-outline', label: 'Normal', color: colors.success, bg: 'rgba(16,185,129,0.08)' },
+      urgent: { icon: 'alert-circle-outline', label: 'Urgent', color: colors.warning, bg: 'rgba(245,158,11,0.08)' },
+      emergency: { icon: 'flash-outline', label: 'Priority', color: colors.error, bg: 'rgba(239,68,68,0.08)' },
     };
 
     return (
       <View style={styles.stepContent}>
-        {selectedSlot && selectedDate ? (
-          <View
-            style={[
-              styles.preselectedBanner,
-              {
-                backgroundColor: colors.primary + '14',
-                borderColor: colors.primary + '35',
-              },
-            ]}
-          >
-            <Text style={[styles.preselectedBannerText, { color: colors.primary }]}>
-              ✓ Pre-selected Slot: {selectedDate} · {formatToTwelveHour(selectedSlot?.time || selectedSlot)}
-            </Text>
-          </View>
-        ) : null}
         <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>Smart Assessment</Text>
         <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
           Provide context to help the clinic prepare for your consultation
@@ -659,7 +563,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                   ]}
                   onPress={() => setUrgencyLevel(key)}
                 >
-                  <Text style={styles.urgencyIcon}>{cfg.icon}</Text>
+                  <Ionicons name={cfg.icon} size={16} color={active ? cfg.color : colors.textMuted} style={styles.urgencyIcon} />
 
                   <Text style={[styles.urgencyText, { color: active ? cfg.color : colors.textSecondary, fontWeight: active ? '700' : '500' }]}>
                     {cfg.label}
@@ -696,145 +600,308 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     );
   };
 
+  const getFallbackWindowLabel = () => {
+    const startTime = consultationType === 'online'
+      ? (activeDoc?.consultationSettings?.virtualStartTime || '08:00')
+      : (activeDoc?.consultationSettings?.inClinicStartTime || '09:00');
+    const endTime = consultationType === 'online'
+      ? (activeDoc?.consultationSettings?.virtualEndTime || '20:00')
+      : (activeDoc?.consultationSettings?.inClinicEndTime || '19:00');
+    return `${formatToTwelveHour(startTime)} – ${formatToTwelveHour(endTime)}`;
+  };
+
   const renderDateSelection = () => {
     const queueNum = queueInfo?.nextQueueNumber || 1;
     const queueCount = queueInfo?.currentQueueCount || 0;
-    const maxSlots = queueInfo?.maxSlots || 25;
+    const maxSlots = queueInfo?.maxSlots || 20;
+    const bookedNumbers = Array.isArray(queueInfo?.bookedQueueNumbers)
+      ? queueInfo.bookedQueueNumbers
+      : Array.from({ length: queueCount }, (_, i) => i + 1);
+    const completedNumbers = Array.isArray(queueInfo?.completedQueueNumbers)
+      ? queueInfo.completedQueueNumbers
+      : [];
+    const runningNumber = queueInfo?.runningQueueNumber || null;
+
+    const bookedSet = new Set(bookedNumbers);
+    const completedSet = new Set(completedNumbers);
     const queueProgress = Math.min(queueCount / maxSlots, 1);
 
-    const selectedSlotTime24 = formatToTwentyFourHour(selectedSlot?.time || selectedSlot);
+    const isDayAvailable = queueInfo?.available !== false;
+    const windowText = queueInfo?.windowLabel || getFallbackWindowLabel();
+    const previewTotal = Math.min(maxSlots, Math.max(queueNum + 3, 6));
+    const queuePositions = Array.from({ length: previewTotal }, (_, idx) => idx + 1);
 
-    const renderSlotItem = (slot) => {
-      const isBooked = !slot.available;
-      const isSelected = !!selectedSlotTime24 && selectedSlotTime24 === formatToTwentyFourHour(slot.time);
-      return (
-        <SlotCell
-          key={slot.time}
-          timeStr={formatToTwelveHour(slot.time)}
-          isBooked={isBooked}
-          isSelected={isSelected}
-          onSelect={() => setSelectedSlot(slot)}
-        />
-      );
-    };
-
-    const slotsByPeriod = availableSlots.reduce((groups, slot) => {
-      const hour = Number(slot.time?.split(':')[0]);
-      const period = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
-      groups[period].push(slot);
-      return groups;
-    }, { morning: [], afternoon: [], evening: [] });
-
-    const renderSlotPeriod = (title, slots) => {
-      if (!slots.length) return null;
-      const openCount = slots.filter((s) => s.available).length;
-      return (
-        <View key={title}>
-          <View style={styles.periodHeaderRow}>
-            <Text style={[styles.slotSectionTitle, { color: colors.textPrimary }]}>{title}</Text>
-            <Text style={[styles.periodCountText, { color: colors.primary }]}>
-              {openCount} open
-            </Text>
-          </View>
-          <View style={styles.slotGrid}>{slots.map(renderSlotItem)}</View>
-        </View>
-      );
-    };
+    let liveNoticeText = 'Queue is empty · You will be Token #1';
+    if (!isDayAvailable) {
+      liveNoticeText = queueInfo?.unavailableReason || 'Doctor is unavailable on this date.';
+    } else if (completedNumbers.length > 0 && runningNumber) {
+      liveNoticeText = `Completed: ${completedNumbers.map(n => `#${n}`).join(', ')} · Running: #${runningNumber} · Your Queue: #${queueNum}`;
+    } else if (completedNumbers.length > 0) {
+      liveNoticeText = `Completed: ${completedNumbers.map(n => `#${n}`).join(', ')} · Next Queue: #${queueNum}`;
+    } else if (runningNumber) {
+      liveNoticeText = `Running now: Queue #${runningNumber} · Your Queue will be #${queueNum}`;
+    } else if (bookedNumbers.length > 0) {
+      liveNoticeText = `Queue ${bookedNumbers.map(n => `#${n}`).join(', ')} already booked · Your Queue: #${queueNum}`;
+    }
 
     return (
       <View style={styles.stepContent}>
-        <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>Choose Date & Time</Text>
-       <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
-          Select an available date and scheduled time slot
+        <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>Doctor Hours & Live Queue</Text>
+        <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
+          Select a date to view doctor consultation hours, currently running queue, completed appointments, and your queue number
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.datesContainer}>
           {dates.map((day, index) => (
             <DateCell
               key={index}
-             day={day}
+              day={day}
               isSelected={selectedDate === day.full}
               onSelect={() => {
-               setSelectedDate(day.full);
-                setSelectedSlot(null);
-                setAvailableSlots([]);
-                setSlotsMessage('');
+                if (day.isSunday) return;
+                setSelectedDate(day.full);
                 fetchQueueInfo(day.full);
               }}
             />
           ))}
         </ScrollView>
+
         {selectedDate && (
-          <View style={styles.slotSection}>
-            {slotsLoading ? (
-              <View style={styles.slotsLoading}>
-                <ActivityIndicator color={colors.primary} />
-                <Text style={[styles.queueLoadingText, { color: colors.textSecondary, marginTop: 8 }]}>
-                  Fetching live slots...
-                </Text>
-              </View>
-            ) : slotsMessage ? (
-              <View style={[styles.emptySlotsCard, { backgroundColor: colors.surface, borderColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }]}>
-                <Text style={[styles.noSlotsText, { color: colors.textSecondary, paddingVertical: 0 }]}>{slotsMessage}</Text>
-                <TouchableOpacity onPress={fetchAvailableSlots} style={[styles.retrySlotsBtn, { backgroundColor: colors.primary + '16' }]}>
-                  <Text style={[styles.retrySlotsText, { color: colors.primary }]}>↻ Retry</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <>
-                {renderSlotPeriod('🌅 Morning Slots', slotsByPeriod.morning)}
-                {renderSlotPeriod('☀️ Afternoon Slots', slotsByPeriod.afternoon)}
-                {renderSlotPeriod('🌙 Evening Slots', slotsByPeriod.evening)}
-              </>
-            )}
+          <View style={[
+            styles.doctorWindowCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: isDayAvailable ? colors.primary + '35' : colors.error + '35',
+            }
+          ]}>
+            <View style={[styles.windowIconCircle, { backgroundColor: (isDayAvailable ? colors.primary : colors.error) + '18' }]}>
+              <Ionicons name={isDayAvailable ? 'time-outline' : 'close-circle-outline'} size={22} color={isDayAvailable ? colors.primary : colors.error} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.windowCaption, { color: colors.textMuted }]}>
+                Doctor Consultation Hours ({consultationType === 'online' ? 'Video Consult' : 'In-Clinic'})
+              </Text>
+              <Text style={[styles.windowRangeText, { color: isDayAvailable ? colors.textPrimary : colors.error }]}>
+                {isDayAvailable ? windowText : (queueInfo?.unavailableReason || 'Closed on selected date')}
+              </Text>
+              <Text style={[styles.windowSubNote, { color: colors.textSecondary }]}>
+                {isDayAvailable
+                  ? 'Fixed by doctor · Patients are seen strictly by sequential queue number'
+                  : 'Please choose another working day above'}
+              </Text>
+            </View>
           </View>
         )}
 
         {selectedDate && (
           <View style={styles.queueContainer}>
-            <Text style={[styles.queueHeaderTitle, { color: colors.textPrimary }]}>Live Queue Status</Text>
+            <View style={styles.periodHeaderRow}>
+              <Text style={[styles.queueHeaderTitle, { color: colors.textPrimary, marginBottom: 0 }]}>Live Queue Tracker</Text>
+              <TouchableOpacity
+                onPress={() => fetchQueueInfo(selectedDate)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                <Ionicons name="refresh-outline" size={14} color={colors.primary} />
+                <Text style={[styles.periodCountText, { color: colors.primary }]}>Refresh</Text>
+              </TouchableOpacity>
+            </View>
             <LinearGradient
-              colors={isDarkMode ? ['rgba(30,36,51,0.5)', 'rgba(10,14,23,0.2)'] : ['#FFFFFF', palette.canvas]}
+              colors={isDarkMode ? ['rgba(30,36,51,0.55)', 'rgba(10,14,23,0.25)'] : ['#FFFFFF', palette.canvas]}
               style={[
-               styles.queueCard,
+                styles.queueCard,
                 {
-                  borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || '#E5E7EB',
+                  borderColor: isDarkMode ? 'rgba(255,255,255,0.08)' : colors.divider || '#E5E7EB',
                   borderWidth: 1,
                 }
               ]}
             >
-             {queueLoading ? (
+              {queueLoading ? (
                 <View style={styles.queueLoadingRow}>
                   <ActivityIndicator size="small" color={colors.primary} />
-                  <Text style={[styles.queueLoadingText, { color: colors.textSecondary }]}> Checking live wait time...</Text>
+                  <Text style={[styles.queueLoadingText, { color: colors.textSecondary }]}> Loading live queue positions...</Text>
                 </View>
               ) : (
                 <>
                   <View style={styles.queueTopRow}>
                     <View>
-                      <Text style={[styles.queueTokenLabel, { color: colors.textMuted }]}>Available Queue Token</Text>
-                      <Text style={[styles.queueTokenNum, { color: colors.primary }]}>#{queueNum}</Text>
-                    </View>
-                    <View style={styles.queueWaitBox}>
-                      <Text style={[styles.queueWaitLabel, { color: colors.textMuted }]}>Estimated Wait</Text>
-                      <Text style={[styles.queueWaitVal, { color: colors.primary }]}>
-                        ⏱ {queueInfo?.estimatedTime || `~${queueNum * 10} mins`}
+                      <Text style={[styles.queueTokenLabel, { color: colors.textMuted }]}>Your Queue Number</Text>
+                      <Text style={[styles.queueTokenNum, { color: colors.primary }]}>
+                        {isDayAvailable && !queueInfo?.isFull ? `#${queueNum}` : 'Full'}
                       </Text>
                     </View>
+                    <View style={styles.queueWaitBox}>
+                      <Text style={[styles.queueWaitLabel, { color: colors.textMuted }]}>Currently Running</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <Ionicons
+                          name={runningNumber ? 'radio-outline' : 'checkmark-done-circle-outline'}
+                          size={15}
+                          color={runningNumber ? '#6366F1' : colors.primary}
+                        />
+                        <Text style={[styles.queueWaitVal, { color: runningNumber ? '#6366F1' : colors.primary }]}>
+                          {runningNumber
+                            ? `Queue #${runningNumber}`
+                            : completedNumbers.length > 0
+                              ? `#${completedNumbers[completedNumbers.length - 1]} Done`
+                              : 'Starting Soon'}
+                        </Text>
+                      </View>
+                    </View>
                   </View>
+
+                  <View style={[
+                    styles.queueNoticeBanner,
+                    {
+                      backgroundColor: !isDayAvailable
+                        ? 'rgba(239, 68, 68, 0.10)'
+                        : completedNumbers.length > 0
+                          ? 'rgba(16, 185, 129, 0.10)'
+                          : bookedNumbers.length > 0
+                            ? 'rgba(245, 158, 11, 0.10)'
+                            : 'rgba(16, 185, 129, 0.10)',
+                      borderColor: !isDayAvailable
+                        ? 'rgba(239, 68, 68, 0.28)'
+                        : completedNumbers.length > 0
+                          ? 'rgba(16, 185, 129, 0.28)'
+                          : bookedNumbers.length > 0
+                            ? 'rgba(245, 158, 11, 0.28)'
+                            : 'rgba(16, 185, 129, 0.28)',
+                    }
+                  ]}>
+                    <Ionicons
+                      name={
+                        !isDayAvailable
+                          ? 'alert-circle-outline'
+                          : completedNumbers.length > 0
+                            ? 'checkmark-circle-outline'
+                            : bookedNumbers.length > 0
+                              ? 'lock-closed-outline'
+                              : 'ticket-outline'
+                      }
+                      size={16}
+                      color={
+                        !isDayAvailable
+                          ? '#EF4444'
+                          : completedNumbers.length > 0
+                            ? '#10B981'
+                            : bookedNumbers.length > 0
+                              ? '#D97706'
+                              : colors.primary
+                      }
+                    />
+                    <Text style={[
+                      styles.queueNoticeText,
+                      {
+                        color: !isDayAvailable
+                          ? '#EF4444'
+                          : completedNumbers.length > 0
+                            ? '#059669'
+                            : bookedNumbers.length > 0
+                              ? (isDarkMode ? '#FBBF24' : '#B45309')
+                              : colors.primary,
+                      }
+                    ]}>
+                      {liveNoticeText}
+                    </Text>
+                  </View>
+
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.queueStripRow}>
+                    {queuePositions.map((pos) => {
+                      const isCompletedPos = completedSet.has(pos);
+                      const isRunningPos = runningNumber === pos;
+                      const isBookedPos = bookedSet.has(pos) && !isCompletedPos && !isRunningPos;
+                      const isNextPos = isDayAvailable && pos === queueNum && !queueInfo?.isFull;
+
+                      return (
+                        <View
+                          key={pos}
+                          style={[
+                            styles.queueIndexChip,
+                            isCompletedPos && {
+                              backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
+                              borderColor: isDarkMode ? 'rgba(16, 185, 129, 0.4)' : '#A7F3D0',
+                            },
+                            isRunningPos && {
+                              backgroundColor: isDarkMode ? 'rgba(99, 102, 241, 0.18)' : '#EEF2FF',
+                              borderColor: '#6366F1',
+                              borderWidth: 1.5,
+                            },
+                            isBookedPos && {
+                              backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
+                              borderColor: isDarkMode ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+                            },
+                            isNextPos && {
+                              backgroundColor: colors.primary + '1A',
+                              borderColor: colors.primary,
+                              borderWidth: 1.5,
+                            },
+                            !isCompletedPos && !isRunningPos && !isBookedPos && !isNextPos && {
+                              backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#F8FAFC',
+                              borderColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#E2E8F0',
+                            },
+                          ]}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            {isCompletedPos && <Ionicons name="checkmark-done" size={12} color="#10B981" />}
+                            {isRunningPos && <Ionicons name="radio-button-on" size={11} color="#6366F1" />}
+                            {isBookedPos && <Ionicons name="lock-closed" size={11} color="#D97706" />}
+                            {isNextPos && <Ionicons name="ticket" size={12} color={colors.primary} />}
+                            <Text style={[
+                              styles.queueIndexNum,
+                              {
+                                color: isCompletedPos
+                                  ? '#10B981'
+                                  : isRunningPos
+                                    ? '#6366F1'
+                                    : isBookedPos
+                                      ? '#D97706'
+                                      : isNextPos
+                                        ? colors.primary
+                                        : colors.textPrimary,
+                              }
+                            ]}>
+                              #{pos}
+                            </Text>
+                          </View>
+                          <Text style={[
+                            styles.queueIndexTag,
+                            {
+                              color: isCompletedPos
+                                ? '#10B981'
+                                : isRunningPos
+                                  ? '#6366F1'
+                                  : isBookedPos
+                                    ? '#D97706'
+                                    : isNextPos
+                                      ? colors.primary
+                                      : colors.textMuted,
+                            }
+                          ]}>
+                            {isCompletedPos
+                              ? 'Completed'
+                              : isRunningPos
+                                ? 'Running'
+                                : isBookedPos
+                                  ? 'Booked'
+                                  : isNextPos
+                                    ? 'Your Queue'
+                                    : 'Open'}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
 
                   <View style={styles.queueBarWrap}>
                     <View style={[styles.queueBarTrack, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : palette.line }]}>
                       <View style={[styles.queueBarFill, { width: `${queueProgress * 100}%`, backgroundColor: colors.primary }]} />
                     </View>
                     <Text style={[styles.queueBarLabel, { color: colors.textSecondary }]}>
-                      {queueCount} active patients in clinic queue right now (max {maxSlots})
+                      {completedNumbers.length} completed · {bookedNumbers.length} total tokens booked out of {maxSlots}
                     </Text>
-                 </View>
-
+                  </View>
                 </>
               )}
             </LinearGradient>
-         </View>
+          </View>
         )}
       </View>
     );
@@ -882,18 +949,18 @@ const SlotSelectionScreen = ({ navigation, route }) => {
             }
           }}
         >
-          <Text style={styles.backIcon}>←</Text>
+          <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
        </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>
-            {step === 1 ? 'Appointment Type' : step === 2 ? 'Tell Us Symptoms' : 'Select Slots'}
+            {step === 1 ? 'Appointment Type' : step === 2 ? 'Tell Us Symptoms' : 'Queue & Hours'}
           </Text>
           <Text style={styles.headerSub}>Step {step} of 3</Text>
         </View>
         <View style={{ width: 36 }} />
       </LinearGradient>
       <View style={[styles.progressWrap, { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.05)' : palette.wash }]}>
-        {['Type', 'Details', 'Date'].map((label, i) => {
+        {['Type', 'Details', 'Queue'].map((label, i) => {
           const s = i + 1;
           const done = step > s;
           const active = step === s;
@@ -1023,43 +1090,50 @@ const SlotSelectionScreen = ({ navigation, route }) => {
              style={styles.actionBtnGradient}
             >
               <Text style={[styles.actionBtnText, { color: colors.textInverse }]}>
-                {selectedSlot && selectedDate
-                  ? `Review / Change Slot (${formatToTwelveHour(selectedSlot?.time || selectedSlot)}) →`
-                  : 'Choose Date & Time Slot →'}
+                Check Doctor Hours & Queue →
               </Text>
             </LinearGradient>
           </TouchableOpacity>
         )}
 
-        {step === 3 && (
-          <View style={styles.bottomStep3Row}>
-            <View style={styles.bottomFeeColumn}>
-              <Text style={[styles.bottomFeeLabelText, { color: colors.textMuted }]}>
-                {selectedSlot ? formatToTwelveHour(selectedSlot?.time || selectedSlot) : 'Consultation Fee'}
-              </Text>
-              <Text style={[styles.bottomFeeValueText, { color: colors.textPrimary }]}>
-                ₹{consultationType === 'online'
-                  ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
-                  : (activeDoc?.consultationFee || activeDoc?.fee || 500)}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => selectedDate && selectedSlot && handleBookingNavigation()}
-              activeOpacity={selectedDate && selectedSlot ? 0.85 : 1}
-              disabled={!selectedDate || !selectedSlot}
-              style={[styles.actionBtnContainer, { flex: 1.5 }]}
-            >
-             <LinearGradient
-                colors={selectedDate && selectedSlot ? (colors.gradientPrimary || [palette.mint, palette.teal]) : [palette.nightSoft, palette.nightSoft]}
-                style={styles.actionBtnGradient}
-              >
-                <Text style={[styles.actionBtnText, { color: selectedDate && selectedSlot ? colors.textInverse : colors.textMuted }]}>
-                  {selectedDate && selectedSlot ? 'Continue to Confirm →' : 'Select a Time Slot'}
+        {step === 3 && (() => {
+          const canConfirmQueue = Boolean(selectedDate && !queueLoading && queueInfo?.available !== false && !queueInfo?.isFull);
+          return (
+            <View style={styles.bottomStep3Row}>
+              <View style={styles.bottomFeeColumn}>
+                <Text style={[styles.bottomFeeLabelText, { color: colors.textMuted }]}>
+                  Your Queue #{queueInfo?.nextQueueNumber || 1}
                 </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        )}
+                <Text style={[styles.bottomFeeValueText, { color: colors.textPrimary }]}>
+                  ₹{consultationType === 'online'
+                    ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
+                    : (activeDoc?.consultationFee || activeDoc?.fee || 500)}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => canConfirmQueue && handleBookingNavigation()}
+                activeOpacity={canConfirmQueue ? 0.85 : 1}
+                disabled={!canConfirmQueue}
+                style={[styles.actionBtnContainer, { flex: 1.5 }]}
+              >
+                <LinearGradient
+                  colors={canConfirmQueue ? (colors.gradientPrimary || [palette.mint, palette.teal]) : [palette.nightSoft, palette.nightSoft]}
+                  style={styles.actionBtnGradient}
+                >
+                  <Text style={[styles.actionBtnText, { color: canConfirmQueue ? colors.textInverse : colors.textMuted }]}>
+                    {queueLoading
+                      ? 'Checking Queue...'
+                      : queueInfo?.available === false
+                        ? 'Doctor Unavailable'
+                        : queueInfo?.isFull
+                          ? 'Queue Full for Date'
+                          : `Book Queue #${queueInfo?.nextQueueNumber || 1} →`}
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          );
+        })()}
       </View>
     </View>
   );
@@ -1175,7 +1249,7 @@ const styles = StyleSheet.create({
 
   urgencyRow: { flexDirection: 'row', gap: spacing.md },
   urgencyBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.md, paddingVertical: spacing.md },
-  urgencyIcon: { fontSize: 16, marginRight: spacing.xs },
+  urgencyIcon: { marginRight: spacing.xs },
   urgencyText: { ...typography.labelMedium },
   reasonInput: { borderRadius: borderRadius.lg, padding: spacing.md, ...typography.bodyMedium, minHeight: 80 },
   charCount: { ...typography.labelSmall, textAlign: 'right', marginTop: 4 },
@@ -1204,17 +1278,43 @@ const styles = StyleSheet.create({
   slotChip: { width: '100%', paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   slotChipText: { fontSize: 12, fontWeight: '700' },
 
-  queueContainer: { marginTop: spacing.xl },
+  doctorWindowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: borderRadius.xl,
+    borderWidth: 1,
+    padding: spacing.lg,
+    marginTop: spacing.md,
+  },
+  windowIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  windowCaption: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  windowRangeText: { fontSize: 17, fontWeight: '800', marginTop: 2 },
+  windowSubNote: { fontSize: 11.5, marginTop: 2 },
+
+  queueContainer: { marginTop: spacing.lg, marginBottom: spacing.sm },
   queueHeaderTitle: { ...typography.bodyLarge, fontWeight: '700', marginBottom: spacing.md },
   queueCard: { borderRadius: borderRadius.xl, padding: spacing.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.03, shadowRadius: 10, elevation: 1 },
   queueLoadingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md },
   queueLoadingText: { ...typography.bodySmall },
-  queueTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: spacing.md },
+  queueTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: spacing.sm },
   queueTokenLabel: { fontSize: 11, fontWeight: '600', marginBottom: 2 },
   queueTokenNum: { fontSize: 32, fontWeight: '900', lineHeight: 36 },
   queueWaitBox: { alignItems: 'flex-end' },
   queueWaitLabel: { fontSize: 11, fontWeight: '600', marginBottom: 2 },
   queueWaitVal: { fontSize: 16, fontWeight: '800' },
+  queueNoticeBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.md, borderWidth: 1, marginBottom: spacing.md },
+  queueNoticeText: { fontSize: 12, fontWeight: '700', flex: 1 },
+  queueStripRow: { gap: spacing.sm, paddingBottom: spacing.md },
+  queueIndexChip: { minWidth: 68, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  queueIndexNum: { fontSize: 14, fontWeight: '800' },
+  queueIndexTag: { fontSize: 10, fontWeight: '700', marginTop: 2 },
   queueBarWrap: { gap: 6 },
   queueBarTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   queueBarFill: { height: '100%', borderRadius: 4 },

@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import FilterPanel from './components/FilterPanel';
@@ -163,16 +164,18 @@ const DoctorSearchScreen = ({ navigation, route }) => {
       <Text style={styles.resultsCount}>
         {doctors.length} doctor{doctors.length !== 1 ? 's' : ''} found
       </Text>
-      <TouchableOpacity style={styles.sortBtn}>
-        <Text style={styles.sortText}>Sort by: Rating</Text>
-        <Text style={styles.sortIcon}>▼</Text>
+      <TouchableOpacity style={styles.sortBtn} onPress={() => setShowFilters(true)}>
+        <Text style={styles.sortText}>Sort & Filter</Text>
+        <Ionicons name="chevron-down" size={14} color={colors.primary} style={{ marginLeft: 4 }} />
       </TouchableOpacity>
     </View>
   );
 
   const renderEmpty = () => (
     <View style={styles.emptyState}>
-      <Text style={styles.emptyIcon}>🔍</Text>
+      <View style={[styles.emptyIconBadge, { backgroundColor: colors.primary + '16' }]}>
+        <Ionicons name="search-outline" size={34} color={colors.primary} />
+      </View>
       <Text style={styles.emptyTitle}>No doctors found</Text>
       <Text style={styles.emptyText}>
         {error || 'Try adjusting your search or filters'}
@@ -201,14 +204,14 @@ const DoctorSearchScreen = ({ navigation, route }) => {
          style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
-          <Text style={styles.backIcon}>←</Text>
+          <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Find Doctors</Text>
         <View style={styles.headerRight} />
       </View>
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Ionicons name="search-outline" size={18} color={colors.primary} style={styles.searchIcon} />
           <TextInput
            style={styles.searchInput}
             placeholder="Search doctors, specialties..."
@@ -219,7 +222,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={styles.clearIcon}>✕</Text>
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} style={styles.clearIcon} />
             </TouchableOpacity>
           )}
         </View>
@@ -231,7 +234,11 @@ const DoctorSearchScreen = ({ navigation, route }) => {
           ]}
           onPress={() => setShowFilters(true)}
         >
-          <Text style={styles.filterIcon}>⚙️</Text>
+          <Ionicons
+            name="options-outline"
+            size={20}
+            color={activeFilterCount > 0 ? colors.primary : colors.textPrimary}
+          />
           {activeFilterCount > 0 && (
             <View style={styles.filterBadge}>
               <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
@@ -318,7 +325,6 @@ const makeStyles = (colors) => StyleSheet.create({
     borderColor: colors.surfaceBorder,
   },
   searchIcon: {
-   fontSize: 18,
     marginRight: spacing.md,
   },
   searchInput: {
@@ -328,9 +334,7 @@ const makeStyles = (colors) => StyleSheet.create({
     paddingVertical: spacing.md,
   },
   clearIcon: {
-    fontSize: 16,
-    color: colors.textMuted,
-   padding: spacing.xs,
+    padding: spacing.xs,
   },
   filterButton: {
     width: 48,
@@ -403,8 +407,12 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.huge,
   },
-  emptyIcon: {
-    fontSize: 64,
+  emptyIconBadge: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: spacing.lg,
   },
   emptyTitle: {

@@ -5,6 +5,7 @@ import { palette } from '../../../theme/palette';
 import React, { useEffect } from 'react';
 // import { debounce } from '../utils/helpers';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import Animated, {
   FadeInDown,
@@ -64,7 +65,10 @@ let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
     return null;
   }
 
-  const todayAppointment = appointments[0];
+  const todayAppointment = appointments.find(a => a.id === activeQueue?.appointmentId) || appointments[0];
+  const myQueueNum = activeQueue?.userQueueNumber ?? todayAppointment?.queueNumber ?? position;
+  const runningNum = activeQueue?.runningQueueNumber || null;
+  const completedList = Array.isArray(activeQueue?.completedQueueNumbers) ? activeQueue.completedQueueNumbers : [];
 
   return (
    <Animated.View
@@ -82,11 +86,14 @@ let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
       <View style={styles.topRow}>
         <View style={styles.liveBadgeContainer}>
           <Animated.View style={[styles.liveDot, { backgroundColor: colors.error }]} />
-          <Text style={[styles.liveText, { color: colors.error }]}>LIVE APPOINTMENT TRACKER</Text>
+          <Text style={[styles.liveText, { color: colors.error }]}>LIVE QUEUE TRACKER</Text>
         </View>
-        <Text style={[styles.timeLabel, { color: colors.textMuted }]}>
-          {todayAppointment.type === 'video' ? '🎥 Video' : '🩺 Clinic'} • Today
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Ionicons name={todayAppointment.type === 'video' ? 'videocam-outline' : 'medkit-outline'} size={13} color={colors.textMuted} />
+          <Text style={[styles.timeLabel, { color: colors.textMuted }]}>
+            {todayAppointment.type === 'video' ? 'Video' : 'In-Clinic'} · Today
+          </Text>
+        </View>
       </View>
 
       <View style={styles.doctorInfoRow}>
@@ -136,25 +143,47 @@ let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
 
       <View style={[styles.metricsRow, { backgroundColor: isDarkMode ? '#1E283C' : '#FFFFFF' }]}>
        <View style={styles.metricItem}>
-          <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Estimated Wait</Text>
-          <Text style={[styles.metricVal, { color: colors.textPrimary }]}>
-            {isYourTurn ? 'Ready Now' : `~${waitTime} mins`}
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Your Queue #</Text>
+          <Text style={[styles.metricVal, { color: colors.primary }]}>
+            #{myQueueNum}
           </Text>
         </View>
 
         <View style={styles.divider} />
 
         <View style={styles.metricItem}>
-          <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Queue Status</Text>
-          <Text style={[styles.metricVal, { color: colors.primary }]}>
-            {isYourTurn ? 'Your Turn' : `${position} in queue`}
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Running Now</Text>
+          <Text style={[styles.metricVal, { color: runningNum ? '#6366F1' : colors.textPrimary }]}>
+            {runningNum ? `#${runningNum}` : (completedList.length > 0 ? `#${completedList[completedList.length - 1]} Done` : 'Starting')}
+          </Text>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.metricItem}>
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Est. Wait</Text>
+          <Text style={[styles.metricVal, { color: colors.textPrimary }]}>
+            {isYourTurn ? 'Now' : `~${waitTime}m`}
          </Text>
         </View>
       </View>
 
-      <Text style={[styles.statusText, { color: colors.textMuted }]}>
-        📢 {isYourTurn ? 'Please enter the consultation room now.' : `Doctor is currently consulting client #${position + 2}`}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+        <Ionicons
+          name={completedList.length > 0 ? 'checkmark-circle-outline' : 'megaphone-outline'}
+          size={14}
+          color={completedList.length > 0 ? '#10B981' : colors.textMuted}
+        />
+        <Text style={[styles.statusText, { color: completedList.length > 0 ? '#10B981' : colors.textMuted }]}>
+          {isYourTurn
+            ? 'It is your turn now. Please proceed to consultation.'
+            : completedList.length > 0
+              ? `Completed: ${completedList.map(n => `Queue #${n}`).join(', ')}${runningNum ? ` · Running #${runningNum}` : ''}`
+              : runningNum
+                ? `Doctor is currently consulting Queue #${runningNum}`
+                : 'Doctor queue will start shortly.'}
+        </Text>
+      </View>
     </Animated.View>
   );
 };

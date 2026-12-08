@@ -20,6 +20,7 @@ import {
   FlatList,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import { useUser } from '../../context/UserContext';
@@ -33,6 +34,7 @@ const DoctorQueueScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [currentPatient, setCurrentPatient] = useState(null);
   const [queue, setQueue] = useState([]);
+  const [completedQueue, setCompletedQueue] = useState([]);
   const [consultationTime, setConsultationTime] = useState(0);
   const [queueFilter, setQueueFilter] = useState('all');
   const timerRef = useRef(null);
@@ -53,21 +55,34 @@ const DoctorQueueScreen = ({ navigation }) => {
 
   const doctorId = user?.id || user?._id;
 
+  const getLocalDateString = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   const fetchQueue = useCallback(async () => {
     if (!doctorId) return;
     try {
-      const today = new Date().toISOString().split('T')[0];
-      const response = await apiClient.get(`/appointments/doctor/${doctorId}/queue?date=${today}`);
+      const today = getLocalDateString();
+      const response = await apiClient.get(`/appointments/doctor/${doctorId}/queue?date=${today}&includeCompleted=true`);
       const queueData = response.data || [];
       const inProgress = queueData.find(a => a.status === 'in_progress');
+      const completed = queueData
+        .filter(a => a.status === 'completed')
+        .sort((a, b) => (a.queueNumber || a.tokenNumber || 0) - (b.queueNumber || b.tokenNumber || 0));
      const waiting = queueData.filter(a =>
         a.status === 'confirmed' || a.status === 'pending'
       ).sort((a, b) => {
+        if (a.queueNumber && b.queueNumber) return a.queueNumber - b.queueNumber;
         if (a.tokenNumber && b.tokenNumber) return a.tokenNumber - b.tokenNumber;
         return a.time?.localeCompare(b.time) || 0;
       });
 
       setCurrentPatient(inProgress || null);
+      setCompletedQueue(completed);
       setQueue(waiting);
     } catch (error) {
     // FIXME: proper error handling needed
@@ -212,7 +227,7 @@ const DoctorQueueScreen = ({ navigation }) => {
       const bookingData = {
         doctorId,
         clinicId: user?.clinicId?._id || user?.clinicId,
-        date: new Date().toISOString().split('T')[0],
+        date: getLocalDateString(),
         reason: walkInForm.reason || 'Walk-in Consultation',
         consultationType: walkInForm.consultationType,
         addedBy: doctorId,
@@ -221,7 +236,7 @@ const DoctorQueueScreen = ({ navigation }) => {
       if (existingPatient) {
         bookingData.userId = existingPatient._id;
       } else {
-        bookingData.patientName = walkInForm.patientName;
+        bookingData.patientName = walkInForm.patientName.trim();
        bookingData.patientPhone = walkInForm.patientPhone || searchPhone;
         bookingData.patientAge = walkInForm.patientAge ? parseInt(walkInForm.patientAge) : null;
         bookingData.patientGender = walkInForm.patientGender;
@@ -229,7 +244,12 @@ const DoctorQueueScreen = ({ navigation }) => {
 
       const response = await apiClient.post('/appointments/walk-in', bookingData);
       if (response.data.success || response.data.queueNumber) {
-        Alert.alert('Success', `Patient added! Token #${response.data.queueNumber || response.data.tokenNumber || '-'}`);
+        const addedName = existingPatient?.name || walkInForm.patientName.trim();
+        const assignedNum = response.data.queueNumber || response.data.tokenNumber || 1;
+        Alert.alert(
+          'Added to Queue',
+          `${addedName} has been booked at Queue #${assignedNum}. Other patients will now see #${assignedNum} booked.`
+        );
         setShowWalkInModal(false);
         resetWalkInForm();
        fetchQueue();
@@ -248,6 +268,7 @@ const DoctorQueueScreen = ({ navigation }) => {
       : queue.filter(p => p.consultationType !== 'online');
 
   const handleStart = useCallback((id) => updateAppointmentStatus(id, 'in_progress'), [updateAppointmentStatus]);
+  const handleCompleteItem = useCallback((id) => updateAppointmentStatus(id, 'completed'), [updateAppointmentStatus]);
   const handleNotify = useCallback((id) => notifyPatient(id), [notifyPatient]);
   const handleNoShow = useCallback((id) => markNoShow(id), [markNoShow]);
 
@@ -259,20 +280,22 @@ const DoctorQueueScreen = ({ navigation }) => {
       currentPatient={currentPatient}
       estimatedWait={index * 20}
       onStart={handleStart}
+      onComplete={handleCompleteItem}
       onNotify={handleNotify}
       onNoShow={handleNoShow}
       formatTimeSlot={formatTimeSlot}
     />
-  ), [colors, currentPatient, handleStart, handleNotify, handleNoShow, formatTimeSlot]);
+  ), [colors, currentPatient, handleStart, handleCompleteItem, handleNotify, handleNoShow, formatTimeSlot]);
 
   const renderListEmpty = useCallback(() => (
     <Card style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
-      <Text style={styles.emptyIcon}>✅</Text>
+      <Ionicons name="checkmark-circle-outline" size={44} color={palette.positive} style={{ marginBottom: 8 }} />
       <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>All Clear!</Text>
       <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>No patients waiting</Text>
       <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowWalkInModal(true)}>
-        <LinearGradient colors={[palette.positive, '#059669']} style={styles.emptyAddBtnGradient}>
-          <Text style={styles.emptyAddBtnText}>➕ Add Walk-In Patient</Text>
+        <LinearGradient colors={[palette.positive, '#059669']} style={[styles.emptyAddBtnGradient, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+          <Ionicons name="person-add-outline" size={16} color="#FFFFFF" />
+          <Text style={styles.emptyAddBtnText}>Add Walk-In Patient</Text>
         </LinearGradient>
       </TouchableOpacity>
     </Card>
@@ -282,16 +305,17 @@ const DoctorQueueScreen = ({ navigation }) => {
     <View>
       <View style={styles.header}>
        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backIcon}>←</Text>
+          <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Patient Queue</Text>
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => setShowWalkInModal(true)} style={[styles.addBtn, { backgroundColor: palette.positive }]}>
-            <Text style={styles.addBtnText}>+ Walk-In</Text>
+          <TouchableOpacity onPress={() => setShowWalkInModal(true)} style={[styles.addBtn, { backgroundColor: palette.positive, flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Text style={styles.addBtnText}>Walk-In</Text>
           </TouchableOpacity>
 
           <TouchableOpacity onPress={fetchQueue} style={styles.refreshBtn}>
-            <Text style={styles.refreshIcon}>🔄</Text>
+            <Ionicons name="refresh-outline" size={20} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -299,8 +323,8 @@ const DoctorQueueScreen = ({ navigation }) => {
         <Text style={[styles.summaryTitle, { color: colors.textPrimary }]}>📊 Today at a Glance</Text>
         <View style={styles.summaryStats}>
           <View style={styles.summaryStat}>
-            <Text style={[styles.summaryValue, { color: palette.positive }]}>{queue.filter(q => q.status === 'completed').length}</Text>
-            <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Seen</Text>
+            <Text style={[styles.summaryValue, { color: palette.positive }]}>{completedQueue.length}</Text>
+            <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Completed</Text>
           </View>
           <View style={styles.summaryStat}>
             <Text style={[styles.summaryValue, { color: '#F59E0B' }]}>{queue.length}</Text>
@@ -401,7 +425,7 @@ const DoctorQueueScreen = ({ navigation }) => {
                   style={[styles.actionBtn, { backgroundColor: palette.positive }]}
                   onPress={completeCurrentPatient}
                 >
-                  <Text style={styles.actionBtnText}>✅ Complete</Text>
+                  <Text style={styles.actionBtnText}>✅ Mark Done</Text>
                 </TouchableOpacity>
               </View>
               <View style={styles.actionButtons}>
@@ -481,9 +505,9 @@ const DoctorQueueScreen = ({ navigation }) => {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>➕ Add Walk-In Patient</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Add Walk-In Patient</Text>
               <TouchableOpacity onPress={() => { setShowWalkInModal(false); resetWalkInForm(); }} style={styles.modalCloseBtn}>
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -501,7 +525,7 @@ const DoctorQueueScreen = ({ navigation }) => {
                     maxLength={10}
                   />
                   <TouchableOpacity style={[styles.searchBtn, { backgroundColor: palette.iris }]} onPress={searchPatientByPhone} disabled={searching}>
-                    <Text style={styles.searchBtnText}>{searching ? '...' : '🔍'}</Text>
+                    <Ionicons name={searching ? 'hourglass-outline' : 'search-outline'} size={18} color="#FFFFFF" />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -585,15 +609,14 @@ const DoctorQueueScreen = ({ navigation }) => {
                     style={[styles.typeBtn, { backgroundColor: walkInForm.consultationType === 'in_person' ? '#10B98120' : colors.background, borderColor: walkInForm.consultationType === 'in_person' ? palette.positive : colors.surfaceBorder }]}
                     onPress={() => setWalkInForm({ ...walkInForm, consultationType: 'in_person' })}
                   >
-
-                    <Text style={styles.typeIcon}>🏥</Text>
+                    <Ionicons name="medkit-outline" size={18} color={walkInForm.consultationType === 'in_person' ? palette.positive : colors.textSecondary} />
                    <Text style={[styles.typeText, { color: walkInForm.consultationType === 'in_person' ? palette.positive : colors.textSecondary }]}>In-Person</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.typeBtn, { backgroundColor: walkInForm.consultationType === 'online' ? '#3B82F620' : '#10B98120', borderColor: walkInForm.consultationType === 'online' ? palette.info : colors.surfaceBorder }]}
+                    style={[styles.typeBtn, { backgroundColor: walkInForm.consultationType === 'online' ? '#3B82F620' : colors.background, borderColor: walkInForm.consultationType === 'online' ? palette.info : colors.surfaceBorder }]}
                     onPress={() => setWalkInForm({ ...walkInForm, consultationType: 'online' })}
                   >
-                    <Text style={styles.typeIcon}>📹</Text>
+                    <Ionicons name="videocam-outline" size={18} color={walkInForm.consultationType === 'online' ? palette.info : colors.textSecondary} />
                    <Text style={[styles.typeText, { color: walkInForm.consultationType === 'online' ? palette.info : colors.textSecondary }]}>Video Call</Text>
                   </TouchableOpacity>
                 </View>
@@ -607,7 +630,10 @@ const DoctorQueueScreen = ({ navigation }) => {
                 {walkInLoading ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.submitBtnText}>➕ Add to Queue</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.submitBtnText}>Add to Queue</Text>
+                  </View>
                )}
               </TouchableOpacity>
             </View>
@@ -625,6 +651,7 @@ const QueueListItem = React.memo(({
   currentPatient,
   estimatedWait,
   onStart,
+  onComplete,
   onNotify,
   onNoShow,
   formatTimeSlot
@@ -632,18 +659,18 @@ const QueueListItem = React.memo(({
   return (
     <Card style={[styles.queueItem, { backgroundColor: colors.surface }, index === 0 && styles.nextUpItem]}>
       <View style={styles.queuePosition}>
-        <Text style={styles.queuePositionText}>{index + 1}</Text>
+        <Text style={styles.queuePositionText}>{patient.queueNumber || patient.tokenNumber || index + 1}</Text>
 
       </View>
       <View style={styles.queuePatientInfo}>
        <Text style={[styles.queuePatientName, { color: colors.textPrimary }]}>
           {patient.isWalkIn ? patient.walkInPatient?.name : patient.userId?.name || 'Unknown'}
           {patient.isWalkIn && (
-            <Text style={styles.walkInBadge}> 🚶 Walk-In</Text>
+            <Text style={styles.walkInBadge}> · Walk-In</Text>
           )}
        </Text>
         <Text style={[styles.queuePatientDetails, { color: colors.textSecondary }]}>
-          🎫 #{patient.tokenNumber || '-'} • {formatTimeSlot(patient.time)}
+          Token #{patient.queueNumber || patient.tokenNumber || index + 1} · {formatTimeSlot(patient.time)}
        </Text>
         <Text style={[styles.queuePatientReason, { color: colors.textMuted }]} numberOfLines={1}>
          {patient.reason}
@@ -662,23 +689,29 @@ const QueueListItem = React.memo(({
       <View style={styles.queueActions}>
         {index === 0 && !currentPatient && (
           <TouchableOpacity
-            style={[styles.queueActionBtn, { backgroundColor: palette.positive }]}
+            style={[styles.queueActionBtn, { backgroundColor: palette.iris }]}
             onPress={() => onStart(patient._id)}
           >
-           <Text style={styles.queueActionIcon}>▶</Text>
+            <Ionicons name="play" size={14} color="#FFFFFF" />
           </TouchableOpacity>
         )}
+        <TouchableOpacity
+          style={[styles.queueActionBtn, { backgroundColor: palette.positive }]}
+          onPress={() => onComplete(patient._id)}
+        >
+          <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
+        </TouchableOpacity>
         <TouchableOpacity
          style={[styles.queueActionBtn, { backgroundColor: palette.info }]}
           onPress={() => onNotify(patient._id)}
         >
-         <Text style={styles.queueActionIcon}>🔔</Text>
+          <Ionicons name="notifications-outline" size={14} color="#FFFFFF" />
         </TouchableOpacity>
        <TouchableOpacity
           style={[styles.queueActionBtn, { backgroundColor: palette.critical }]}
           onPress={() => onNoShow(patient._id)}
         >
-          <Text style={styles.queueActionIcon}>✕</Text>
+          <Ionicons name="close" size={15} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </Card>

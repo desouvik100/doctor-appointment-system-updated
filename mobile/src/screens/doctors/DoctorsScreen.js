@@ -17,6 +17,7 @@ import {
   Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import shadows from '../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import DoctorCard from '../../components/cards/DoctorCard';
@@ -33,6 +34,7 @@ const DoctorsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const [searchVal, setSearchVal] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('rating');
 
   useEffect(() => {
     let handler = setTimeout(() => {
@@ -47,19 +49,22 @@ const DoctorsScreen = ({ navigation }) => {
   const [error, setError] = useState(null);
 
   const specialties = [
-    { id: 'all', label: 'All', icon: '🏥', value: null },
-    { id: 'cardio', label: 'Cardiology', icon: '❤️', value: 'Cardiology' },
-    { id: 'derma', label: 'Dermatology', icon: '🧴', value: 'Dermatology' },
-    { id: 'neuro', label: 'Neurology', icon: '🧠', value: 'Neurology' },
-    { id: 'ortho', label: 'Orthopedics', icon: '🦴', value: 'Orthopedics' },
-    { id: 'pedia', label: 'Pediatrics', icon: '👶', value: 'Pediatrics' },
-    { id: 'general', label: 'General', icon: '👨‍⚕️', value: 'General Physician' },
+    { id: 'all', label: 'All', icon: 'apps-outline', value: null },
+    { id: 'cardio', label: 'Cardiology', icon: 'heart-outline', value: 'Cardiology' },
+    { id: 'derma', label: 'Dermatology', icon: 'sparkles-outline', value: 'Dermatology' },
+    { id: 'neuro', label: 'Neurology', icon: 'pulse-outline', value: 'Neurology' },
+    { id: 'ortho', label: 'Orthopedics', icon: 'body-outline', value: 'Orthopedics' },
+    { id: 'pedia', label: 'Pediatrics', icon: 'happy-outline', value: 'Pediatrics' },
+    { id: 'general', label: 'General', icon: 'medkit-outline', value: 'General Physician' },
   ];
 
   const fetchDoctors = useCallback(async () => {
     try {
       setError(null);
-      const params = {};
+      const params = {
+        sortBy: sortBy === 'fee' ? 'consultationFee' : 'rating',
+        sortOrder: sortBy === 'fee' ? 'asc' : 'desc',
+      };
 
       if (searchQuery.trim()) {
         params.search = searchQuery.trim();
@@ -138,21 +143,24 @@ const DoctorsScreen = ({ navigation }) => {
       </View>
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Find Doctors</Text>
-        <TouchableOpacity style={[styles.filterBtn, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.7)', borderColor: colors.surfaceBorder }]}>
-          <Text style={styles.filterIcon}>⚙️</Text>
+        <TouchableOpacity
+          onPress={() => setSortBy(prev => prev === 'rating' ? 'fee' : 'rating')}
+          style={[styles.filterBtn, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.85)', borderColor: colors.surfaceBorder }]}
+        >
+          <Ionicons name="options-outline" size={20} color={colors.primary} />
         </TouchableOpacity>
       </View>
       <View style={styles.searchContainer}>
         <View style={[
           styles.searchBar,
           {
-            backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.65)',
-            borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 184, 148, 0.12)',
+            backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.85)',
+            borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 184, 148, 0.16)',
             borderWidth: 1,
           }
 
        ]}>
-          <Text style={[styles.searchIcon, { color: isDarkMode ? 'rgba(255, 255, 255, 0.6)' : 'rgba(71, 85, 105, 0.6)' }]}>🔍</Text>
+          <Ionicons name="search-outline" size={19} color={colors.primary} style={{ marginRight: spacing.sm }} />
           <TextInput
             style={[styles.searchInput, { color: colors.textPrimary }]}
             placeholder="Search doctors, specialties..."
@@ -165,7 +173,7 @@ const DoctorsScreen = ({ navigation }) => {
           />
           {searchVal.length > 0 && (
             <TouchableOpacity onPress={() => { setSearchVal(''); setSearchQuery(''); }}>
-             <Text style={[styles.clearIcon, { color: colors.textMuted }]}>✕</Text>
+             <Ionicons name="close-circle" size={18} color={colors.textMuted} />
            </TouchableOpacity>
           )}
        </View>
@@ -202,12 +210,12 @@ const DoctorsScreen = ({ navigation }) => {
                     end={{ x: 1, y: 0 }}
                     style={styles.specialtyChipGradient}
                   >
-                    <Text style={styles.specialtyIcon}>{specialty.icon}</Text>
+                    <Ionicons name={specialty.icon} size={15} color={colors.textInverse} style={{ marginRight: 6 }} />
                     <Text style={[styles.specialtyLabelActive, { color: colors.textInverse }]}>{specialty.label}</Text>
                   </LinearGradient>
                 ) : (
                   <>
-                    <Text style={styles.specialtyIcon}>{specialty.icon}</Text>
+                    <Ionicons name={specialty.icon} size={15} color={colors.primary} style={{ marginRight: 6 }} />
                     <Text style={[styles.specialtyLabel, { color: colors.textSecondary }]}>{specialty.label}</Text>
                  </>
                 )}
@@ -220,9 +228,11 @@ const DoctorsScreen = ({ navigation }) => {
        <Text style={[styles.resultsCount, { color: colors.textSecondary }]}>
           {loading ? 'Loading...' : `${doctors.length} doctors found`}
         </Text>
-        <TouchableOpacity style={styles.sortBtn}>
-          <Text style={[styles.sortText, { color: colors.primary }]}>Sort by: Rating</Text>
-         <Text style={[styles.sortIcon, { color: colors.primary }]}>▼</Text>
+        <TouchableOpacity style={styles.sortBtn} onPress={() => setSortBy(prev => prev === 'rating' ? 'fee' : 'rating')}>
+          <Text style={[styles.sortText, { color: colors.primary }]}>
+            Sort by: {sortBy === 'fee' ? 'Lowest Fee' : 'Rating'}
+          </Text>
+          <Ionicons name="chevron-down" size={14} color={colors.primary} style={{ marginLeft: 4 }} />
         </TouchableOpacity>
       </View>
       {loading ? (
@@ -243,7 +253,7 @@ const DoctorsScreen = ({ navigation }) => {
           removeClippedSubviews={Platform.OS === 'android'}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Text style={styles.emptyIcon}>👨‍⚕️</Text>
+              <Ionicons name="medkit-outline" size={44} color={colors.primary} style={{ marginBottom: spacing.md }} />
               <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Doctors Found</Text>
              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                 {error || 'Try adjusting your search or filters'}
@@ -304,14 +314,14 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
 
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
-         <Text style={styles.statIcon}>⭐</Text>
+         <Ionicons name="star" size={14} color="#F59E0B" style={{ marginRight: 4 }} />
           <Text style={[styles.statValue, { color: colors.textPrimary }]}>{item.rating ? Number(item.rating).toFixed(1) : '4.5'}</Text>
           <Text style={[styles.statLabel, { color: colors.textMuted }]}>({item.reviewCount || item.reviews || 0})</Text>
         </View>
         <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
         <View style={styles.statItem}>
 
-          <Text style={styles.statIcon}>🎓</Text>
+          <Ionicons name="ribbon-outline" size={14} color={colors.primary} style={{ marginRight: 4 }} />
           <Text style={[styles.statValue, { color: colors.textPrimary }]}>{item.experience || '5'} yrs</Text>
         </View>
       </View>

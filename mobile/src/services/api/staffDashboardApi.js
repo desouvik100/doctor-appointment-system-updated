@@ -6,15 +6,20 @@ import apiClient from './apiClient';
 
 // import moment from 'moment';
 
+const resolveClinicId = (clinicId) =>
+  clinicId && typeof clinicId === 'object' ? (clinicId._id || clinicId.id || '') : clinicId;
+
 export const getClinicAppointments = async (clinicId, filters = {}) => {
-  let response = await apiClient.get(`/receptionists/appointments/${clinicId}`, {
+  const id = resolveClinicId(clinicId);
+  let response = await apiClient.get(`/receptionists/appointments/${id}`, {
     params: filters
   });
   return response.data;
 };
 
 export const getTodayClinicAppointments = async (clinicId) => {
-  const response = await apiClient.get(`/receptionists/appointments/${clinicId}`);
+  const id = resolveClinicId(clinicId);
+  const response = await apiClient.get(`/receptionists/appointments/${id}`);
   return response.data;
 };
 
@@ -42,7 +47,8 @@ export const cancelAppointment = async (appointmentId, reason) => {
 
 
 export const getClinicPatients = async (clinicId, filters = {}) => {
-  const response = await apiClient.get(`/receptionists/patients/${clinicId}`, { 
+  const id = resolveClinicId(clinicId);
+  const response = await apiClient.get(`/receptionists/patients/${id}`, { 
     params: filters
   });
   return response.data;
@@ -63,9 +69,44 @@ export const getPatientDetails = async (patientId) => {
 
 
 
-export const getDoctorQueue = async (doctorId) => {
-  const today = new Date().toISOString().split('T')[0];
-  const response = await apiClient.get(`/queue/doctor/${doctorId}/${today}`);
+const getLocalDateString = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const getDoctorQueue = async (doctorId, date = getLocalDateString()) => {
+  const response = await apiClient.get(`/queue/doctor/${doctorId}/${date}`);
+  return response.data;
+};
+
+export const getDoctorUnifiedQueue = async (doctorId, date = getLocalDateString()) => {
+  const response = await apiClient.get(`/appointments/doctor/${doctorId}/queue`, {
+    params: { date, includeCompleted: 'true', _t: Date.now() },
+  });
+  return response.data;
+};
+
+export const getDoctorQueueInfo = async (
+  doctorId,
+  date = getLocalDateString(),
+  consultationType = 'in_person'
+) => {
+  const response = await apiClient.get(`/appointments/queue-info/${doctorId}/${date}`, {
+    params: { consultationType, fresh: 1, _t: Date.now() },
+  });
+  return response.data;
+};
+
+export const updateUnifiedAppointmentStatus = async (appointmentId, status) => {
+  const response = await apiClient.put(`/appointments/${appointmentId}/status`, { status });
+  return response.data;
+};
+
+export const addWalkInAppointment = async (walkInData) => {
+  const response = await apiClient.post('/appointments/walk-in', walkInData);
   return response.data;
 };
 
@@ -88,14 +129,16 @@ export const getQueuePosition = async (appointmentId) => {
 
  
 export const getClinicDoctors = async (clinicId) => {
-  const response = await apiClient.get(`/receptionists/doctors/${clinicId}`);
+  const id = resolveClinicId(clinicId);
+  const response = await apiClient.get(`/receptionists/doctors/${id}`);
   return response.data;
 };
 
 export const updateDoctorAvailability = async (doctorId, availability, clinicId) => {
+  const id = resolveClinicId(clinicId);
   const response = await apiClient.put(`/receptionists/doctors/${doctorId}/availability`, { 
     availability,
-    clinicId 
+    clinicId: id 
   });
   return response.data;
 };
@@ -125,6 +168,10 @@ export default {
   getPatientDetails,
 
   getDoctorQueue,
+  getDoctorUnifiedQueue,
+  getDoctorQueueInfo,
+  updateUnifiedAppointmentStatus,
+  addWalkInAppointment,
   checkInPatient,
   callNextPatient,
   getQueuePosition,

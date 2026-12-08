@@ -4,6 +4,7 @@ import { palette } from '../../theme/palette';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -130,11 +131,16 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
     });
   };
 
+  const displayWindow = pendingBooking?.consultationWindow || route.params?.consultationWindow || null;
   const appointmentDetails = [
-    { icon: '📅', label: 'Date & Time', value: `${formatDate(date)} · ${formatDisplayTime(time)}` },
-    { icon: consultationType === 'online' ? '💻' : '🏥', label: 'Consultation', value: consultationType === 'online' ? 'Online Video Consultation' : 'In-Person Clinic Visit' },
-    { icon: '🎫', label: 'Queue Token', value: `#${queueNumber} · Est. ${formatDisplayTime(time)}` },
-    { icon: '👤', label: 'Patient Name', value: patient?.name || 'Self' },
+    {
+      icon: 'calendar-outline',
+      label: displayWindow ? 'Date & Doctor Hours' : 'Date',
+      value: displayWindow ? `${formatDate(date)} · ${displayWindow}` : `${formatDate(date)}`,
+    },
+    { icon: consultationType === 'online' ? 'videocam-outline' : 'medkit-outline', label: 'Consultation', value: consultationType === 'online' ? 'Online Video Consultation' : 'In-Person Clinic Visit' },
+    { icon: 'ticket-outline', label: 'Your Queue Number', value: `#${queueNumber}` },
+    { icon: 'person-outline', label: 'Patient Name', value: patient?.name || 'Self' },
   ];
 
   return (
@@ -143,7 +149,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
       <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]}
         style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backIcon}>←</Text>
+          <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
          <Text style={styles.headerTitle}>Confirm Details</Text>
@@ -204,7 +210,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
           {appointmentDetails.map(({ icon, label, value }) => (
             <View key={label} style={[styles.detailItemRow, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.wash }]}>
               <View style={styles.detailLabelColumn}>
-                <Text style={styles.detailIcon}>{icon}</Text>
+                <Ionicons name={icon} size={16} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={[styles.detailLabelText, { color: colors.textMuted }]}>{label}</Text>
              </View>
               <Text style={[styles.detailValueText, { color: colors.textPrimary }]}>{value}</Text>
@@ -216,7 +222,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
           {consultationType === 'online' ? (
             <View style={styles.clinicRow}>
               <View style={[styles.clinicIconBox, { backgroundColor: colors.primary + '15' }]}>
-                <Text style={styles.clinicEmoji}>📹</Text>
+                <Ionicons name="videocam-outline" size={22} color={colors.primary} />
               </View>
               <View style={styles.clinicInfo}>
                <Text style={[styles.clinicNameText, { color: colors.textPrimary }]}>Video Consultation Room</Text>
@@ -228,7 +234,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
           ) : (
             <View style={styles.clinicRow}>
               <View style={[styles.clinicIconBox, { backgroundColor: colors.primary + '15' }]}>
-                <Text style={styles.clinicEmoji}>🏥</Text>
+                <Ionicons name="medkit-outline" size={22} color={colors.primary} />
               </View>
               <View style={styles.clinicInfo}>
                 <Text style={[styles.clinicNameText, { color: colors.textPrimary }]}>

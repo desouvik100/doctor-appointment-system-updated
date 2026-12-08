@@ -120,7 +120,7 @@ export const getDoctorReviews = async (doctorId, params = {}) => {
 
 export const getAvailableSlots = async (doctorId, date, fallbackDoctor = null) => {
   const response = await apiClient.get(`/doctors/${doctorId}/available-slots`, {
-    params: { date },
+    params: { date, _t: Date.now() },
   });
   const data = response.data || {};
 
@@ -129,7 +129,9 @@ export const getAvailableSlots = async (doctorId, date, fallbackDoctor = null) =
     if (settings) {
       let bookedTimes = [];
       try {
-        const bookedRes = await apiClient.get(`/appointments/booked-times/${doctorId}/${date}`);
+        const bookedRes = await apiClient.get(`/appointments/booked-times/${doctorId}/${date}`, {
+          params: { _t: Date.now() },
+        });
         bookedTimes = Array.isArray(bookedRes?.data?.bookedTimes)
           ? bookedRes.data.bookedTimes
           : [];

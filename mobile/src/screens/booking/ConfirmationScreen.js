@@ -51,17 +51,26 @@ const ConfirmationScreen = ({ navigation, route })=>{
 
   const handleGoHome = () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
 
-  const handleViewAppointments = () =>
+  const handleViewAppointments = () => {
+    if (booking?.id) {
+      navigation.replace('AppointmentDetails', { appointmentId: booking.id });
+      return;
+    }
     navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Appointments' } }] });
+  };
 
   const docName = booking?.doctor?.name || 'Doctor';
   const cleanDocName = docName.startsWith('Dr.') ? docName : `Dr. ${docName}`;
 
   const details = [
-    { icon: '📅', label: 'Date & Time', value: `${formatDate(booking?.date)} · ${booking?.time || ''}` },
+    {
+      icon: '📅',
+      label: booking?.consultationWindow ? 'Date & Doctor Hours' : 'Date',
+      value: booking?.consultationWindow ? `${formatDate(booking?.date)} · ${booking.consultationWindow}` : formatDate(booking?.date),
+    },
     { icon: booking?.consultationType === 'online' ? '📹' : '🏥', label: 'Consultation Mode',
       value: booking?.consultationType === 'online' ? 'Online Video Call' : 'In-Clinic Physical Visit' },
-    ...(booking?.queueNumber ? [{ icon: '🎫', label: 'Queue Token', value: `#${booking.queueNumber}` }] : []),
+    ...(booking?.queueNumber ? [{ icon: '🎫', label: 'Your Queue Number', value: `#${booking.queueNumber}` }] : []),
     { icon: '👤', label: 'Patient Name', value: booking?.patient?.name || 'Patient' },
     { icon: '👨‍⚕️', label: 'Doctor Assigned', value: cleanDocName },
   ];
@@ -156,7 +165,7 @@ const ConfirmationScreen = ({ navigation, route })=>{
        </View>
         <TouchableOpacity style={styles.primaryBtn} onPress={handleViewAppointments} activeOpacity={0.85}>
           <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primaryBtnGradient}>
-            <Text style={styles.primaryBtnText}>Go to Appointments</Text>
+            <Text style={styles.primaryBtnText}>Track Live Queue</Text>
           </LinearGradient>
         </TouchableOpacity>
 

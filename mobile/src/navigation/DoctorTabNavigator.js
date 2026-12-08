@@ -1,4 +1,4 @@
-import RoleTabBar from '../components/layout/RoleTabBar';
+import { renderRoleTabBar } from '../components/layout/RoleTabBar';
 
 
 import React from 'react';
@@ -73,7 +73,7 @@ const ProfileStack = () => {
 
 const DoctorTabNavigator = () => {
   return (
-   <Tab.Navigator tabBar={RoleTabBar} screenOptions={{ headerShown: false }}>
+   <Tab.Navigator tabBar={renderRoleTabBar} screenOptions={{ headerShown: false }}>
      <Tab.Screen name="Dashboard" component={DoctorDashboardStack} />
       <Tab.Screen name="Appointments" component={AppointmentsStack} />
      <Tab.Screen name="Patients" component={PatientsStack} />

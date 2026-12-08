@@ -9,6 +9,7 @@ import {
   StatusBar, Animated, Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { spacing, borderRadius } from '../../theme/typography';
 
@@ -115,12 +116,34 @@ const WelcomeScreen = ({ navigation })=>{
         >
           <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>Create a free account</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.proLink} activeOpacity={0.7} onPress={() => navigation.navigate('DoctorLogin')}>
-          <Text style={styles.proLinkText}>
-            Are you a doctor or staff?{' '}
-            <Text style={[styles.proLinkHighlight, { color: colors.primary }]}>Open HealthSync Pro →</Text>
+        <View style={styles.proPortalSection}>
+          <Text style={[styles.proLinkText, { color: colors.textSecondary }]}>
+            HealthSync Pro — Doctor, Staff & Admin Login
           </Text>
-        </TouchableOpacity>
+          <View style={styles.proPortalRow}>
+            {[
+              { label: 'Doctor', screen: 'DoctorLogin', icon: 'medkit-outline' },
+              { label: 'Staff / Clinic', screen: 'StaffLogin', icon: 'people-outline' },
+              { label: 'Admin', screen: 'AdminLogin', icon: 'shield-checkmark-outline' },
+            ].map((item) => (
+              <TouchableOpacity
+                key={item.screen}
+                style={[
+                  styles.proChip,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.surfaceBorder,
+                  },
+                ]}
+                activeOpacity={0.75}
+                onPress={() => navigation.navigate(item.screen)}
+              >
+                <Ionicons name={item.icon} size={14} color={colors.primary} />
+                <Text style={[styles.proChipText, { color: colors.primary }]}>{item.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
 
       </Animated.View>
 
@@ -199,13 +222,28 @@ const styles = StyleSheet.create({
   secondaryBtn: {
     width: '100%', paddingVertical: 15, borderRadius: borderRadius.lg,
     borderWidth: 2, alignItems: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
   },
   secondaryBtnText: { fontSize: 16, fontWeight: '600' },
 
-  proLink: { paddingVertical: spacing.sm },
-  proLinkText: { fontSize: 13, color: '#9CA3AF', textAlign: 'center' },
-  proLinkHighlight: { fontWeight: '600' },
+  proPortalSection: { alignItems: 'center', width: '100%' },
+  proLinkText: { fontSize: 13, textAlign: 'center', marginBottom: spacing.sm },
+  proPortalRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  proChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+  },
+  proChipText: { fontSize: 12, fontWeight: '600' },
 });
 
 export default WelcomeScreen;

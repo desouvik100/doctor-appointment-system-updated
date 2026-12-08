@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { useNavigation } from '@react-navigation/native'
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { shadows } from '../theme/shadows';
 import { typography, spacing, borderRadius } from '../theme/typography';
@@ -35,13 +35,13 @@ const TAB_CONFIG = [
 ];
 
 const QUICK_ACTIONS = [
-  { id: 'Booking', label: 'Book Doctor', icon: '🩺', color: palette.mint, desc: 'Clinic appointments' },
-  { id: 'VideoConsult', label: 'Video Consult', icon: '🎥', color: palette.iris, desc: 'Virtual doctor online' },
-  { id: 'LabTests', label: 'Lab Tests', icon: '🧪', color: '#FF7675', desc: 'Home sample pickup' },
-  { id: 'Medicine', label: 'Medicines', icon: '💊', color: '#0984E3', desc: 'Express home delivery' },
-  { id: 'Records', label: 'Reports', icon: '📄', color: '#FDCB6E', desc: 'E-prescriptions & files' },
-  { id: 'Emergency', label: 'Emergency SOS', icon: '🚑', color: '#D63031', desc: '24/7 ambulance alert' },
-  { id: 'Wallet', label: 'Health Wallet', icon: '💰', color: '#27AE60', desc: 'Loyalty & balances' },
+  { id: 'Booking', label: 'Book Doctor', icon: 'medkit-outline', color: palette.mint, desc: 'Clinic appointments' },
+  { id: 'VideoConsult', label: 'Video Consult', icon: 'videocam-outline', color: palette.iris, desc: 'Virtual doctor online' },
+  { id: 'LabTests', label: 'Lab Tests', icon: 'flask-outline', color: '#FF7675', desc: 'Home sample pickup' },
+  { id: 'Medicine', label: 'Medicines', icon: 'medical-outline', color: '#0984E3', desc: 'Express home delivery' },
+  { id: 'Records', label: 'Reports', icon: 'document-text-outline', color: '#FDCB6E', desc: 'E-prescriptions & files' },
+  { id: 'Emergency', label: 'Emergency SOS', icon: 'warning-outline', color: '#D63031', desc: '24/7 ambulance alert' },
+  { id: 'Wallet', label: 'Health Wallet', icon: 'wallet-outline', color: '#27AE60', desc: 'Loyalty & balances' },
 ];
 
 const TabItem = ({ icon, label, focused, isCenter, colors, rotation }) => {
@@ -295,7 +295,7 @@ const BottomTabNavigator = ({ navigation: navProp }) => {
                   activeOpacity={0.8}
                 >
                   <View style={[styles.gridIconCircle, { backgroundColor: item.color + '15' }]}>
-                    <Text style={[styles.gridIcon, { color: item.color }]}>{item.icon}</Text>
+                    <Ionicons name={item.icon} size={20} color={item.color} />
                   </View>
                   <View style={styles.gridTextContainer}>
                     <Text style={[styles.gridLabel, { color: colors.textPrimary }]}>{item.label}</Text>

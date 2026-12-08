@@ -1,10 +1,12 @@
 
 
-const DEV_API_URL = 'https://doctor-appointment-system-updated.onrender.com/api';
+const DEV_API_URL = 'http://192.168.2.78:5005/api';
 
 const PROD_API_URL = 'https://doctor-appointment-system-updated.onrender.com/api';
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || PROD_API_URL).replace(/\/$/, ''); 
+export const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? DEV_API_URL : PROD_API_URL)
+).replace(/\/$/, '');
 
 export const API_TIMEOUT = 120000; 
 

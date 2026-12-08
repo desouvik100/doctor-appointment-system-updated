@@ -8,6 +8,12 @@ const { sendNewDoctorRegistrationAlert } = require('../services/adminEmailServic
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
 const { verifyClinicAccess, verifyDoctorAccess } = require('../middleware/clinicIsolation');
 const cacheService = require('../services/cacheService');
+const {
+  buildOccupiedAppointmentFilter,
+  normalizeTime24,
+  buildDoctorScheduleSlots,
+  getQueueSnapshot,
+} = require('../services/unifiedQueueService');
 let router = express.Router();
 
 
@@ -925,7 +931,7 @@ router.get('/:id/available-slots', async (req, res) => {
     }
 
     const doctor = await Doctor.findById(req.params.id)
-      .select('weeklySchedule specialDates blockedDays bookingControls consultationSettings consultationFee');
+      .select('weeklySchedule specialDates blockedDays bookingControls consultationSettings consultationDuration consultationFee');
 
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
@@ -941,165 +947,46 @@ router.get('/:id/available-slots', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid date format' });
     }
 
-    const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][requestedDate.getDay()];
-
-    const blockedDay = (doctor.blockedDays || []).find(bd => {
-      const bdDate = new Date(bd.date || bd);
-      return !Number.isNaN(bdDate.getTime()) && bdDate.toDateString() === requestedDate.toDateString();
-    });
-    if (blockedDay) {
-      return res.json({
-        success: true,
-        available: false,
-        reason: blockedDay.reason || 'Doctor unavailable on this date',
-        slots: []
-      });
-    }
-
-    const specialDate = doctor.specialDates?.find(sd => {
-      const sdDate = new Date(sd.date);
-      return sdDate.toDateString() === requestedDate.toDateString();
-    });
-
-    let daySchedule;
-    let isSpecialDate = false;
-
-    if (specialDate) {
-      isSpecialDate = true;
-      if (!specialDate.isAvailable) {
-        return res.json({
-          success: true,
-          available: false,
-          reason: specialDate.reason || 'Doctor not available on this date',
-          slots: []
-        });
-      }
-      daySchedule = { isAvailable: true, slots: specialDate.slots };
-    } else {
-      daySchedule = doctor.weeklySchedule?.[dayOfWeek];
-    }
-
-    if (daySchedule && daySchedule.isAvailable === false) {
-      return res.json({
-        success: true,
-        available: false,
-        reason: `Doctor not available on ${dayOfWeek}s`,
-        slots: []
-      });
-    }
-
     const Appointment = require('../models/Appointment');
-    const startOfDay = new Date(requestedDate);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(requestedDate);
-    endOfDay.setHours(23, 59, 59, 999);
-
-    const bookedAppointments = await Appointment.find({
-      doctorId: req.params.id,
-      date: { $gte: startOfDay, $lte: endOfDay },
-      status: { $in: ['pending', 'confirmed', 'in_progress'] }
-    }).select('time');
-
-    const normalizeTime24 = (raw) => {
-      if (!raw || typeof raw !== 'string') return '';
-      const trimmed = raw.trim();
-      const ampmMatch = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-      if (ampmMatch) {
-        let h = Number(ampmMatch[1]);
-        const m = ampmMatch[2];
-        const p = ampmMatch[3].toUpperCase();
-        if (p === 'AM') h = h === 12 ? 0 : h;
-        else h = h === 12 ? 12 : h + 12;
-        return `${String(h).padStart(2, '0')}:${m}`;
-      }
-      const h24 = trimmed.match(/^(\d{1,2}):(\d{2})$/);
-      return h24 ? `${String(Number(h24[1])).padStart(2, '0')}:${h24[2]}` : trimmed;
-    };
-
+    const modeFilter = consultationType && consultationType !== 'all' ? consultationType : null;
+    const occupiedFilter = buildOccupiedAppointmentFilter(req.params.id, requestedDate, modeFilter);
+    const bookedAppointments = await Appointment.find(occupiedFilter).select('time queueNumber tokenNumber');
     const bookedTimes = new Set(bookedAppointments.map(a => normalizeTime24(a.time)).filter(Boolean));
-    const settings = doctor.consultationSettings || {};
-    const defaultDuration = settings.slotDuration || 15;
-    const bufferTime = settings.bufferTime ?? 5;
 
-    const now = new Date();
-    const isToday = requestedDate.toDateString() === now.toDateString();
-    const nowMinutes = now.getHours() * 60 + now.getMinutes();
-
-    const slotMap = new Map();
-    const pushWindowSlots = (startTimeStr, endTimeStr, duration, slotType) => {
-      if (!startTimeStr || !endTimeStr) return;
-      const [startHour, startMin] = startTimeStr.split(':').map(Number);
-      const [endHour, endMin] = endTimeStr.split(':').map(Number);
-      if (Number.isNaN(startHour) || Number.isNaN(endHour)) return;
-
-      let currentTime = startHour * 60 + (startMin || 0);
-      const endTime = endHour * 60 + (endMin || 0);
-      const step = Math.max(5, Number(duration) || defaultDuration);
-
-      while (currentTime + step <= endTime) {
-        const hour = Math.floor(currentTime / 60);
-        const min = currentTime % 60;
-        const timeStr = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-        const isPast = isToday && currentTime <= nowMinutes + 5;
-        const isBooked = bookedTimes.has(timeStr);
-
-        if (slotMap.has(timeStr)) {
-          const existing = slotMap.get(timeStr);
-          if (existing.type !== slotType) {
-            existing.type = 'both';
-          }
-          existing.available = existing.available && !isPast && !isBooked;
-        } else {
-          slotMap.set(timeStr, {
-            time: timeStr,
-            type: slotType,
-            available: !isPast && !isBooked
-          });
-        }
-
-        currentTime += step + Number(bufferTime || 0);
-      }
-    };
-
-    const clinicEnabled = settings.inClinicConsultationEnabled !== false && !doctor.bookingControls?.clinicBookingPaused;
-    const virtualEnabled = settings.virtualConsultationEnabled !== false && !doctor.bookingControls?.onlineBookingPaused;
-
-    if (daySchedule?.slots && daySchedule.slots.length > 0) {
-      daySchedule.slots.forEach(slot => {
-        pushWindowSlots(slot.startTime, slot.endTime, defaultDuration, slot.type || 'both');
+    const rawSchedule = buildDoctorScheduleSlots(doctor, requestedDate, bookedTimes, modeFilter, 0);
+    if (!rawSchedule.available && rawSchedule.reason) {
+      return res.json({
+        success: true,
+        available: false,
+        reason: rawSchedule.reason,
+        slots: [],
       });
-    } else {
-      if (clinicEnabled) {
-        pushWindowSlots(
-          settings.inClinicStartTime || '09:00',
-          settings.inClinicEndTime || '19:00',
-          settings.inClinicSlotDuration || 30,
-          'in-clinic'
-        );
-      }
-      if (virtualEnabled) {
-        pushWindowSlots(
-          settings.virtualStartTime || '08:00',
-          settings.virtualEndTime || '20:00',
-          settings.virtualSlotDuration || 20,
-          'virtual'
-        );
-      }
     }
 
-    let slots = Array.from(slotMap.values()).sort((a, b) => a.time.localeCompare(b.time));
-    if (consultationType === 'online' || consultationType === 'virtual') {
-      slots = slots.filter(s => ['virtual', 'online', 'both'].includes(s.type));
-    } else if (consultationType === 'in_person' || consultationType === 'in-clinic' || consultationType === 'clinic') {
-      slots = slots.filter(s => ['in-clinic', 'clinic', 'both'].includes(s.type));
-    }
+    const matchedGridCount = rawSchedule.slots.filter(s => s.isBooked).length;
+    const unmatchedBookedCount = Math.max(0, bookedAppointments.length - matchedGridCount);
+    const schedule = buildDoctorScheduleSlots(doctor, requestedDate, bookedTimes, modeFilter, unmatchedBookedCount);
+    const queueSnapshot = await getQueueSnapshot(doctor, requestedDate, modeFilter);
 
     res.json({
       success: true,
-      available: slots.length > 0 || clinicEnabled || virtualEnabled,
-      isSpecialDate,
-      dayOfWeek,
-      slots,
+      available: queueSnapshot.available && (schedule.available || queueSnapshot.consultationWindows.length > 0),
+      unavailableReason: queueSnapshot.unavailableReason,
+      isSpecialDate: schedule.isSpecialDate,
+      dayOfWeek: schedule.dayOfWeek,
+      consultationWindows: queueSnapshot.consultationWindows,
+      windowLabel: queueSnapshot.windowLabel,
+      slots: schedule.slots,
+      queueSummary: {
+        currentQueueCount: queueSnapshot.currentQueueCount,
+        nextQueueNumber: queueSnapshot.nextQueueNumber,
+        runningQueueNumber: queueSnapshot.runningQueueNumber,
+        completedQueueNumbers: queueSnapshot.completedQueueNumbers,
+        waitingQueueNumbers: queueSnapshot.waitingQueueNumbers,
+        bookedQueueNumbers: queueSnapshot.bookedQueueNumbers,
+        maxSlots: queueSnapshot.maxSlots,
+        windowLabel: queueSnapshot.windowLabel,
+      },
       consultationFee: doctor.consultationFee,
       virtualFee: doctor.consultationSettings?.virtualConsultationFee || doctor.consultationFee,
       settings: doctor.consultationSettings

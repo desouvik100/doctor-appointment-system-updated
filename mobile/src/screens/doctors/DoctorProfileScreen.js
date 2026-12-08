@@ -20,6 +20,7 @@ import {
   Linking,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   FadeInDown,
   FadeInRight,
@@ -57,6 +58,8 @@ const DoctorProfileScreen = ({ navigation, route }) => {
 
   const [availableSlotsToday, setAvailableSlotsToday] = useState([]);
   const [availableSlotsTomorrow, setAvailableSlotsTomorrow] = useState([]);
+  const [todayQueueSummary, setTodayQueueSummary] = useState(null);
+  const [tomorrowQueueSummary, setTomorrowQueueSummary] = useState(null);
   const [slotsLoading, setSlotsLoading] = useState(false)
 
   const [reviewsList, setReviewsList] = useState([]);
@@ -155,9 +158,12 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         const tomorrowStr = formatDate(tomorrow);
         const fallbackDoc = doctorData || doctor;
 
-        const [todayRes, tomorrowRes] = await Promise.all([
+        const activeMode = route.params?.preferredMode || 'in_person';
+        const [todayRes, tomorrowRes, todayQRes, tomorrowQRes] = await Promise.all([
           doctorService.getAvailableSlots(id, todayStr, fallbackDoc).catch(() => null),
           doctorService.getAvailableSlots(id, tomorrowStr, fallbackDoc).catch(() => null),
+          apiClient.get(`/appointments/queue-info/${id}/${todayStr}`, { params: { consultationType: activeMode, fresh: 1, _t: Date.now() } }).catch(() => null),
+          apiClient.get(`/appointments/queue-info/${id}/${tomorrowStr}`, { params: { consultationType: activeMode, fresh: 1, _t: Date.now() } }).catch(() => null),
         ]);
 
         if (todayRes && todayRes.success && Array.isArray(todayRes.slots)) {
@@ -171,6 +177,9 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         } else {
           setAvailableSlotsTomorrow([]);
         }
+
+        setTodayQueueSummary(todayQRes?.data?.success ? todayQRes.data : (todayRes?.queueSummary || null));
+        setTomorrowQueueSummary(tomorrowQRes?.data?.success ? tomorrowQRes.data : (tomorrowRes?.queueSummary || null));
       } catch (err) {
         console.error('Failed to fetch available slots:', err);
       } finally {
@@ -293,52 +302,14 @@ const DoctorProfileScreen = ({ navigation, route }) => {
   const nextSlotText = getNextAvailableSlotInfo();
 
   const handleBookAppointment = () => {
-    const docId = doctorDetails._id || doctorDetails.id || doctorId || doctor?._id || doctor?.id
-    const clId = doctorDetails.clinicId?._id || doctorDetails.clinicId || null
-    navigation.navigate('AppointmentType', {
-     doctor: doctorDetails,
-      doctorId: docId,
-      clinicId: clId,
-    });
-  };
-
-  const handleSlotPress = (dateOffset, slotItem) => {
-    const slotTime = typeof slotItem === 'string' ? slotItem : slotItem?.time;
-    const slotType = typeof slotItem === 'object' ? slotItem?.type : null;
-    const today = new Date();
-    const targetDate = new Date(today);
-    if (dateOffset === 'tomorrow') {
-      targetDate.setDate(targetDate.getDate() + 1);
-    }
-    const dateStr = formatDate(targetDate);
     const docId = doctorDetails._id || doctorDetails.id || doctorId || doctor?._id || doctor?.id;
     const clId = doctorDetails.clinicId?._id || doctorDetails.clinicId || null;
-
-    const autoMode =
-      slotType === 'in-clinic' || slotType === 'clinic'
-        ? 'in_person'
-        : slotType === 'virtual' || slotType === 'online'
-          ? 'online'
-          : null;
-
-    if (autoMode) {
-      navigation.navigate('SlotSelection', {
-        doctor: doctorDetails,
-        doctorId: docId,
-        clinicId: clId,
-        consultationType: autoMode,
-        preselectedDate: dateStr,
-        preselectedTime: slotTime,
-      });
-      return;
-    }
-
-    navigation.navigate('AppointmentType', {
+    const preferredMode = route.params?.preferredMode || null;
+    navigation.navigate('SlotSelection', {
       doctor: doctorDetails,
       doctorId: docId,
       clinicId: clId,
-      preselectedDate: dateStr,
-      preselectedTime: slotTime,
+      ...(preferredMode ? { consultationType: preferredMode } : {}),
     });
   };
 
@@ -886,7 +857,9 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               },
             ]}
           >
-            <Text style={styles.modeEmoji}>🏥</Text>
+            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.primary + '16', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+              <Ionicons name="medkit-outline" size={20} color={colors.primary} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.modeTitle, { color: colors.textPrimary }]}>In-Clinic Visit</Text>
               <Text style={inClinicAvailable ? styles.modeStatusActive : styles.modeStatusInactive}>
@@ -920,7 +893,9 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               },
             ]}
           >
-            <Text style={styles.modeEmoji}>🎥</Text>
+            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: (colors.secondary || '#6C5CE7') + '16', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+              <Ionicons name="videocam-outline" size={20} color={colors.secondary || '#6C5CE7'} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.modeTitle, { color: colors.textPrimary }]}>Video Consult</Text>
               <Text style={virtualAvailable ? styles.modeStatusActive : styles.modeStatusInactive}>
@@ -933,58 +908,69 @@ const DoctorProfileScreen = ({ navigation, route }) => {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(150)} style={styles.availabilitySection}>
-          <Text style={[styles.sectionTitleLabel, {  color: colors.textPrimary }]}>Next Available Slots</Text>
+          <Text style={[styles.sectionTitleLabel, { color: colors.textPrimary }]}>Consultation Window & Live Queue</Text>
          {slotsLoading ? (
             <View style={styles.slotsLoader}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
           ) : (
            <View style={styles.timelineContainer}>
-
-              <View style={styles.timelineDay}>
-                <Text style={[styles.timelineDayLabel, {  color: colors.textPrimary }]}>Today</Text>
-                {availableSlotsToday.filter(s => s.available).length > 0 ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotsRow}>
-                    {availableSlotsToday.filter(s => s.available).slice(0, 6).map((slot, index) => (
-                      <TouchableOpacity
-                        key={`today-${index}`}
-                        onPress={() => handleSlotPress('today', slot)}
-                        style={[styles.slotPill, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '45', borderWidth: 1 }]}
-                      >
-                        <Text style={[styles.slotPillText, { color: colors.primary }]}>{formatSlotTime(slot.time)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                ) : (
-                  <Text style={[styles.noSlotsText, { color: colors.textMuted }]}>No open slots today</Text>
-                )}
-              </View>
-
-              <View style={styles.timelineDivider} />
-
-              <View style={styles.timelineDay}>
-                <Text style={[styles.timelineDayLabel, { color: colors.textPrimary }]}>Tomorrow</Text>
-                {availableSlotsTomorrow.filter(s => s.available).length > 0 ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotsRow}>
-                    {availableSlotsTomorrow.filter(s => s.available).slice(0, 6).map((slot, index) => (
-                      <TouchableOpacity
-                        key={`tomorrow-${index}`}
-                        onPress={() => handleSlotPress('tomorrow', slot)}
-                        style={[styles.slotPill, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '45', borderWidth: 1 }]}
-                      >
-                        <Text style={[styles.slotPillText, { color: colors.primary }]}>{formatSlotTime(slot.time)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                ) : (
-                  <Text style={[styles.noSlotsText, { color: colors.textMuted }]}>No open slots tomorrow</Text>
-                )}
-              </View>
+              {[
+                { label: 'Today', qData: todayQueueSummary, fallbackHasSlots: availableSlotsToday.length > 0 },
+                { label: 'Tomorrow', qData: tomorrowQueueSummary, fallbackHasSlots: availableSlotsTomorrow.length > 0 },
+              ].map((row, idx) => {
+                const defaultHours = `${formatSlotTime(doctorDetails.consultationSettings?.inClinicStartTime || '09:00')} – ${formatSlotTime(doctorDetails.consultationSettings?.inClinicEndTime || '19:00')}`;
+                const windowText = row.qData?.windowLabel || (row.qData?.available !== false || row.fallbackHasSlots ? defaultHours : null);
+                const isClosed = row.qData?.available === false && !row.fallbackHasSlots;
+                const runningNum = row.qData?.runningQueueNumber;
+                const completedList = Array.isArray(row.qData?.completedQueueNumbers) ? row.qData.completedQueueNumbers : [];
+                const nextNum = row.qData?.nextQueueNumber || 1;
+                return (
+                  <React.Fragment key={row.label}>
+                    {idx > 0 && <View style={styles.timelineDivider} />}
+                    <View style={styles.timelineDay}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <Text style={[styles.timelineDayLabel, { color: colors.textPrimary, marginBottom: 0 }]}>{row.label}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: isClosed ? colors.error + '16' : colors.primary + '16', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
+                          <Ionicons name="time-outline" size={13} color={isClosed ? colors.error : colors.primary} />
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: isClosed ? colors.error : colors.primary }}>
+                            {isClosed ? (row.qData?.unavailableReason || 'Closed') : (windowText || defaultHours)}
+                          </Text>
+                        </View>
+                      </View>
+                      {!isClosed && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                          <View style={{ backgroundColor: isDarkMode ? 'rgba(99,102,241,0.16)' : '#EEF2FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDarkMode ? '#A5B4FC' : '#4F46E5' }}>
+                              {runningNum ? `Running: Queue #${runningNum}` : 'Queue: Starting Soon'}
+                            </Text>
+                          </View>
+                          <View style={{ backgroundColor: colors.primary + '16', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.primary }}>
+                              Next Queue: #{nextNum}
+                            </Text>
+                          </View>
+                          {completedList.length > 0 && (
+                            <View style={{ backgroundColor: '#10B98118', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                              <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#059669' }}>
+                                Completed: {completedList.map(n => `#${n}`).join(', ')}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                      )}
+                    </View>
+                  </React.Fragment>
+                );
+              })}
             </View>
           )}
-          <Text style={[styles.timelineHint, { color: colors.textMuted }]}>
-            💡 Tap a time pill above to book that slot directly.
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
+            <Ionicons name="information-circle-outline" size={14} color={colors.primary} />
+            <Text style={[styles.timelineHint, { color: colors.textMuted, marginTop: 0 }]}>
+              Appointments are assigned strictly by live queue order during doctor hours.
+            </Text>
+          </View>
         </Animated.View>
 
         {highlightItems.length > 0 && (

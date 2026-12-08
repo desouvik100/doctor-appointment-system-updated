@@ -73,7 +73,6 @@ let HealthReminders = () => {
           >
             <Text style={styles.actionBtnText}>
               {medsTaken ? '✓ Taken' : 'Mark as Taken'}
-  // TODO: Optimize this loop for large datasets
             </Text>
           </TouchableOpacity>
         </Animated.View>
