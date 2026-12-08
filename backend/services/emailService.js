@@ -128,8 +128,9 @@ async function sendViaResend({ to, subject, html, text }) {
   const { Resend } = require('resend');
   const resend = new Resend(process.env.RESEND_API_KEY.trim());
 
-  const defaultResendFrom = 'HealthSync <onboarding@resend.dev>';
-  const configuredFrom = process.env.RESEND_FROM_EMAIL?.trim() || defaultResendFrom;
+  const fallbackTestFrom = 'HealthSync <onboarding@resend.dev>';
+  const defaultVerifiedFrom = 'HealthSync <no-reply@healthsyncpro.in>';
+  const configuredFrom = process.env.RESEND_FROM_EMAIL?.trim() || defaultVerifiedFrom;
 
   let response = await resend.emails.send({
     from: configuredFrom,
@@ -139,12 +140,12 @@ async function sendViaResend({ to, subject, html, text }) {
     text
   });
 
-  if (response.error && configuredFrom !== defaultResendFrom) {
+  if (response.error && configuredFrom !== fallbackTestFrom) {
     const errMsg = String(response.error.message || '').toLowerCase();
     if (errMsg.includes('domain') || errMsg.includes('verified')) {
-      console.warn(`⚠️ Resend custom sender failed (${response.error.message}); retrying with ${defaultResendFrom}`);
+      console.warn(`⚠️ Resend custom sender failed (${response.error.message}); retrying with ${fallbackTestFrom}`);
       response = await resend.emails.send({
-        from: defaultResendFrom,
+        from: fallbackTestFrom,
         to: [to],
         subject,
         html,
