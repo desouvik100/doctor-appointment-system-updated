@@ -78,7 +78,7 @@ function initializeTransporter() {
     console.warn('⚠️ Email credentials not configured');
     return null;
   }
-  return createGmailTransport(587);
+  return createGmailTransport(465);
 }
 
 transporter = initializeTransporter();
@@ -86,7 +86,7 @@ transporter = initializeTransporter();
 if (transporter) {
   transporter.verify()
     .then(() => {
-      console.log('✅ Email transporter ready (IPv4 port 587)');
+      console.log('✅ Email transporter ready (IPv4 port 465)');
       emailServiceReady = true;
       lastFailureCode = null;
       lastFailureProvider = null;
@@ -220,7 +220,7 @@ async function sendEmail({ to, subject, html, text }) {
   }
 
   if (hasGmail) {
-    for (const port of [587, 465]) {
+    for (const port of [465, 587]) {
       try {
         console.log(`📧 Attempting to send via Gmail SMTP IPv4 port ${port}...`);
         const smtpTransport = createGmailTransport(port);
