@@ -9,7 +9,6 @@ import {
   Pressable,
   Animated,
   Dimensions,
-  InteractionManager,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from '@expo/vector-icons/Ionicons';
@@ -55,7 +54,7 @@ const ActionCard = React.memo(({ action, variant, cols, isRecent, onPress }) => 
   }, [scale, opacity]);
 
   const handlePress = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
+    requestAnimationFrame(() => {
       onPress(action);
     });
   }, [action, onPress]);

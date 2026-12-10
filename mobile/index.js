@@ -1,3 +1,4 @@
+import './src/utils/reactNativeCompat';
 import 'react-native-gesture-handler';
 
 if (typeof global.TextEncoder === 'undefined') {

@@ -25,9 +25,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
-import { DicomViewer } from '../../components/imaging';
+import { DicomViewer, resolveImagingImageUrl } from '../../components/imaging';
 import { useUser } from '../../context/UserContext';
+import apiClient, { getAuthToken } from '../../services/api/apiClient';
 import { API_URL } from '../../config/env';
+import { TextInput } from 'react-native';
 
 const { width } = Dimensions.get('window');
 
@@ -43,13 +45,23 @@ const MedicalImagingScreen = ({ navigation })=>{
   const [selectedReport, setSelectedReport] = useState(null);
   const [filterType, setFilterType] = useState('all');
   const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadModalVisible, setUploadModalVisible] = useState(false);
+  const [uploadType, setUploadType] = useState('X-Ray');
+  const [uploadBodyPart, setUploadBodyPart] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const patientId = user?.id || user?._id;
+  const openUploadFlow = () => {
+    setUploadModalVisible(true);
+  };
+
   const handleUpload = async () => {
     try {
+      setUploadModalVisible(false);
 
       const picked = await DocumentPicker.getDocumentAsync({
         type: '*/*',
@@ -68,13 +80,15 @@ const MedicalImagingScreen = ({ navigation })=>{
 
       const dicomFiles = results.filter(file => {
         const ext = file.name?.toLowerCase().split('.').pop();
-        return ['dcm', 'dicom', 'dic'].includes(ext) || file.mimeType === 'application/dicom';
+        return ['dcm', 'dicom', 'dic', 'jpg', 'jpeg', 'png'].includes(ext) ||
+          file.mimeType === 'application/dicom' ||
+          file.mimeType?.startsWith('image/');
       });
 
       if (dicomFiles.length === 0) {
         Alert.alert(
-          'Invalid Files',
-          'Please select DICOM files (.dcm, .dicom). Other image formats are not supported for medical imaging.',
+          'Unsupported Files',
+          'Please select DICOM files (.dcm, .dicom) or scan images (.jpg, .png).',
           [{ text: 'OK' }]
         );
         return;
@@ -90,24 +104,26 @@ const MedicalImagingScreen = ({ navigation })=>{
           name: file.name || `dicom_${index}.dcm`,
         });
       });
-      formData.append('patientId', patientId);
+      if (patientId) formData.append('patientId', String(patientId));
+      formData.append('imagingType', uploadType || 'other');
+      if (uploadBodyPart.trim()) formData.append('bodyPart', uploadBodyPart.trim());
 
+      const token = user?.token || (await getAuthToken());
       const response = await fetch(`${API_BASE_URL}/imaging/upload`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${user?.token}`,
-          'Content-Type': 'multipart/form-data',
-        },
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
         body: formData,
       });
 
       const data = await response.json();
 
       if (data.success) {
+        setUploadBodyPart('');
+        await fetchReports();
         Alert.alert(
-          'Upload Successful',
-          `${dicomFiles.length} DICOM file(s) uploaded successfully. The images will be processed and available shortly.`,
-          [{ text: 'OK', onPress: () => fetchReports() }]
+          'Scan Saved',
+          `${dicomFiles.length} file(s) uploaded and linked to your profile. Your doctor can now view these scans directly in your patient profile.`,
+          [{ text: 'OK' }]
         );
       } else {
         throw new Error(data.message || 'Upload failed');
@@ -139,15 +155,11 @@ const MedicalImagingScreen = ({ navigation })=>{
    try {
       setDownloading(true);
 
-      let imageUrl;
-     if (selectedImage.fileUrl) {
-
-
-       const baseUrl = API_BASE_URL.replace('/api', '');
+      let imageUrl = resolveImagingImageUrl(selectedImage, { fallbackPatientId: patientId }) || '';
+      if (selectedImage.fileUrl) {
+        const baseUrl = API_BASE_URL.replace(/\/api\/?$/, '');
         imageUrl = `${baseUrl}${selectedImage.fileUrl}`;
-      } else if (selectedImage.url) {
-        imageUrl = selectedImage.url;
-      } else {
+      } else if (!imageUrl) {
         imageUrl = `${API_BASE_URL}/imaging/${selectedReport._id}/images/${selectedImage._id || encodeURIComponent(selectedImage.fileName)}`;
       }
 
@@ -230,13 +242,10 @@ const MedicalImagingScreen = ({ navigation })=>{
 
     try {
 
-      let imageUrl = '';
-      if (selectedImage.fileUrl) {
-        const baseUrl = API_BASE_URL.replace('/api', '');
-        imageUrl = `${baseUrl}${selectedImage.fileUrl}`;
-      } else if (selectedImage.url) {
-        imageUrl = selectedImage.url;
-      }
+      const imageUrl =
+        resolveImagingImageUrl(selectedImage, { fallbackPatientId: patientId }) ||
+        selectedImage.url ||
+        '';
 
       const shareContent = {
         title: `Medical Image - ${selectedReport.imagingType}`,
@@ -273,35 +282,51 @@ const MedicalImagingScreen = ({ navigation })=>{
   }, [patientId]);
 
   const fetchReports = async () => {
-
-    const demo = getDemoReports();
-    setReports(demo);
-    setLoading(false);
-
+    setLoadError('');
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
-
-      const response = await fetch(`${API_BASE_URL}/imaging/patient/${patientId}`, {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${user?.token || ''}`,
-        },
-       signal: controller.signal,
-      });
-      clearTimeout(timeout);
-
-     if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.reports?.length > 0) {
-          setReports(data.reports);
-        }
+      const response = await apiClient.get(`/imaging/patient/${patientId}`);
+      if (response.data?.success) {
+        setReports(response.data.reports || []);
+      } else {
+        setReports([]);
       }
-    } catch {
-
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to load imaging scans from server.');
+      setReports([]);
     } finally {
+      setLoading(false);
       setRefreshing(false);
     }
+  };
+
+  const handleDeleteReport = (report) => {
+    if (!report?._id) return;
+    Alert.alert(
+      'Delete Scan',
+      `Remove "${report.imagingType} - ${report.bodyPart}" from your records?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await apiClient.delete(`/imaging/${report._id}`);
+              if (res.data?.success) {
+                setImageViewerVisible(false);
+                setSelectedImage(null);
+                setSelectedReport(null);
+                fetchReports();
+              } else {
+                Alert.alert('Error', res.data?.message || 'Unable to delete scan');
+              }
+            } catch (e) {
+              Alert.alert('Error', e?.message || 'Unable to delete scan');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const getDemoReports = () => [
@@ -445,9 +470,19 @@ const MedicalImagingScreen = ({ navigation })=>{
     });
   };
 
-  const filteredReports = filterType === 'all'
-   ? reports
-    : reports.filter(r => r.imagingType === filterType);
+  const normalizedMatchesType = (reportType = '', filter = 'all') => {
+    if (filter === 'all') return true;
+    const norm = String(reportType).toLowerCase();
+    const tgt = String(filter).toLowerCase();
+    if (norm === tgt) return true;
+    if (tgt === 'x-ray' && (norm === 'xray' || norm === 'cr' || norm === 'dx')) return true;
+    if (tgt === 'ultrasound' && (norm === 'usg' || norm === 'us')) return true;
+    if (tgt === 'mri' && norm === 'mr') return true;
+    if (tgt === 'other' && (norm === 'dicom upload' || norm === 'ot')) return true;
+    return false;
+  };
+
+  const filteredReports = reports.filter(r => normalizedMatchesType(r.imagingType, filterType));
 
   const renderReportCard = ({ item }) => (
     <TouchableOpacity onPress={() => setSelectedReport(item)}>
@@ -512,7 +547,14 @@ const MedicalImagingScreen = ({ navigation })=>{
               <Text style={[styles.backEmoji, { color: colors.textPrimary }]}>←</Text>
             </TouchableOpacity>
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Report Details</Text>
-            <View style={styles.placeholder} />
+            {!selectedReport.isDicomStudy && !selectedReport.isLocked && (
+              <TouchableOpacity
+                onPress={() => handleDeleteReport(selectedReport)}
+                style={[styles.backButton, { backgroundColor: `${colors.error || '#EF4444'}20` }]}
+              >
+                <Text style={{ fontSize: 16 }}>🗑️</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
@@ -576,8 +618,9 @@ const MedicalImagingScreen = ({ navigation })=>{
                 <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Images ({selectedReport.images.length})</Text>
                 <View style={styles.imagesGrid}>
                   {selectedReport.images.map((img, index) => {
-
-                    const imageUrl = img.thumbnailUrl || img.url || (img.fileUrl ? `${API_BASE_URL.replace('/api', '')}${img.fileUrl}` : null);
+                    const imageUrl = resolveImagingImageUrl(img, {
+                      fallbackPatientId: selectedReport.patientId || patientId,
+                    });
 
                     return (
                       <TouchableOpacity
@@ -585,6 +628,7 @@ const MedicalImagingScreen = ({ navigation })=>{
                         style={styles.imageItem}
                         onPress={() => {
                           setSelectedImage(img);
+                          setSelectedImageIndex(index);
                           setImageViewerVisible(true);
                         }}
                       >
@@ -628,59 +672,47 @@ const MedicalImagingScreen = ({ navigation })=>{
   };
 
   const renderImageViewer = () => {
-    if (!selectedImage) return null;
+    if (!selectedImage || !selectedReport) return null;
 
-    const baseUrl = API_BASE_URL.replace('/api', '');
-
-   let imageUrl = selectedImage.thumbnailUrl || selectedImage.url;
-
-   if (!imageUrl && selectedImage.fileUrl) {
-
-
-      const fileUrlParts = selectedImage.fileUrl.split('/');
-      const filename = fileUrlParts.pop();
-      const patientIdFromPath = fileUrlParts.pop();
-
-      if (filename.toLowerCase().endsWith('.dcm') || filename.toLowerCase().endsWith('.dicom')) {
-        imageUrl = `${API_BASE_URL}/imaging/render/${patientIdFromPath}/${filename}`;
-      } else {
-        imageUrl = `${baseUrl}${selectedImage.fileUrl}`;
-
-      }
-    }
-
-    console.log('selectedImage:', JSON.stringify(selectedImage, null, 2));
-    console.log('Built imageUrl:', imageUrl);
+    const resolvedUrl = resolveImagingImageUrl(selectedImage, {
+      fallbackPatientId: selectedReport.patientId || patientId,
+    });
 
     const imageMetadata = {
       modality: selectedReport?.imagingType || 'IMG',
       bodyPart: selectedReport?.bodyPart || '',
-
       studyDate: selectedReport?.procedureDate || selectedReport?.createdAt,
-      patientName: user?.name || '',
-      patientId: patientId,
-      institutionName: 'HealthSync Medical',
-   };
+      patientName: selectedReport?.patientName || user?.name || '',
+      patientId: selectedReport?.patientId || patientId,
+      reportNumber: selectedReport?.reportNumber,
+      fileName: selectedImage?.fileName,
+      findings: selectedReport?.findings,
+      impression: selectedReport?.impression,
+      institutionName: selectedReport?.equipment || 'HealthSync Medical',
+      dicomMetadata: selectedImage?.dicomMetadata,
+    };
 
     return (
-
       <Modal
         visible={imageViewerVisible}
         animationType="fade"
         transparent={false}
-       onRequestClose={() => {
+        onRequestClose={() => {
           setImageViewerVisible(false);
           setSelectedImage(null);
         }}
       >
         <View style={styles.dicomViewerContainer}>
           <DicomViewer
-            imageUrl={imageUrl}
+            imageUrl={resolvedUrl}
+            images={selectedReport?.images || []}
+            initialIndex={selectedImageIndex}
             metadata={imageMetadata}
             onClose={() => {
               setImageViewerVisible(false);
               setSelectedImage(null);
             }}
+            onDelete={!selectedReport.isDicomStudy && !selectedReport.isLocked ? () => handleDeleteReport(selectedReport) : undefined}
             showToolbar={true}
             showMetadata={true}
           />
@@ -691,14 +723,14 @@ const MedicalImagingScreen = ({ navigation })=>{
               disabled={downloading}
             >
               <Text style={[styles.imageViewerButtonText, { color: colors.textInverse }]}>
-               {downloading ? '⏳ Downloading...' : '📥 Download'}
+                {downloading ? '⏳ Downloading...' : '📥 Download'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.imageViewerButtonSecondary} onPress={handleShare}>
               <Text style={styles.imageViewerButtonSecondaryText}>📤 Share</Text>
             </TouchableOpacity>
-         </View>
-       </View>
+          </View>
+        </View>
       </Modal>
     );
   };
@@ -722,7 +754,7 @@ const MedicalImagingScreen = ({ navigation })=>{
        </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Medical Imaging</Text>
        <TouchableOpacity
-          onPress={handleUpload}
+          onPress={openUploadFlow}
           style={[styles.uploadButton, { backgroundColor: colors.primary }]}
          disabled={uploading}
         >
@@ -777,17 +809,25 @@ const MedicalImagingScreen = ({ navigation })=>{
           <Text style={styles.emptyEmoji}>🩻</Text>
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Imaging Reports</Text>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-           {filterType === 'all'
-              ? "You don't have any imaging reports yet."
-              : `No ${filterType} reports found.`}
+            {loadError || (filterType === 'all'
+              ? "No saved DICOM scans yet. Upload .dcm files to share them directly with your doctor."
+              : `No ${filterType} reports found.`)}
           </Text>
           <TouchableOpacity
             style={[styles.uploadButtonLarge, { backgroundColor: colors.primary }]}
-            onPress={handleUpload}
+            onPress={openUploadFlow}
             disabled={uploading}
           >
             <Text style={[styles.uploadButtonText, { color: colors.textInverse }]}>
               {uploading ? '⏳ Uploading...' : '📤 Upload DICOM Files'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={{ marginTop: 14, paddingVertical: 8, paddingHorizontal: 14 }}
+            onPress={() => setReports(getDemoReports())}
+          >
+            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
+              Preview Sample Studies
             </Text>
           </TouchableOpacity>
         </View>
@@ -810,6 +850,61 @@ const MedicalImagingScreen = ({ navigation })=>{
       )}
       {renderReportDetail()}
       {renderImageViewer()}
+      <Modal
+        visible={uploadModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setUploadModalVisible(false)}
+      >
+        <View style={styles.uploadBackdrop}>
+          <View style={[styles.uploadSheet, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.uploadSheetTitle, { color: colors.textPrimary }]}>Upload DICOM / Medical Scan</Text>
+            <Text style={[styles.uploadSheetSub, { color: colors.textSecondary }]}>
+              Saved scans are automatically linked to your profile so your doctors can inspect them cleanly.
+            </Text>
+            <Text style={[styles.uploadLabel, { color: colors.textSecondary }]}>Scan Modality</Text>
+            <View style={styles.uploadChips}>
+              {['X-Ray', 'CT', 'MRI', 'Ultrasound', 'other'].map((t) => (
+                <TouchableOpacity
+                  key={t}
+                  style={[
+                    styles.uploadChip,
+                    { borderColor: colors.surfaceBorder },
+                    uploadType === t && { backgroundColor: `${colors.primary}20`, borderColor: colors.primary },
+                  ]}
+                  onPress={() => setUploadType(t)}
+                >
+                  <Text style={{ color: uploadType === t ? colors.primary : colors.textPrimary, fontSize: 13, fontWeight: '600' }}>
+                    {t === 'other' ? 'Auto / DICOM' : t}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={[styles.uploadLabel, { color: colors.textSecondary }]}>Body Part (optional)</Text>
+            <TextInput
+              style={[styles.uploadInput, { color: colors.textPrimary, borderColor: colors.surfaceBorder, backgroundColor: colors.background }]}
+              placeholder="e.g., Chest, Brain, Knee (auto-read from DICOM header)"
+              placeholderTextColor={colors.textMuted}
+              value={uploadBodyPart}
+              onChangeText={setUploadBodyPart}
+            />
+            <View style={styles.uploadActions}>
+              <TouchableOpacity
+                style={[styles.uploadCancelBtn, { borderColor: colors.surfaceBorder }]}
+                onPress={() => setUploadModalVisible(false)}
+              >
+                <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.uploadConfirmBtn, { backgroundColor: colors.primary }]}
+                onPress={handleUpload}
+              >
+                <Text style={{ color: colors.textInverse, fontWeight: '700' }}>Choose Files</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -901,6 +996,17 @@ const styles = StyleSheet.create({
   imageViewerButtonText: { ...typography.labelLarge, fontWeight: '600' },
   imageViewerButtonSecondary: { flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.2)', paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center' },
   imageViewerButtonSecondaryText: { ...typography.labelLarge, color: '#fff', fontWeight: '600' },
+  uploadBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  uploadSheet: { borderTopLeftRadius: borderRadius.xl, borderTopRightRadius: borderRadius.xl, padding: spacing.xl },
+  uploadSheetTitle: { ...typography.headlineSmall, marginBottom: spacing.xs },
+  uploadSheetSub: { ...typography.bodySmall, marginBottom: spacing.lg },
+  uploadLabel: { ...typography.labelMedium, marginBottom: spacing.xs, fontWeight: '600' },
+  uploadChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
+  uploadChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: borderRadius.full, borderWidth: 1 },
+  uploadInput: { borderWidth: 1, borderRadius: borderRadius.md, paddingHorizontal: 12, paddingVertical: 10, marginBottom: spacing.lg, fontSize: 14 },
+  uploadActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
+  uploadCancelBtn: { flex: 1, paddingVertical: 12, borderRadius: borderRadius.lg, borderWidth: 1, alignItems: 'center' },
+  uploadConfirmBtn: { flex: 1, paddingVertical: 12, borderRadius: borderRadius.lg, alignItems: 'center' },
 });
 
 export default MedicalImagingScreen;

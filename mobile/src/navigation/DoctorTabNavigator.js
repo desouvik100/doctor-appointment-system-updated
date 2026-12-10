@@ -46,7 +46,7 @@ const AppointmentsStack = () => {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="DoctorAppointmentsMain" component={DoctorAppointmentsScreen} />
       <Stack.Screen name="DoctorAppointmentDetail" component={DoctorAppointmentDetailScreen} />
-
+      <Stack.Screen name="DoctorPatientDetail" component={DoctorPatientDetailScreen} />
       <Stack.Screen name="DoctorCreatePrescription" component={DoctorCreatePrescriptionScreen} />
     </Stack.Navigator>
   );

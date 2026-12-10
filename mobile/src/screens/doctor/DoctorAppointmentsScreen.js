@@ -24,14 +24,33 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
   const [appointments, setAppointments] = useState([]);
   const [filter, setFilter] = useState('all');
 
-  let fetchAppointments = useCallback(async () => {
+  const fetchAppointments = useCallback(async () => {
     try {
       const response = await apiClient.get('/doctors/appointments');
-      setAppointments(response.data || []);
+      const data = response.data;
+      const list = Array.isArray(data) ? data : (data?.appointments || []);
+      setAppointments(list);
     } catch (error) {
       console.log('Error fetching appointments:', error.message);
+      setAppointments([]);
     }
   }, []);
+
+  const filteredAppointments = React.useMemo(() => {
+    const list = Array.isArray(appointments) ? appointments : [];
+    const todayStr = new Date().toDateString();
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    return list.filter((apt) => {
+      if (filter === 'today') return apt.date && new Date(apt.date).toDateString() === todayStr;
+      if (filter === 'upcoming') {
+        return apt.date && new Date(apt.date) >= startOfToday && !['completed', 'cancelled'].includes(apt.status?.toLowerCase());
+      }
+      if (filter === 'completed') return apt.status?.toLowerCase() === 'completed';
+      return true;
+    });
+  }, [appointments, filter]);
 
   useEffect(() => {
     fetchAppointments();
@@ -148,9 +167,9 @@ const DoctorAppointmentsScreen = ({ navigation })=>{
         <FilterButton label="Completed" value="completed" />
       </View>
       <FlatList
-        data={appointments}
+        data={filteredAppointments}
         renderItem={renderAppointment}
-       keyExtractor={(item) => item._id || item.id}
+       keyExtractor={(item, idx) => item._id || item.id || String(idx)}
 
         contentContainerStyle={styles.listContent}
        refreshControl={

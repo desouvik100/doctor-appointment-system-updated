@@ -28,11 +28,13 @@ const DoctorPatientsScreen = ({ navigation })=>{
 
   const fetchPatients = useCallback(async () => {
     try {
-      let response = await apiClient.get('/doctors/patients');
-      setPatients(response.data || []);
+      const response = await apiClient.get('/doctors/patients');
+      const data = response.data;
+      const list = Array.isArray(data) ? data : (data?.patients || []);
+      setPatients(list);
     } catch (error) {
-    // FIXME: proper error handling needed
       console.log('Error fetching patients:', error.message);
+      setPatients([]);
     }
   }, []);
 

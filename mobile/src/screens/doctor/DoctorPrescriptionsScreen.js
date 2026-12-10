@@ -15,6 +15,8 @@ import {
   ActivityIndicator,
   Alert,
   StatusBar,
+  Modal,
+  ScrollView,
 } from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
@@ -28,6 +30,7 @@ const DoctorPrescriptionsScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPrescription, setSelectedPrescription] = useState(null);
 
   const fetchPrescriptions = useCallback(async () => {
     if (!user?.id) return;
@@ -64,8 +67,8 @@ const DoctorPrescriptionsScreen = ({ navigation }) => {
 
   const renderPrescription = ({ item }) => (
     <TouchableOpacity
-      style={[styles.prescriptionCard, {  backgroundColor: colors.surface }]}
-      onPress={() => navigation.navigate('DoctorPrescriptionDetail', { prescriptionId: item._id })}
+      style={[styles.prescriptionCard, { backgroundColor: colors.surface }]}
+      onPress={() => setSelectedPrescription(item)}
     >
       <View style={styles.prescriptionHeader}>
         <View style={styles.patientInfo}>
@@ -157,6 +160,64 @@ const DoctorPrescriptionsScreen = ({ navigation }) => {
           </View>
         }
       />
+
+      <Modal
+        visible={!!selectedPrescription}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedPrescription(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Prescription Details</Text>
+              <TouchableOpacity onPress={() => setSelectedPrescription(null)} style={styles.modalCloseBtn}>
+                <Text style={[styles.modalCloseText, { color: colors.textPrimary }]}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            {selectedPrescription && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Text style={[styles.modalPatient, { color: colors.textPrimary }]}>
+                  {selectedPrescription.patient?.name || selectedPrescription.patientId?.name || 'Patient'}
+                </Text>
+                <Text style={[styles.modalMeta, { color: colors.textMuted }]}>
+                  Date: {formatDate(selectedPrescription.createdAt)}
+                </Text>
+                {selectedPrescription.diagnosis ? (
+                  <View style={styles.modalSection}>
+                    <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Diagnosis</Text>
+                    <Text style={[styles.modalBody, { color: colors.textPrimary }]}>{selectedPrescription.diagnosis}</Text>
+                  </View>
+                ) : null}
+                <View style={styles.modalSection}>
+                  <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>
+                    Medicines ({selectedPrescription.medicines?.length || 0})
+                  </Text>
+                  {(selectedPrescription.medicines || []).map((med, idx) => (
+                    <View key={idx} style={[styles.modalMedItem, { backgroundColor: colors.background }]}>
+                      <Text style={[styles.modalMedName, { color: colors.textPrimary }]}>
+                        💊 {med.name || med.medicineName}
+                      </Text>
+                      <Text style={[styles.modalMedMeta, { color: colors.textSecondary }]}>
+                        {[med.dosage, med.frequency, med.duration].filter(Boolean).join(' • ') || 'As directed'}
+                      </Text>
+                      {med.instructions ? (
+                        <Text style={[styles.modalMedNotes, { color: colors.textMuted }]}>{med.instructions}</Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+                {selectedPrescription.notes ? (
+                  <View style={styles.modalSection}>
+                    <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Notes</Text>
+                    <Text style={[styles.modalBody, { color: colors.textPrimary }]}>{selectedPrescription.notes}</Text>
+                  </View>
+                ) : null}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -192,6 +253,21 @@ const styles = StyleSheet.create({
   emptyText: { ...typography.bodyMedium, marginBottom: spacing.lg },
   createBtn: { backgroundColor: palette.iris, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: borderRadius.lg },
   createBtnText: { color: '#fff', fontWeight: '600', ...typography.bodyMedium },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'flex-end' },
+  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xl, maxHeight: '80%' },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
+  modalTitle: { ...typography.headlineSmall, fontWeight: '700' },
+  modalCloseBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.08)', alignItems: 'center', justifyContent: 'center' },
+  modalCloseText: { fontSize: 16, fontWeight: '700' },
+  modalPatient: { ...typography.titleMedium, fontWeight: '700' },
+  modalMeta: { ...typography.labelSmall, marginTop: 2, marginBottom: spacing.md },
+  modalSection: { marginBottom: spacing.md },
+  modalSectionTitle: { ...typography.labelMedium, fontWeight: '700', marginBottom: 6, textTransform: 'uppercase' },
+  modalBody: { ...typography.bodyMedium, lineHeight: 20 },
+  modalMedItem: { padding: spacing.md, borderRadius: borderRadius.md, marginBottom: spacing.xs },
+  modalMedName: { ...typography.bodyMedium, fontWeight: '600' },
+  modalMedMeta: { ...typography.labelSmall, marginTop: 2 },
+  modalMedNotes: { ...typography.labelSmall, marginTop: 4, fontStyle: 'italic' },
 });
 
 export default DoctorPrescriptionsScreen;

@@ -68,7 +68,9 @@ const DoctorQueueScreen = ({ navigation }) => {
     try {
       const today = getLocalDateString();
       const response = await apiClient.get(`/appointments/doctor/${doctorId}/queue?date=${today}&includeCompleted=true`);
-      const queueData = response.data || [];
+      const queueData = Array.isArray(response.data)
+        ? response.data
+        : (response.data?.queue || response.data?.appointments || []);
       const inProgress = queueData.find(a => a.status === 'in_progress');
       const completed = queueData
         .filter(a => a.status === 'completed')

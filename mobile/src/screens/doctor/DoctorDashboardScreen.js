@@ -207,6 +207,11 @@ const DoctorDashboardScreen = ({ navigation }) => {
           cols={3}
           showTitle={true}
           showBadge={false}
+          onActionPress={(action) => {
+            if (action?.screen) {
+              navigation.navigate(action.screen);
+            }
+          }}
         />
         <View style={styles.section}>
           <View style={styles.sectionHeader}>

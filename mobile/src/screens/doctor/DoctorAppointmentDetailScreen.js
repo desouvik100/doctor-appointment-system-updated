@@ -164,23 +164,40 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
           )}
         </View>
 
-        <TouchableOpacity
-          style={[styles.infoCard, { backgroundColor: colors.surface }]}
-          onPress={() => appointment.patient?._id && navigation.navigate('DoctorPatientDetail', { patientId: appointment.patient._id || appointment.userId })}
-        >
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>👤 Patient</Text>
-          <View style={styles.patientRow}>
-            {/* Performance: Consider memoizing this if it causes rerenders */}
-            <View style={styles.patientAvatar}>
-              <Text style={styles.patientAvatarText}>{appointment.patient?.name?.charAt(0) || 'P'}</Text>
-            </View>
-           <View style={styles.patientInfo}>
-              <Text style={[styles.patientName, { color: colors.textPrimary }]}>{appointment.patient?.name || 'Patient'}</Text>
-              <Text style={[styles.patientPhone, { color: colors.textSecondary }]}>{appointment.patient?.phone || 'N/A'}</Text>
-           </View>
-            <Text style={styles.chevron}>›</Text>
-          </View>
-        </TouchableOpacity>
+        {(() => {
+          const patientObj =
+            typeof appointment.userId === 'object' && appointment.userId
+              ? appointment.userId
+              : appointment.patient || null;
+          const targetPatientId =
+            patientObj?._id ||
+            (typeof appointment.userId === 'string' ? appointment.userId : null) ||
+            appointment.patientId ||
+            null;
+          const displayName = patientObj?.name || appointment.patientName || 'Patient';
+          const displayPhone = patientObj?.phone || appointment.patientPhone || 'N/A';
+
+          return (
+            <TouchableOpacity
+              style={[styles.infoCard, { backgroundColor: colors.surface }]}
+              onPress={() =>
+                targetPatientId && navigation.navigate('DoctorPatientDetail', { patientId: targetPatientId })
+              }
+            >
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>👤 Patient Profile & DICOM</Text>
+              <View style={styles.patientRow}>
+                <View style={styles.patientAvatar}>
+                  <Text style={styles.patientAvatarText}>{displayName.charAt(0) || 'P'}</Text>
+                </View>
+                <View style={styles.patientInfo}>
+                  <Text style={[styles.patientName, { color: colors.textPrimary }]}>{displayName}</Text>
+                  <Text style={[styles.patientPhone, { color: colors.textSecondary }]}>{displayPhone}</Text>
+                </View>
+                <Text style={styles.chevron}>›</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })()}
 
         {appointment.reason && (
           <View style={[styles.infoCard, { backgroundColor: colors.surface }]}>

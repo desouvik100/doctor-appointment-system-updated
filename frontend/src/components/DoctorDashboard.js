@@ -498,6 +498,18 @@ function DoctorDashboard({ doctor, onLogout }) {
                               <i className="fas fa-check-circle"></i>Complete
                             </button>
                           </div>
+                          {currentPatient.userId?._id && (
+                            <button
+                              onClick={() => {
+                                const p = currentPatient.userId;
+                                setSelectedImagingPatient({ _id: p._id, name: p.name, email: p.email, phone: p.phone });
+                                setActiveTab("imaging");
+                              }}
+                              className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-700 text-xs font-semibold transition-all"
+                            >
+                              <i className="fas fa-x-ray"></i>View Patient DICOM Scans
+                            </button>
+                          )}
                           <div className="grid grid-cols-2 gap-2">
                             <button onClick={() => updateAppointmentStatus(currentPatient._id, "confirmed")}
                               className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition-all">

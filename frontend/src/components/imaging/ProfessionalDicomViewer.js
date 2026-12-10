@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { API_BASE_URL } from '../../api/config';
 import './ProfessionalDicomViewer.css';
 
 // Window/Level presets
@@ -81,7 +82,12 @@ const Viewport = ({
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
   const currentImage = series?.images?.[currentSlice];
-  const imageUrl = currentImage?.imageUrl;
+  const rawImageUrl = currentImage?.renderUrl || currentImage?.imageUrl || currentImage?.thumbnailUrl;
+  const imageUrl = rawImageUrl
+    ? (/^https?:\/\//i.test(rawImageUrl)
+        ? rawImageUrl
+        : `${API_BASE_URL}${rawImageUrl.startsWith('/') ? rawImageUrl : `/${rawImageUrl}`}`)
+    : null;
   const totalSlices = series?.images?.length || 1;
 
   // Render image
