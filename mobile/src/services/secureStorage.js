@@ -14,14 +14,28 @@ export async function setGenericPassword(username, password, options = {}) {
 
 export async function getGenericPassword(usernameOptions = {}) {
   const key = normalizeKey(usernameOptions.service);
-  await AsyncStorage.removeItem(key);
-  const stored = await SecureStore.getItemAsync(key);
-  return stored ? JSON.parse(stored) : false;
+  try {
+    await AsyncStorage.removeItem(key);
+    const stored = await SecureStore.getItemAsync(key);
+    if (!stored) return false;
+    const parsed = JSON.parse(stored);
+    if (!parsed || typeof parsed.password !== 'string') {
+      await SecureStore.deleteItemAsync(key).catch(() => {});
+      return false;
+    }
+    return parsed;
+  } catch {
+    await SecureStore.deleteItemAsync(key).catch(() => {});
+    return false;
+  }
 }
 
 export async function resetGenericPassword(options = {}) {
   const key = normalizeKey(options.service);
-  await Promise.all([SecureStore.deleteItemAsync(key), AsyncStorage.removeItem(key)]);
+  await Promise.all([
+    SecureStore.deleteItemAsync(key).catch(() => {}),
+    AsyncStorage.removeItem(key).catch(() => {}),
+  ]);
   return true;
 }
 

@@ -2,7 +2,7 @@ import { palette } from '../../theme/palette';
 
 
 // Based on requirements from ticket #484
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -46,7 +46,14 @@ const RegisterScreen = ({ navigation })=>{
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState(null);
+  const authBusyRef = useRef(false);
+  const mountedRef = useRef(true);
   const { login } = useUser();
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const bgColors = isDarkMode
     ? [palette.night, palette.nightRaised, palette.nightCard]
@@ -106,50 +113,53 @@ const RegisterScreen = ({ navigation })=>{
   };
 
   const handleRegister = async () => {
-    if (!validateForm()) {
+    if (authBusyRef.current || !validateForm()) {
       return;
     }
 
+    authBusyRef.current = true;
     setLoading(true);
     try {
-
-      console.log('📧 Sending registration OTP to:', formData.email.trim().toLowerCase());
       await authService.sendRegistrationOTP(formData.email.trim().toLowerCase());
-
+      if (!mountedRef.current) return;
       navigation.navigate('OTPVerification', {
         email: formData.email.trim().toLowerCase(),
         phone: formData.phone.trim(),
         name: formData.name.trim(),
-       password: formData.password,
+        password: formData.password,
         isRegistration: true,
       });
     } catch (error) {
-      console.error('❌ Registration OTP error:', error);
-      const message = error.response?.data?.message || 'Failed to send verification code. Please try again.';
+      if (!mountedRef.current) return;
+      const message = error.response?.data?.message || error.message || 'Failed to send verification code. Please try again.';
       Alert.alert('Registration Failed', message);
     } finally {
-      setLoading(false);
+      authBusyRef.current = false;
+      if (mountedRef.current) setLoading(false);
     }
   };
 
   const handleGoogleSignUp = async () => {
+    if (authBusyRef.current) return;
+    authBusyRef.current = true;
     setSocialLoading('google');
-   try {
-      const { user, token, isNewUser } = await socialAuthService.signInWithGoogle();
-      await login(user, token);
-
+    try {
+      const { user, token, refreshToken, isNewUser } = await socialAuthService.signInWithGoogle();
+      await login(user, token, refreshToken);
+      if (!mountedRef.current) return;
       Alert.alert(
         isNewUser ? 'Welcome!' : 'Welcome Back!',
         isNewUser ? 'Your account has been created successfully.' : 'You have been signed in.',
-        [{ text: 'OK', onPress: () => navigation.replace('Main') }]
+        [{ text: 'OK', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] }) }]
       );
     } catch (error) {
-      if (error.message !== 'Sign in cancelled') {
-        Alert.alert('Google Sign-Up Failed', error.message || 'Unable to sign up with Google. Please try again.');
+      if (mountedRef.current && error?.code !== 'SIGN_IN_CANCELLED' && error?.message !== 'Sign in cancelled') {
+        Alert.alert('Google Sign-Up Failed', error?.message || 'Unable to sign up with Google. Please try again.');
       }
     } finally {
-      setSocialLoading(null);
-   }
+      authBusyRef.current = false;
+      if (mountedRef.current) setSocialLoading(null);
+    }
   };
 
   return (
@@ -276,7 +286,7 @@ const RegisterScreen = ({ navigation })=>{
                       }
                    ]}
                     onPress={s.onPress}
-                    disabled={socialLoading !== null}
+                    disabled={loading || socialLoading !== null}
                     activeOpacity={0.8}
                   >
                     {socialLoading === s.id ? (

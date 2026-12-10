@@ -1,10 +1,17 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import apiClient, { saveAuthToken, saveRefreshToken } from './api/apiClient';
+import apiClient from './api/apiClient';
 import { GOOGLE_WEB_CLIENT_ID } from '../config/env';
 import { isExpoGo } from '../utils/runtimeEnv';
 
-const USER_KEY = 'userData';
+const GOOGLE_CHOOSER_REQUIRED_KEY = 'hs_google_chooser_required';
+
+let googleConfigured = false;
+let inMemoryChooserRequired = false;
+let inFlightGoogleSignIn = null;
+
+const isValidGoogleClientId = (clientId) =>
+  typeof clientId === 'string' && clientId.trim().endsWith('.apps.googleusercontent.com');
 
 const getGoogleSignInModule = () => {
   if (isExpoGo()) {
@@ -17,7 +24,124 @@ const getGoogleSignInModule = () => {
   }
 };
 
-export const signInWithGoogle = async () => {
+export const markGoogleChooserRequired = async () => {
+  inMemoryChooserRequired = true;
+  try {
+    await AsyncStorage.setItem(GOOGLE_CHOOSER_REQUIRED_KEY, 'true');
+  } catch {
+    // Non-fatal: in-memory flag remains active for this session
+  }
+};
+
+const clearGoogleChooserRequired = async () => {
+  inMemoryChooserRequired = false;
+  try {
+    await AsyncStorage.removeItem(GOOGLE_CHOOSER_REQUIRED_KEY);
+  } catch {
+    // Non-fatal
+  }
+};
+
+const shouldForceAccountChooser = async (explicitForce) => {
+  if (explicitForce || inMemoryChooserRequired) return true;
+  try {
+    return (await AsyncStorage.getItem(GOOGLE_CHOOSER_REQUIRED_KEY)) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const safeResetGoogleClientSession = async (googleModule) => {
+  if (!googleModule?.GoogleSignin) return false;
+  try {
+    const hasPrev = googleModule.GoogleSignin.hasPreviousSignIn?.();
+    if (hasPrev !== false) {
+      await googleModule.GoogleSignin.signOut();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const configureGoogleSignIn = () => {
+  if (isExpoGo()) {
+    googleConfigured = false;
+    return false;
+  }
+
+  if (!isValidGoogleClientId(GOOGLE_WEB_CLIENT_ID)) {
+    googleConfigured = false;
+    console.warn('Google Sign-In disabled: invalid GOOGLE_WEB_CLIENT_ID configuration');
+    return false;
+  }
+
+  const googleModule = getGoogleSignInModule();
+  if (!googleModule?.GoogleSignin) {
+    googleConfigured = false;
+    return false;
+  }
+
+  try {
+    googleModule.GoogleSignin.configure({
+      webClientId: GOOGLE_WEB_CLIENT_ID.trim(),
+      scopes: ['email', 'profile'],
+      offlineAccess: false,
+    });
+    googleConfigured = true;
+    return true;
+  } catch (error) {
+    googleConfigured = false;
+    console.warn('Google Sign-In configuration failed:', error?.code || error?.name || 'CONFIG_ERROR');
+    return false;
+  }
+};
+
+const mapGoogleSdkError = (error, statusCodes) => {
+  const code = error?.code != null ? String(error.code) : '';
+  const msg = String(error?.message || '');
+
+  if (
+    code === String(statusCodes?.SIGN_IN_CANCELLED) ||
+    msg.toLowerCase().includes('cancel')
+  ) {
+    return Object.assign(new Error('Sign in cancelled'), { code: 'SIGN_IN_CANCELLED' });
+  }
+  if (code === String(statusCodes?.IN_PROGRESS)) {
+    return Object.assign(new Error('Google sign-in is already in progress. Please wait.'), {
+      code: 'IN_PROGRESS',
+    });
+  }
+  if (code === String(statusCodes?.PLAY_SERVICES_NOT_AVAILABLE)) {
+    return Object.assign(
+      new Error('Google Play Services is unavailable or outdated on this device. Please update Play Services or use email login.'),
+      { code: 'PLAY_SERVICES_NOT_AVAILABLE' }
+    );
+  }
+  if (code === '10' || msg.includes('DEVELOPER_ERROR')) {
+    return Object.assign(
+      new Error('Google OAuth configuration mismatch (DEVELOPER_ERROR). Verify package name and Android SHA-1/SHA-256 certificates.'),
+      { code: 'DEVELOPER_ERROR' }
+    );
+  }
+  if (code === '7' || msg.toLowerCase().includes('network error')) {
+    return Object.assign(
+      new Error('Network error while contacting Google. Check your internet connection and try again.'),
+      { code: 'NETWORK_ERROR' }
+    );
+  }
+  if (error?.statusCode === 0 || error?.code === 'NETWORK_ERROR' || error?.code === 'ECONNABORTED') {
+    return Object.assign(
+      new Error('Could not reach HealthSync server. Check your internet connection and try again.'),
+      { code: 'BACKEND_NETWORK_ERROR', statusCode: 0 }
+    );
+  }
+  return error instanceof Error
+    ? error
+    : new Error(msg || 'Google Sign-In failed. Please try again.');
+};
+
+const runGoogleSignInFlow = async ({ forceAccountChooser = false } = {}) => {
   const googleModule = getGoogleSignInModule();
   if (!googleModule?.GoogleSignin) {
     throw new Error(
@@ -25,120 +149,119 @@ export const signInWithGoogle = async () => {
     );
   }
 
+  if (!isValidGoogleClientId(GOOGLE_WEB_CLIENT_ID)) {
+    throw Object.assign(
+      new Error('Google OAuth is misconfigured for this build. Please contact support or use email login.'),
+      { code: 'INVALID_OAUTH_CONFIG' }
+    );
+  }
+
+  if (!googleConfigured && !configureGoogleSignIn()) {
+    throw Object.assign(
+      new Error('Unable to initialize Google Sign-In configuration.'),
+      { code: 'INVALID_OAUTH_CONFIG' }
+    );
+  }
+
   const { GoogleSignin, statusCodes } = googleModule;
 
   try {
-    console.log('🔵 Starting Google Sign-In...');
     if (Platform.OS === 'android') {
-      console.log('🔵 Checking Play Services...');
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      console.log('✅ Play Services available');
     }
 
-    let previousSession = null;
-    try {
-      previousSession = await GoogleSignin.signInSilently();
-    } catch {
-      previousSession = null;
-    }
+    const chooserRequired = await shouldForceAccountChooser(forceAccountChooser);
+    let signInResult = null;
 
-    const signInResult =
-      previousSession?.type === 'success' && previousSession?.data?.idToken
-        ? previousSession
-        : await GoogleSignin.signIn();
+    if (chooserRequired) {
+      // Clear cached native account so switching accounts always prompts the chooser.
+      await safeResetGoogleClientSession(googleModule);
+      signInResult = await GoogleSignin.signIn();
+    } else {
+      let silentResult = null;
+      try {
+        silentResult = await GoogleSignin.signInSilently();
+      } catch (silentError) {
+        const mappedSilent = mapGoogleSdkError(silentError, statusCodes);
+        if (mappedSilent.code === 'PLAY_SERVICES_NOT_AVAILABLE' || mappedSilent.code === 'DEVELOPER_ERROR') {
+          throw mappedSilent;
+        }
+        silentResult = null;
+      }
+
+      if (silentResult?.type === 'success' && silentResult?.data?.idToken) {
+        signInResult = silentResult;
+      } else {
+        if (silentResult?.type === 'success' && !silentResult?.data?.idToken) {
+          await safeResetGoogleClientSession(googleModule);
+        }
+        signInResult = await GoogleSignin.signIn();
+      }
+    }
 
     if (signInResult?.type !== 'success') {
       throw new Error('Sign in cancelled');
     }
 
-    const { user, idToken } = signInResult.data || {};
-    if (!idToken) {
+    const idToken = signInResult?.data?.idToken;
+    if (typeof idToken !== 'string' || !idToken.trim()) {
+      await safeResetGoogleClientSession(googleModule);
+      await markGoogleChooserRequired();
       throw new Error(
-        'Google did not return an ID token. Check the Android OAuth client configuration.'
+        'Google did not return an ID token. Please verify the OAuth client configuration and try again.'
       );
     }
-    console.log('✅ Google Sign-In successful:', user?.email);
 
-    const response = await apiClient.post('/auth/google-signin', { idToken });
-
-    const { token, refreshToken, user: userData } = response.data;
-    await saveAuthToken(token);
-    if (refreshToken) {
-      await saveRefreshToken(refreshToken);
+    let response;
+    try {
+      response = await apiClient.post('/auth/google-signin', { idToken });
+    } catch (backendErr) {
+      // Do not leave Google SDK signed into an account whose backend exchange failed.
+      await safeResetGoogleClientSession(googleModule);
+      await markGoogleChooserRequired();
+      throw backendErr;
     }
-    await AsyncStorage.setItem(USER_KEY, JSON.stringify(userData));
 
-    return { token, user: userData, isNewUser: response.data.isNewUser };
+    const { token, refreshToken, user: userData, isNewUser } = response?.data || {};
+    if (typeof token !== 'string' || !token || !userData || !(userData.id || userData._id)) {
+      await safeResetGoogleClientSession(googleModule);
+      await markGoogleChooserRequired();
+      throw new Error('Backend returned an incomplete session response. Please try again.');
+    }
+
+    await clearGoogleChooserRequired();
+    return {
+      token,
+      refreshToken: refreshToken || null,
+      user: userData,
+      isNewUser: Boolean(isNewUser),
+    };
   } catch (error) {
-    console.error('Google sign-in failed', error.code || error.name);
-    console.error('Error code:', error.code);
-    console.error('Error message:', error.message);
-
-    if (error.code) {
-      switch (error.code) {
-        case statusCodes?.SIGN_IN_CANCELLED:
-          throw new Error('Sign in cancelled');
-        case statusCodes?.IN_PROGRESS:
-          throw new Error('Sign in already in progress');
-        case statusCodes?.PLAY_SERVICES_NOT_AVAILABLE:
-          throw new Error('Google Play Services not available');
-        case '10':
-        case 10:
-          throw new Error(
-            'DEVELOPER_ERROR: Check SHA-1 fingerprint and package name in Google Cloud Console'
-          );
-        default:
-          throw new Error(error.message || 'Google Sign-In failed');
-      }
-    }
-
-    throw error;
+    throw mapGoogleSdkError(error, statusCodes);
   }
 };
 
-export const configureGoogleSignIn = () => {
-  if (isExpoGo()) {
-    console.log('ℹ️ Skipping native Google Sign-In config in Expo Go');
-    return;
-  }
-
-  const googleModule = getGoogleSignInModule();
-  if (!googleModule?.GoogleSignin) {
-    return;
-  }
-
-  try {
-    console.log('🔧 Configuring Google Sign-In with Web Client ID:', GOOGLE_WEB_CLIENT_ID);
-
-    googleModule.GoogleSignin.configure({
-      webClientId: GOOGLE_WEB_CLIENT_ID,
-      scopes: ['email', 'profile'],
-      offlineAccess: false,
+export const signInWithGoogle = (options = {}) => {
+  if (!inFlightGoogleSignIn) {
+    inFlightGoogleSignIn = runGoogleSignInFlow(options).finally(() => {
+      inFlightGoogleSignIn = null;
     });
-
-    console.log('✅ Google Sign-In configured successfully');
-  } catch (error) {
-    console.warn('Google Sign-In not available:', error.message);
   }
+  return inFlightGoogleSignIn;
 };
 
 export const signOutFromSocialProviders = async () => {
+  await markGoogleChooserRequired();
   const googleModule = getGoogleSignInModule();
-  if (googleModule?.GoogleSignin) {
-    try {
-      if (googleModule.GoogleSignin.hasPreviousSignIn?.()) {
-        await googleModule.GoogleSignin.signOut();
-      }
-    } catch {
-      // Ignore Google sign-out errors
-    }
+  if (!googleModule?.GoogleSignin) {
+    return true;
   }
-
-
+  return safeResetGoogleClientSession(googleModule);
 };
 
 export default {
   signInWithGoogle,
   configureGoogleSignIn,
   signOutFromSocialProviders,
+  markGoogleChooserRequired,
 };

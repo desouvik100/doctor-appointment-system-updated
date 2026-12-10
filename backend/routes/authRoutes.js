@@ -801,6 +801,7 @@ router.post('/doctor/verify-reset-otp', otpLimiter, async (req, res) => {
 const DEFAULT_GOOGLE_SIGNIN_CLIENT_IDS = [
   '850851668814-u5ush3p2ue4tt0jginltngstejv1im8c.apps.googleusercontent.com',
   '703204659246-q2jpikuoqkjsmsvbsrtfp3bcoush4h3r.apps.googleusercontent.com',
+  '703204659246-903fiib6d06eltj9qo7atppq816d0iok.apps.googleusercontent.com',
   '165217048978-tjpm8njugsfjaskboiietqm0pne1el43.apps.googleusercontent.com'
 ];
 

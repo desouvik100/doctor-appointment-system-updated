@@ -3,7 +3,7 @@
 import React from 'react';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createStackNavigator, CardStyleInterpolators } from '@react-navigation/stack';
-import { navigationRef } from './navigationRef';
+import { navigationRef, flushPendingNavigationReset } from './navigationRef';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
@@ -28,6 +28,7 @@ import DoctorSearchScreen from '../screens/doctors/DoctorSearchScreen';
 import AppointmentDetailsScreen from '../screens/appointments/AppointmentDetailsScreen';
 import RescheduleScreen from '../screens/appointments/RescheduleScreen';
 import VideoConsultScreen from '../screens/services/VideoConsultScreen';
+import VideoConsultationScreen from '../screens/appointments/VideoConsultationScreen';
 import LabTestsScreen from '../screens/services/LabTestsScreen';
 import LabTestPaymentScreen from '../screens/services/LabTestPaymentScreen';
 import LabTestConfirmationScreen from '../screens/services/LabTestConfirmationScreen';
@@ -61,6 +62,22 @@ import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 
 const Stack = createStackNavigator();
 
+const PUBLIC_ROUTES = new Set([
+  'Onboarding',
+  'Welcome',
+  'RoleSelection',
+  'Login',
+  'Register',
+  'OTPVerification',
+  'ForgotPassword',
+  'AccountFlow',
+  'VerifyOTP',
+  'ResetPassword',
+  'DoctorLogin',
+  'StaffLogin',
+  'AdminLogin',
+]);
+
 const AppContent = () => {
   const { isLoggedIn } = useUser();
   const { colors, isDarkMode } = useTheme();
@@ -81,6 +98,15 @@ const AppContent = () => {
     checkOnboarding();
   }, []);
 
+  React.useEffect(() => {
+    if (!onboardingLoading && !isLoggedIn && navigationRef.isReady()) {
+      const currentRoute = navigationRef.getCurrentRoute()?.name;
+      if (currentRoute && !PUBLIC_ROUTES.has(currentRoute)) {
+        navigationRef.reset({ index: 0, routes: [{ name: 'Welcome' }] });
+      }
+    }
+  }, [isLoggedIn, onboardingLoading]);
+
   if (onboardingLoading) {
     return null;  
   }
@@ -97,6 +123,7 @@ const AppContent = () => {
   return (
     <NavigationContainer
       ref={navigationRef}
+      onReady={flushPendingNavigationReset}
       theme={{
         ...baseTheme,
         dark: isDarkMode,
@@ -145,6 +172,7 @@ const AppContent = () => {
         <Stack.Screen name="AppointmentDetails" component={AppointmentDetailsScreen} />
         <Stack.Screen name="Reschedule" component={RescheduleScreen} />
         <Stack.Screen name="VideoConsult" component={VideoConsultScreen} />
+        <Stack.Screen name="VideoCall" component={VideoConsultationScreen} />
         <Stack.Screen name="LabTests" component={LabTestsScreen} />
         <Stack.Screen name="LabTestPayment" component={LabTestPaymentScreen} />
         <Stack.Screen name="LabTestConfirmation" component={LabTestConfirmationScreen} />

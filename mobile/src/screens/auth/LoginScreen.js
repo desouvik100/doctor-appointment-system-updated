@@ -109,83 +109,117 @@ const LoginScreen = ({ navigation }) => {
   const [showSuccessAnimation, setShowSuccessAnimation]   = useState(false);
   const [loggedInUser, setLoggedInUser]                   = useState(null);
   const [isEmailLogin, setIsEmailLogin]                   = useState(false);
+  const authBusyRef = useRef(false);
+  const mountedRef = useRef(true);
   const { login } = useUser();
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     biometricService.isBiometricAvailable().then(({ available, biometryName }) => {
+      if (!mountedRef.current) return;
       setBiometricAvailable(available);
       setBiometricType(biometryName);
-      if (available) biometricService.hasStoredCredentials().then(setHasStoredCredentials);
+      if (available) {
+        biometricService.hasStoredCredentials().then((hasCreds) => {
+          if (mountedRef.current) setHasStoredCredentials(hasCreds);
+        });
+      }
     });
   }, []);
 
   const clearError = () => setErrorMsg('');
 
   const handleLogin = async () => {
+    if (authBusyRef.current) return;
     clearError();
     if (!email.trim() || !password) { setErrorMsg('Please enter your email and password.'); return; }
+    authBusyRef.current = true;
     setLoading(true);
     try {
-      const { user, token } = await authService.login({ email: email.trim().toLowerCase(), password });
-      await login(user, token);
+      const { user, token, refreshToken } = await authService.login({ email: email.trim().toLowerCase(), password });
+      await login(user, token, refreshToken);
       const userId = user?.id || user?._id;
-     if (userId) NotificationService.registerDeviceAfterLogin(userId).catch(err => console.warn('Device registration failed:', err.message));
+      if (userId) NotificationService.registerDeviceAfterLogin(userId).catch(() => {});
+      if (!mountedRef.current) return;
       setLoggedInUser(user);
       setIsEmailLogin(true);
       setShowSuccessAnimation(true);
     } catch (error) {
+      if (!mountedRef.current) return;
       let msg = 'Login failed. Please check your credentials.';
-      if (error.statusCode === 0 || error.code === 'ERR_NETWORK') {
+      if (error.statusCode === 0 || error.code === 'ERR_NETWORK' || error.code === 'NETWORK_ERROR') {
         msg = 'Network error. Please check your internet connection.';
       } else if (error.statusCode === 401 || error.statusCode === 400) {
         msg = 'Invalid email or password. Please try again.';
-     } else if (error.message) {
+      } else if (error.message) {
         msg = error.message;
       }
       setErrorMsg(msg);
     } finally {
-      setLoading(false);
+      authBusyRef.current = false;
+      if (mountedRef.current) setLoading(false);
     }
   };
 
   const handleAnimationComplete = () => {
     setShowSuccessAnimation(false);
     if (isEmailLogin && biometricAvailable && !hasStoredCredentials && email && password) {
-      biometricService.enableBiometricLogin(email.trim().toLowerCase(), password).catch(err => console.warn('Biometric setup failed:', err.message));
-   }
-    navigation.replace('Main');
+      biometricService.enableBiometricLogin(email.trim().toLowerCase(), password).catch(() => {});
+    }
+    navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
     setIsEmailLogin(false);
   };
 
   const handleBiometricLogin = async () => {
+    if (authBusyRef.current) return;
+    authBusyRef.current = true;
+    setLoading(true);
+    clearError();
     try {
       const credentials = await biometricService.biometricLogin();
-      const { user, token } = await authService.login({ email: credentials.email, password: credentials.password });
-      await login(user, token);
+      const { user, token, refreshToken } = await authService.login({ email: credentials.email, password: credentials.password });
+      await login(user, token, refreshToken);
       const userId = user?.id || user?._id;
-      if (userId) NotificationService.registerDeviceAfterLogin(userId).catch(err => console.warn('Device registration failed:', err.message));
+      if (userId) NotificationService.registerDeviceAfterLogin(userId).catch(() => {});
+      if (!mountedRef.current) return;
       setLoggedInUser(user);
       setShowSuccessAnimation(true);
     } catch {
-      setErrorMsg('Biometric login failed. Please use your password.');
+      if (mountedRef.current) {
+        setErrorMsg('Biometric login failed. Please use your password.');
+      }
+    } finally {
+      authBusyRef.current = false;
+      if (mountedRef.current) setLoading(false);
     }
   };
 
   const handleSocial = async (provider) => {
+    if (authBusyRef.current) return;
+    authBusyRef.current = true;
     setSocialLoading(provider);
     clearError();
     try {
-      const fn = socialAuthService.signInWithGoogle;
-      const { user, token } = await fn();
-      await login(user, token);
+      const { user, token, refreshToken } = await socialAuthService.signInWithGoogle();
+      await login(user, token, refreshToken);
       const userId = user?.id || user?._id;
-      if (userId) NotificationService.registerDeviceAfterLogin(userId).catch(err => console.warn('Device registration failed:', err.message));
+      if (userId) NotificationService.registerDeviceAfterLogin(userId).catch(() => {});
+      if (!mountedRef.current) return;
       setLoggedInUser(user);
       setShowSuccessAnimation(true);
     } catch (error) {
-      if (error.message !== 'Sign in cancelled') setErrorMsg(error.message || `${provider} sign-in failed.`);
+      if (mountedRef.current && error?.code !== 'SIGN_IN_CANCELLED' && error?.message !== 'Sign in cancelled') {
+        setErrorMsg(error?.message || `${provider} sign-in failed.`);
+      }
     } finally {
-      setSocialLoading(null);
+      authBusyRef.current = false;
+      if (mountedRef.current) setSocialLoading(null);
     }
   };
 
@@ -265,9 +299,9 @@ const LoginScreen = ({ navigation }) => {
               <Text style={[styles.forgotText, { color: colors.primary }]}>Forgot password?</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.signInBtn, loading && styles.signInBtnDisabled]}
+              style={[styles.signInBtn, (loading || socialLoading !== null) && styles.signInBtnDisabled]}
               onPress={handleLogin}
-              disabled={loading}
+              disabled={loading || socialLoading !== null}
               activeOpacity={0.85}
             >
               <LinearGradient colors={loading ? [colors.primaryLight, colors.primaryLight] : (colors.primaryGradient || colors.gradientPrimary || [palette.mint, palette.teal])} style={styles.signInGradient}>
@@ -278,7 +312,11 @@ const LoginScreen = ({ navigation }) => {
               </LinearGradient>
             </TouchableOpacity>
             {biometricAvailable && hasStoredCredentials ? (
-              <TouchableOpacity style={[styles.biometricBtn, { borderColor: colors.primaryLight, backgroundColor: colors.surface }]} onPress={handleBiometricLogin}>
+              <TouchableOpacity
+                style={[styles.biometricBtn, { borderColor: colors.primaryLight, backgroundColor: colors.surface }]}
+                onPress={handleBiometricLogin}
+                disabled={loading || socialLoading !== null}
+              >
                 <Text style={styles.biometricIcon}>{biometricType === 'Face ID' ? '👤' : '👆'}</Text>
                 <Text style={[styles.biometricText, { color: colors.primary }]}>Sign in with {biometricType}</Text>
               </TouchableOpacity>
@@ -303,7 +341,7 @@ const LoginScreen = ({ navigation }) => {
                    }
                   ]}
                   onPress={() => handleSocial(s.id)}
-                  disabled={socialLoading !== null}
+                  disabled={loading || socialLoading !== null}
                   activeOpacity={0.8}
                 >
                  {socialLoading === s.id ? (

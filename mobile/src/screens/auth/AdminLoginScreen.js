@@ -68,9 +68,9 @@ const AdminLoginScreen = ({ navigation })=>{
   }, []);
 
   const handleLogin = async () => {
+    if (loading) return;
     if (!email.trim() || !password) {
       Alert.alert('Error', 'Please enter email and password');
-  // TODO: add error boundary here
       return;
     }
 
@@ -80,35 +80,21 @@ const AdminLoginScreen = ({ navigation })=>{
       email: email.trim().toLowerCase(),
       password,
     };
-    console.log('🔵 [ADMIN LOGIN] PAYLOAD:', { email: payload.email, password: '***' });
-    console.log('🔵 [ADMIN LOGIN] ENDPOINT: /auth/admin/login');
 
     try {
-
-      const { user, token } = await adminLogin(payload);
-
-      console.log('✅ [ADMIN LOGIN] SUCCESS');
-      console.log('✅ [ADMIN LOGIN] TOKEN RECEIVED:', token ? 'YES' : 'NO');
-      console.log('✅ [ADMIN LOGIN] USER:', user?.email, user?.role);
-
-      await login(user, token);
-      navigation.replace('Main');
+      const { user, token, refreshToken } = await adminLogin(payload);
+      await login(user, token, refreshToken);
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
     } catch (error) {
-
-      console.log('❌ [ADMIN LOGIN] ERROR STATUS:', error.statusCode);
-      console.log('❌ [ADMIN LOGIN] ERROR MESSAGE:', error.message);
-      console.log('❌ [ADMIN LOGIN] ERROR CODE:', error.code);
-      console.log('❌ [ADMIN LOGIN] FULL ERROR:', JSON.stringify(error, null, 2));
-
       let message = 'Login failed. Please check your credentials.';
       let title = 'Login Failed';
 
       if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
         title = 'Server Starting Up';
         message = 'The server is waking up (free tier hosting). Please wait 30-60 seconds and try again.';
-     } else if (error.code === 'ERR_NETWORK' || error.statusCode === 0) {
+      } else if (error.code === 'ERR_NETWORK' || error.statusCode === 0) {
         title = 'Connection Error';
-       message = 'Cannot connect to server. The server may be starting up. Please wait a moment and try again.';
+        message = 'Cannot connect to server. The server may be starting up. Please wait a moment and try again.';
       } else if (error.statusCode === 400) {
         message = error.message || 'Invalid admin credentials. Please check your email and password.';
       } else if (error.statusCode === 403) {
@@ -121,8 +107,8 @@ const AdminLoginScreen = ({ navigation })=>{
         { text: 'OK' },
         {
           text: 'Retry',
-          onPress: () => setTimeout(handleLogin, 1000)
-       }
+          onPress: () => setTimeout(handleLogin, 1000),
+        },
       ]);
     } finally {
       setLoading(false);

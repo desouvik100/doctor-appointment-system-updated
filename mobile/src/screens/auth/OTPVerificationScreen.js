@@ -112,20 +112,20 @@ const OTPVerificationScreen = ({ navigation, route })=>{
         });
 
         if (response.user && response.token) {
-          await login(response.user, response.token);
+          await login(response.user, response.token, response.refreshToken);
           Alert.alert(
             'Welcome!',
             'Your account has been created successfully.',
-            [{ text: 'OK', onPress: () => navigation.replace('Main') }]
+            [{ text: 'OK', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] }) }]
           );
         }
       } else {
 
-        const { user, token } = await authService.verifyOTP(phone, otpString);
+        const { user, token, refreshToken } = await authService.verifyOTP(phone, otpString);
 
         if (user && token) {
-          await login(user, token);
-          navigation.replace('Main');
+          await login(user, token, refreshToken);
+          navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
         } else {
           Alert.alert('Success', 'Phone number verified successfully!', [
             { text: 'OK', onPress: () => navigation.navigate('Login') }

@@ -2,6 +2,7 @@
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const Appointment = require('../models/Appointment');
+const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
 const { 
   USE_RAZORPAY_PAYMENTS,
   RAZORPAY_KEY_ID, 
@@ -39,20 +40,16 @@ class RazorpayService {
     this.useRazorpay = isRazorpayEnabled;
   }
   calculatePaymentBreakdown(consultationFee) {
-    const baseAmount = parseFloat(consultationFee);
-    const gstAmount = Math.round((baseAmount * this.gstPercentage) / 100);
-    const platformFeeAmount = Math.round((baseAmount * this.platformFeePercentage) / 100);
-    const totalAmount = baseAmount + gstAmount + platformFeeAmount;
+    const amounts = calculateAuthoritativeAmounts(consultationFee, {
+      platformRate: this.platformFeePercentage,
+      gstRate: this.gstPercentage
+    });
 
     return {
-      consultationFee: baseAmount,
-      gst: gstAmount,
-      platformFee: platformFeeAmount,
-      total: totalAmount,
-      totalInPaise: totalAmount * 100, 
+      ...amounts,
       currency: this.currency
     };
-  }
+  }
   async createOrder(appointmentId, userId, couponCode = null) {
     if (!this.useRazorpay) {
       return {
@@ -66,7 +63,7 @@ class RazorpayService {
       console.log('🔍 createOrder called with:', { appointmentId, userId, couponCode });
       
       const appointment = await Appointment.findById(appointmentId)
-        .populate('doctorId', 'name consultationFee')
+        .populate('doctorId', 'name consultationFee consultationSettings')
         .populate('userId', 'name email phone');
 
       if (!appointment) {
@@ -83,9 +80,31 @@ class RazorpayService {
       if (appointment.userId._id.toString() !== userId) {
        throw new Error('Unauthorized access to appointment');
       }
-      const consultationFee = appointment.doctorId?.consultationFee || 500;
-      if (consultationFee < 1) {
-       throw new Error('Invalid consultation fee');
+      const feeResult = resolveDoctorConsultationFee(appointment.doctorId, appointment.consultationType);
+      if (!feeResult.valid) {
+        throw new Error('Doctor consultation fee is invalid or unavailable');
+      }
+      const consultationFee = feeResult.amount;
+      if (consultationFee === 0) {
+        appointment.paymentStatus = 'not_required';
+        appointment.status = 'confirmed';
+        appointment.payment = {
+          ...(appointment.payment || {}),
+          consultationFee: 0,
+          gst: 0,
+          platformFee: 0,
+          totalAmount: 0,
+          paymentStatus: 'not_required'
+        };
+        await appointment.save();
+        return {
+          freeConsultation: true,
+          testMode: true,
+          message: 'Free consultation confirmed without payment',
+          appointmentId,
+          amount: 0,
+          currency: this.currency
+        };
       }
 
       const paymentBreakdown = this.calculatePaymentBreakdown(consultationFee);

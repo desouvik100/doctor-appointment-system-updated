@@ -11,6 +11,7 @@ import { typography, spacing, borderRadius } from '../../theme/typography';
 import shadows from '../../theme/shadows';
 import Avatar from '../../components/common/Avatar';
 import doctorService from '../../services/api/doctorService';
+import { resolveDoctorFee, calculateFeeBreakdown, formatFeeAmount } from '../../utils/doctorFee';
 
 const ConfirmDetailsScreen = ({ navigation, route }) => {
   const { colors, isDarkMode } = useTheme();
@@ -77,14 +78,20 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
     );
   }
 
-  const consultationFee = Number(
-    pendingBooking?.consultationFee ??
-      (consultationType === 'online'
-        ? activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500
-        : activeDoc?.consultationFee || activeDoc?.fee || 500)
+  const resolvedFee = resolveDoctorFee(activeDoc, consultationType);
+  const feeBreakdown = calculateFeeBreakdown(
+    pendingBooking?.consultationFee ?? resolvedFee.amount
   );
-  const platformFee = Number(pendingBooking?.platformFee ?? Math.round(consultationFee * 0.05));
-  const totalPayable = Number(pendingBooking?.amount ?? (consultationFee + platformFee));
+  const feeAvailable = feeBreakdown.valid;
+  const consultationFee = feeBreakdown.consultationFee ?? 0;
+  const platformFee =
+    pendingBooking?.platformFee !== undefined && pendingBooking?.platformFee !== null
+      ? Number(pendingBooking.platformFee)
+      : feeBreakdown.platformFee;
+  const totalPayable =
+    pendingBooking?.amount !== undefined && pendingBooking?.amount !== null
+      ? Number(pendingBooking.amount)
+      : consultationFee + platformFee;
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
@@ -252,19 +259,25 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
 
           <View style={styles.pricingItemRow}>
             <Text style={[styles.pricingLabelText, { color: colors.textSecondary }]}>Doctor Consultation Fee</Text>
-            <Text style={[styles.pricingValueText, { color: colors.textPrimary }]}>₹{consultationFee}</Text>
+            <Text style={[styles.pricingValueText, { color: colors.textPrimary }]}>
+              {feeAvailable ? formatFeeAmount(consultationFee) : 'Fee unavailable'}
+            </Text>
           </View>
 
           <View style={styles.pricingItemRow}>
             <Text style={[styles.pricingLabelText, { color: colors.textSecondary }]}>Booking & Platform Fee</Text>
-            <Text style={[styles.pricingValueText, { color: colors.textPrimary }]}>₹{platformFee}</Text>
+            <Text style={[styles.pricingValueText, { color: colors.textPrimary }]}>
+              {feeAvailable ? (platformFee === 0 ? '₹0' : formatFeeAmount(platformFee)) : '—'}
+            </Text>
           </View>
 
           <View style={[styles.pricingDivider, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : colors.divider || '#E5E7EB' }]} />
 
           <View style={styles.pricingTotalRow}>
             <Text style={[styles.totalLabelText, { color: colors.textPrimary }]}>Total Payable Amount</Text>
-            <Text style={[styles.totalValueText, { color: colors.primary }]}>₹{totalPayable}</Text>
+            <Text style={[styles.totalValueText, { color: colors.primary }]}>
+              {feeAvailable ? formatFeeAmount(totalPayable) : 'Fee unavailable'}
+            </Text>
          </View>
         </View>
         <View style={[styles.trustPillBox, { backgroundColor: colors.success + '08', borderColor: colors.success + '30' }]}>
@@ -292,11 +305,14 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
         <View style={styles.bottomPriceRow}>
           <View>
             <Text style={[styles.bottomPriceLabel, { color: colors.textMuted }]}>Total Payable</Text>
-            <Text style={[styles.bottomPriceVal, { color: colors.textPrimary }]}>₹{totalPayable}</Text>
+            <Text style={[styles.bottomPriceVal, { color: colors.textPrimary }]}>
+              {feeAvailable ? formatFeeAmount(totalPayable) : 'Fee unavailable'}
+            </Text>
          </View>
           <TouchableOpacity
-            style={styles.proceedBtnContainer}
+            style={[styles.proceedBtnContainer, !feeAvailable && { opacity: 0.5 }]}
             onPress={handleProceed}
+            disabled={!feeAvailable}
             activeOpacity={0.85}
           >
             <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={styles.proceedBtnGradient}>

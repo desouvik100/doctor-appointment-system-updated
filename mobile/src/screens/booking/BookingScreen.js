@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import apiClient from '../../services/api/apiClient';
 import { useTheme } from '../../context/ThemeContext';
+import { resolveDoctorFee } from '../../utils/doctorFee';
 
 const DEPT_ICONS = {
   'All': 'apps-outline',
@@ -158,12 +159,19 @@ const BookingScreen = ({ navigation, route }) => {
       list = list.filter(d => d.consultationSettings?.virtualConsultationEnabled !== false);
     }
     if (maxFeeFilter) {
-      list = list.filter(d => Number(d.consultationFee || d.fee || 500) <= maxFeeFilter);
+      list = list.filter(d => {
+        const amt = resolveDoctorFee(d, visitMode || 'in_person').amount;
+        return amt !== null && amt <= maxFeeFilter;
+      });
     }
     if (activeFilter === 'top_rated') {
       list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
     } else if (activeFilter === 'low_fee') {
-      list.sort((a, b) => (a.consultationFee || a.fee || 500) - (b.consultationFee || b.fee || 500));
+      list.sort((a, b) => {
+        const feeA = resolveDoctorFee(a, visitMode || 'in_person').amount ?? Number.POSITIVE_INFINITY;
+        const feeB = resolveDoctorFee(b, visitMode || 'in_person').amount ?? Number.POSITIVE_INFINITY;
+        return feeA - feeB;
+      });
     } else if (activeFilter === 'available') {
       list.sort((a, b) => {
         const aAvail = a.isAvailable !== false && a.availability !== 'unavailable' ? 1 : 0;

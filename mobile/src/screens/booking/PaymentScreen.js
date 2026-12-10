@@ -13,9 +13,9 @@ import { typography, spacing, borderRadius } from '../../theme/typography';
 import shadows from '../../theme/shadows';
 import apiClient, {
   getAuthToken,
-  getRefreshToken,
-  saveAuthToken,
+  ensureFreshSession,
 } from '../../services/api/apiClient';
+import { resolveDoctorFee, calculateFeeBreakdown, formatFeeAmount } from '../../utils/doctorFee';
 import { useUser } from '../../context/UserContext';
 import UpiAppIcon from '../../components/payment/UpiAppIcon';
 import Svg, { Path, Rect, G, Defs, LinearGradient as SvgGradient, Stop, Text as SvgText } from 'react-native-svg';
@@ -95,8 +95,16 @@ const PaymentScreen = ({ navigation, route })=>{
   const pollingTimer = useRef(null);
   const pollingInProgress = useRef(false);
 
-  const consultationFee = doctor?.fee || doctor?.consultationFee || 500;
-  const platformFee = Math.round(consultationFee * 0.05);
+  const resolvedFee = resolveDoctorFee(doctor, consultationType || pendingBooking?.consultationType);
+  const feeBreakdown = calculateFeeBreakdown(
+    pendingBooking?.consultationFee ?? resolvedFee.amount,
+    { discount: couponDiscount }
+  );
+  const consultationFee = feeBreakdown.consultationFee ?? 0;
+  const platformFee =
+    pendingBooking?.platformFee !== undefined && pendingBooking?.platformFee !== null
+      ? Number(pendingBooking.platformFee)
+      : feeBreakdown.platformFee;
   const subtotal = consultationFee + platformFee;
   const totalAmount = Math.max(0, subtotal - couponDiscount);
 
@@ -223,37 +231,10 @@ const PaymentScreen = ({ navigation, route })=>{
   }, [appointmentId]);
 
   const ensureFreshToken = async () => {
-    try {
-      const currentToken = await getAuthToken();
-      if (currentToken) {
-
-
-
-        console.log('🔑 [Checkout Guard] Valid session token confirmed');
-        return true;
-      }
-
-      console.log('⚠️ [Checkout Guard] No access token found. Attempting proactive refresh...');
-      const refreshToken = await getRefreshToken();
-     if (!refreshToken) {
-        throw new Error('Session expired. Please log in again to complete your booking.');
-      }
-
-      const { default: axios } = await import('axios');
-      const { API_URL } = await import('../../config/env');
-      const refreshRes = await axios.post(`${API_URL}/auth/refresh`, { refreshToken });
-      const newToken = refreshRes.data?.token;
-      if (!newToken) {
-        throw new Error('Token refresh returned no access token. Please log in again.');
-      }
-
-      await saveAuthToken(newToken);
-      console.log('✅ [Checkout Guard] Proactive token refresh succeeded');
-      return true;
-    } catch (err) {
-      console.error('❌ [Checkout Guard] Session validation failed:', err.message);
-      throw err;
-    }
+    const currentToken = await getAuthToken();
+    if (currentToken) return true;
+    await ensureFreshSession();
+    return true;
   };
 
   const createAppointmentNow = async () => {
@@ -290,9 +271,21 @@ const PaymentScreen = ({ navigation, route })=>{
     const selectedTime = pendingBooking.time || time || '12:30 PM';
     const cleanSlotId = pendingBooking.slotId || null;
 
-   const consultationFee = Number(pendingBooking.consultationFee || doctor?.consultationFee || doctor?.fee || 500);
-    const platformFee = Number(pendingBooking.platformFee || Math.round(consultationFee * 0.05));
-    const totalAmount = Number(pendingBooking.amount || (consultationFee + platformFee));
+   const bookingFeeBreakdown = calculateFeeBreakdown(
+     pendingBooking.consultationFee ?? resolveDoctorFee(doctor, pendingBooking.consultationType || consultationType).amount
+   );
+   if (!bookingFeeBreakdown.valid) {
+     throw new Error('Consultation fee is unavailable for this doctor.');
+   }
+   const consultationFee = bookingFeeBreakdown.consultationFee;
+   const platformFee =
+     pendingBooking.platformFee !== undefined && pendingBooking.platformFee !== null
+       ? Number(pendingBooking.platformFee)
+       : bookingFeeBreakdown.platformFee;
+   const totalAmount =
+     pendingBooking.amount !== undefined && pendingBooking.amount !== null
+       ? Number(pendingBooking.amount)
+       : consultationFee + platformFee;
 
     const bookingPayload = {
       userId: cleanUserId,
@@ -421,6 +414,25 @@ const PaymentScreen = ({ navigation, route })=>{
     } catch (e) {
       setLoading(false);
      Alert.alert('Booking Failed', e?.response?.data?.message || e?.message || 'Could not create appointment.');
+      return;
+    }
+
+    if (totalAmount === 0) {
+      setLoading(false);
+      navigation.replace('BookingConfirmation', {
+        booking: {
+          id: activeAppointmentId,
+          doctor,
+          date,
+          time: confirmedTimeRef.current || time,
+          consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
+          queueNumber: confirmedQueueRef.current || queueNumber,
+          consultationType,
+          patient,
+          amount: 0,
+          paymentMethod: 'free',
+        },
+      });
       return;
     }
 
@@ -811,12 +823,16 @@ const PaymentScreen = ({ navigation, route })=>{
 
           <View style={styles.breakdownRow}>
            <Text style={[styles.breakdownLabel, { color: colors.textSecondary }]}>Doctor Consultation Fee</Text>
-            <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>₹{consultationFee.toLocaleString('en-IN')}</Text>
+            <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>
+              {feeBreakdown.valid ? formatFeeAmount(consultationFee) : 'Fee unavailable'}
+            </Text>
           </View>
 
           <View style={styles.breakdownRow}>
             <Text style={[styles.breakdownLabel, { color: colors.textSecondary }]}>HealthSync Booking Fee</Text>
-           <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>₹{platformFee.toLocaleString('en-IN')}</Text>
+           <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>
+              {feeBreakdown.valid ? (platformFee === 0 ? '₹0' : formatFeeAmount(platformFee)) : '—'}
+           </Text>
           </View>
 
           {couponDiscount > 0 && (
@@ -830,7 +846,9 @@ const PaymentScreen = ({ navigation, route })=>{
 
           <View style={styles.breakdownRow}>
             <Text style={[styles.breakdownTotal, { color: colors.textPrimary }]}>Total Payable</Text>
-            <Text style={[styles.breakdownTotalValue, { color: colors.primary }]}>₹{totalAmount.toLocaleString('en-IN')}</Text>
+            <Text style={[styles.breakdownTotalValue, { color: colors.primary }]}>
+              {feeBreakdown.valid ? formatFeeAmount(totalAmount) : 'Fee unavailable'}
+            </Text>
           </View>
 
           <View style={styles.refundNote}>

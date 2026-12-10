@@ -352,18 +352,38 @@ router.get('/smart-queue/:doctorId/:date', async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });
-router.get('/my-queue/:appointmentId', async (req, res) => {
+router.get('/my-queue/:appointmentId', verifyToken, async (req, res) => {
   try {
     const { appointmentId } = req.params;
-    
+
+    const apt = await Appointment.findById(appointmentId)
+      .select('userId status consultationType date queueNumber tokenNumber doctorId')
+      .lean();
+    if (!apt) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+
+    const reqUid = String(req.user?.id || req.user?.userId || '');
+    if (req.user?.role === 'patient' && String(apt.userId) !== reqUid) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
+    if (apt.consultationType === 'online' || apt.consultationType === 'virtual') {
+      return res.json({
+        success: false,
+        eligibleForClinicQueue: false,
+        appointmentId,
+        userStatus: apt.status || null,
+        message: 'Video consultations do not participate in the in-clinic token queue.',
+      });
+    }
+
     const smartQueueService = require('../services/smartQueueService');
-    const [result, apt] = await Promise.all([
-      smartQueueService.getUserQueueUpdate(appointmentId),
-      Appointment.findById(appointmentId).select('status consultationType date queueNumber tokenNumber doctorId').lean(),
-    ]);
-    
+    const result = await smartQueueService.getUserQueueUpdate(appointmentId);
+
     res.json({
       ...result,
+      eligibleForClinicQueue: true,
       appointmentId,
       userStatus: apt?.status || null,
       userCompleted: apt?.status === 'completed' || Boolean(result?.userCompleted),
@@ -440,13 +460,17 @@ router.post('/', verifyToken, async (req, res) => {
       });
     }
 
-    const consultationFee = doctor.consultationFee;
-    const gst = 0; 
-    const platformFee = Math.round(consultationFee * 0.05); 
-    const totalAmount = consultationFee + platformFee;
+    const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
+    const feeResult = resolveDoctorConsultationFee(doctor, consultationType || 'in_person');
+    if (!feeResult.valid) {
+      await session.abortTransaction();
+      return res.status(400).json({ message: 'Doctor consultation fee is not configured or invalid' });
+    }
+    const { consultationFee, gst, platformFee, total: totalAmount } = calculateAuthoritativeAmounts(feeResult.amount);
 
-    const paymentStatus = USE_RAZORPAY_PAYMENTS ? 'pending' : 'not_required';
-    const appointmentStatus = USE_RAZORPAY_PAYMENTS ? 'pending_payment' : 'confirmed';
+    const requiresPayment = USE_RAZORPAY_PAYMENTS && totalAmount > 0;
+    const paymentStatus = requiresPayment ? 'pending' : 'not_required';
+    const appointmentStatus = requiresPayment ? 'pending_payment' : 'confirmed';
 
     const spot = await allocateQueueSpot(doctor, date, consultationType || 'in_person', time, session);
     if (spot.isFull) {
@@ -759,12 +783,17 @@ router.post('/queue-booking', verifyToken, async (req, res) => {
 
     const queueNumber = spot.queueNumber;
     const estimatedTime = spot.estimatedArrivalTime;
-    const consultationFee = doctor.consultationFee || 500;
-    const gst = 0;
-    const platformFee = Math.round(consultationFee * 0.05);
-    const totalAmount = consultationFee + platformFee;
-    const requestedPaymentStatus = req.body.paymentStatus || 'pending';
-    const requestedStatus = req.body.status || 'pending_payment';
+    const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
+    const feeResult = resolveDoctorConsultationFee(doctor, appointmentConsultationType);
+    if (!feeResult.valid) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({ message: 'Doctor consultation fee is not configured or invalid' });
+    }
+    const { consultationFee, gst, platformFee, total: totalAmount } = calculateAuthoritativeAmounts(feeResult.amount);
+    const isFreeConsult = totalAmount === 0;
+    const requestedPaymentStatus = isFreeConsult ? 'not_required' : 'pending';
+    const requestedStatus = isFreeConsult ? 'confirmed' : 'pending_payment';
 
     const VALID_PAYMENT_METHODS = ['card', 'upi', 'netbanking', 'wallet'];
     const rawPaymentMethod = req.body.paymentMethod || 'card';
@@ -942,12 +971,16 @@ router.post('/queue-booking', verifyToken, async (req, res) => {
 });
 
 
-router.post('/slot-booking', async (req, res) => {
+router.post('/slot-booking', verifyToken, async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
-  
+
   try {
     const { userId, doctorId, clinicId, slotId, slotType, date, time, reason, consultationType } = req.body;
+    const tokenUserId = req.user?.id?.toString() || req.user?.userId?.toString();
+    if (req.user?.role === 'patient' && tokenUserId && userId && String(userId) !== tokenUserId) {
+      throw new Error('VALIDATION_ERROR: User ID mismatch');
+    }
 
     console.log('📋 Slot-based booking request:', { userId, doctorId, slotId, slotType, consultationType });
 
@@ -1032,10 +1065,12 @@ router.post('/slot-booking', async (req, res) => {
  
     }
 
-    const consultationFee = doctor.consultationFee || 500;
-    const gst = 0;
-    const platformFee = Math.round(consultationFee * 0.05);
-    const totalAmount = consultationFee + platformFee;
+    const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
+    const feeResult = resolveDoctorConsultationFee(doctor, consultationType);
+    if (!feeResult.valid) {
+      throw new Error('VALIDATION_ERROR: Doctor consultation fee is not configured or invalid');
+    }
+    const { consultationFee, gst, platformFee, total: totalAmount } = calculateAuthoritativeAmounts(feeResult.amount);
 
     const slotSpot = await allocateQueueSpot(doctor, date, consultationType || 'in_person', time, session);
     if (slotSpot.isFull) {

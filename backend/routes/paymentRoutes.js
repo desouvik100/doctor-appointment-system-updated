@@ -21,6 +21,7 @@ setInterval(() => {
 router.get('/calculate/:appointmentId', verifyToken, async (req, res) => {
   try {
     const { appointmentId } = req.params;
+    const { resolveDoctorConsultationFee } = require('../utils/consultationFee');
 
     const appointment = await Appointment.findById(appointmentId).populate('doctorId');
     if (!appointment) {
@@ -31,7 +32,11 @@ router.get('/calculate/:appointmentId', verifyToken, async (req, res) => {
       return res.status(403).json({ message: 'Access denied - you do not own this appointment' });
     }
 
-    const breakdown = razorpayService.calculatePaymentBreakdown(appointment.doctorId.consultationFee);
+    const feeResult = resolveDoctorConsultationFee(appointment.doctorId, appointment.consultationType);
+    if (!feeResult.valid) {
+      return res.status(400).json({ message: 'Doctor consultation fee is invalid or unavailable' });
+    }
+    const breakdown = razorpayService.calculatePaymentBreakdown(feeResult.amount);
 
     res.json({
       success: true,
@@ -211,16 +216,22 @@ router.post('/verify', verifyToken, async (req, res) => {
       try {
         const { generateAndSendInvoice } = require('../services/invoiceService');
 
+        const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
         const populatedAppointment = await Appointment.findById(appointmentId)
           .populate('userId', 'name email phone')
-          .populate('doctorId', 'name specialization consultationFee email')
+          .populate('doctorId', 'name specialization consultationFee consultationSettings email')
           .populate('clinicId', 'name address');
 
         if (populatedAppointment && populatedAppointment.userId?.email) {
           const paymentDetails = result.paymentDetails || populatedAppointment.paymentDetails;
-          const consultationFee = populatedAppointment.doctorId?.consultationFee || 500;
-          const platformFee = Math.round(consultationFee * 0.05);
-          const totalAmount = consultationFee + platformFee;
+          const feeResult = resolveDoctorConsultationFee(
+            populatedAppointment.doctorId,
+            populatedAppointment.consultationType
+          );
+          const feeAmounts = feeResult.valid
+            ? calculateAuthoritativeAmounts(feeResult.amount)
+            : calculateAuthoritativeAmounts(populatedAppointment.payment?.consultationFee ?? 0);
+          const { consultationFee, platformFee, total: totalAmount } = feeAmounts;
 
           const invoiceResult = await generateAndSendInvoice(
             populatedAppointment,

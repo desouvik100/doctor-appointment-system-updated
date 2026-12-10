@@ -27,6 +27,7 @@ import Button from '../../components/common/Button';
 import CancelModal from './components/CancelModal';
 import QueueTracker from './components/QueueTracker';
 import { getAppointmentById, cancelAppointment, checkIn } from '../../services/api/appointmentService';
+import { resolveDoctorFee } from '../../utils/doctorFee';
 import dayjs from 'dayjs';
 
 const AppointmentDetailsScreen = ({ navigation, route }) => {
@@ -92,7 +93,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
       id: apt.doctorId?._id || apt.doctorId || apt.doctor?._id || apt.doctor?.id,
       name: apt.doctorName || apt.doctor?.name || 'Doctor',
       specialty: apt.specialty || apt.doctor?.specialty || 'Specialist',
-      fee: apt.fee || apt.doctor?.fee || apt.doctor?.consultationFee || 500,
+      fee: resolveDoctorFee(apt.doctorId || apt.doctor || { fee: apt.fee }, apt.consultationType).amount,
       photo: apt.doctorPhoto || apt.doctor?.profilePhoto,
     },
     clinicId: apt.clinicId?._id || apt.clinicId || apt.clinic?._id || null,
@@ -105,7 +106,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
 
       id: apt.userId || apt.patient?._id,
     },
-     queuePosition: apt.queueNumber || apt.tokenNumber || apt.queuePosition || 1,
+     queuePosition: apt.queueNumber ?? apt.tokenNumber ?? apt.queuePosition ?? null,
    estimatedWait: apt.estimatedWait || 15,
     clinicAddress: apt.clinicAddress || apt.clinic?.address || 'Clinic Address',
     clinicName: apt.clinicName || apt.clinic?.name,
@@ -144,6 +145,8 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
   const handleJoinCall = () => {
     navigation.navigate('VideoCall', {
       appointmentId: appointmentData.id,
+      appointment: { _id: appointmentData.id, id: appointmentData.id, doctor: appointmentData.doctor },
+      doctor: appointmentData.doctor,
       doctorName: appointmentData.doctor?.name,
     });
   };
@@ -279,7 +282,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
             </View>
           </View>
         </Card>
-        {['pending', 'confirmed', 'checked-in', 'in_progress', 'completed'].includes(appointmentData.status) && (
+        {appointmentData.type === 'clinic' && ['confirmed', 'checked-in', 'in_progress', 'completed'].includes(appointmentData.status) && (
           <QueueTracker
             appointmentId={appointmentData.id}
             clinicId={appointmentData.clinicId}

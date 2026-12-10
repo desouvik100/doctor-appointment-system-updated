@@ -9,6 +9,7 @@ import shadows from '../../../theme/shadows';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { useTheme } from '../../../context/ThemeContext';
 import Avatar from '../../../components/common/Avatar';
+import { formatDoctorFee } from '../../../utils/doctorFee';
 
 const DoctorCard = ({
   doctor,
@@ -37,7 +38,7 @@ const DoctorCard = ({
   const displayReviews = reviewCount || reviews || 24;
   const displayExp = experience || '8';
 
-  const displayFee = consultationFee || fee || 500;
+  const displayFee = formatDoctorFee(doctor);
   const isAvailableNow = isAvailable !== false && available !== false;
   const displayPhoto = profilePhoto || photo;
   const displayNextSlot = nextAvailable || nextSlot || 'Available Today';
@@ -69,7 +70,7 @@ const DoctorCard = ({
           </Text>
           <View style={styles.compactStats}>
             <Text style={[styles.compactRating, { color: colors.textSecondary }]}>⭐ {Number(displayRating).toFixed(1)}</Text>
-            <Text style={[styles.compactFee, { color: colors.primary, fontWeight: '700' }]}>₹{displayFee}</Text>
+            <Text style={[styles.compactFee, { color: colors.primary, fontWeight: '700' }]}>{displayFee}</Text>
           </View>
         </View>
         <TouchableOpacity style={styles.compactFavorite} onPress={onFavoritePress} activeOpacity={0.7}>
@@ -157,7 +158,7 @@ const DoctorCard = ({
       <View style={[styles.footer, { borderTopColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : colors.divider || palette.wash }]}>
         <View style={styles.feeWrapper}>
           <Text style={[styles.feeLabel, { color: colors.textMuted }]}>Consultation Fee</Text>
-          <Text style={[styles.feeText, { color: colors.textPrimary }]}>₹{displayFee}</Text>
+          <Text style={[styles.feeText, { color: colors.textPrimary }]}>{displayFee}</Text>
         </View>
 
         <View style={styles.ctaWrapper}>

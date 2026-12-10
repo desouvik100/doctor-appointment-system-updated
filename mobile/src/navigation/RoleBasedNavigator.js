@@ -11,9 +11,13 @@ import AdminTabNavigator from './AdminTabNavigator';
 const RoleBasedNavigator = () => {
   const { user } = useUser();
 
-  const role = user?.role || user?.userType || 'patient';
+  if (!user) {
+    return null;
+  }
 
-  switch (role.toLowerCase()) {
+  const role = user.role || user.userType || 'patient';
+
+  switch (String(role).toLowerCase()) {
     case 'doctor':
      return <DoctorTabNavigator />;
 

@@ -75,6 +75,7 @@ const StaffLoginScreen = ({ navigation }) => {
   });
 
   const handleLogin = async () => {
+    if (loading) return;
     if (!employeeId.trim() || !password) {
       Alert.alert('Error', 'Please enter your email and password');
       return;
@@ -86,26 +87,12 @@ const StaffLoginScreen = ({ navigation }) => {
       email: employeeId.trim().toLowerCase(),
       password,
     };
-    console.log('🔵 [STAFF LOGIN] PAYLOAD:', { email: payload.email, password: '***' });
-    console.log('🔵 [STAFF LOGIN] ENDPOINT: /auth/clinic/login');
 
     try {
-
-      const { user, token } = await staffLogin(payload);
-      console.log('✅ [STAFF LOGIN] SUCCESS');
-      console.log('✅ [STAFF LOGIN] TOKEN RECEIVED:', token ? 'YES' : 'NO');
-      console.log('✅ [STAFF LOGIN] USER:', user?.email, user?.role);
-
-      await login(user, token);
-      navigation.replace('Main');
+      const { user, token, refreshToken } = await staffLogin(payload);
+      await login(user, token, refreshToken);
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
     } catch (error) {
-
-      console.log('❌ [STAFF LOGIN] ERROR STATUS:', error.statusCode);
-      console.log('❌ [STAFF LOGIN] ERROR MESSAGE:', error.message);
-      console.log('❌ [STAFF LOGIN] ERROR CODE:', error.code);
-      console.log('❌ [STAFF LOGIN] FULL ERROR:', JSON.stringify(error, null, 2));
-
-
       let message = 'Login failed. Please check your credentials.';
       let title = 'Login Failed';
 
@@ -113,15 +100,14 @@ const StaffLoginScreen = ({ navigation }) => {
         title = 'Server Starting Up';
         message = 'The server is waking up (free tier hosting). Please wait 30-60 seconds and try again.';
       } else if (error.code === 'ERR_NETWORK' || error.statusCode === 0) {
-       title = 'Connection Error';
+        title = 'Connection Error';
         message = 'Cannot connect to server. The server may be starting up. Please wait a moment and try again.';
       } else if (error.statusCode === 403) {
-
         if (error.message?.includes('suspended')) {
           title = 'Account Suspended';
         } else if (error.message?.includes('pending')) {
           title = 'Pending Approval';
-       } else if (error.message?.includes('rejected')) {
+        } else if (error.message?.includes('rejected')) {
           title = 'Account Rejected';
         }
         message = error.message;

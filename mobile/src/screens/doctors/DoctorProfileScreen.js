@@ -42,6 +42,7 @@ import doctorService from '../../services/api/doctorService'
 import reviewService from '../../services/api/reviewService';
 import appointmentService from '../../services/api/appointmentService';
 import apiClient from '../../services/api/apiClient';
+import { resolveDoctorFee, formatDoctorFee } from '../../utils/doctorFee';
 
 const { width } = Dimensions.get('window');
 
@@ -281,7 +282,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
     specializations: activeDoctor.specialization || activeDoctor.specialty ? [activeDoctor.specialization || activeDoctor.specialty] : ['General Practitioner'],
     rating: reviewsAnalytics?.averageRating || activeDoctor.rating || 0,
     experience: activeDoctor.experience || activeDoctor.experienceYears || null,
-    fee: activeDoctor.consultationFee || activeDoctor.fee || 500,
+    fee: resolveDoctorFee(activeDoctor).amount,
     isVerified: activeDoctor.isVerified || false,
     consultationSettings: activeDoctor.consultationSettings || null,
     ...activeDoctor,
@@ -864,7 +865,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               <Text style={[styles.modeTitle, { color: colors.textPrimary }]}>In-Clinic Visit</Text>
               <Text style={inClinicAvailable ? styles.modeStatusActive : styles.modeStatusInactive}>
                 {inClinicAvailable
-                  ? `₹${doctorDetails.fee} · Book →`
+                  ? `${formatDoctorFee(doctorDetails, 'in_person')} · Book →`
                   : 'Not Active'}
               </Text>
             </View>
@@ -900,7 +901,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
               <Text style={[styles.modeTitle, { color: colors.textPrimary }]}>Video Consult</Text>
               <Text style={virtualAvailable ? styles.modeStatusActive : styles.modeStatusInactive}>
                 {virtualAvailable
-                  ? `₹${doctorDetails.consultationSettings?.virtualConsultationFee || doctorDetails.fee} · Book →`
+                  ? `${formatDoctorFee(doctorDetails, 'online')} · Book →`
                   : 'Not Active'}
               </Text>
             </View>
@@ -1013,7 +1014,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                   {doctorDetails.consultationSettings?.inClinicStartTime || '09:00'} – {doctorDetails.consultationSettings?.inClinicEndTime || '19:00'} · {doctorDetails.consultationSettings?.inClinicSlotDuration || 30} min slot
                 </Text>
               </View>
-              <Text style={[styles.videoTitle, { color: colors.primary, fontSize: 13 }]}>₹{doctorDetails.fee}</Text>
+              <Text style={[styles.videoTitle, { color: colors.primary, fontSize: 13 }]}>{formatDoctorFee(doctorDetails, 'in_person')}</Text>
             </View>
             <View style={{ height: 1, backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : '#F1F5F9', marginVertical: 6 }} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
@@ -1024,7 +1025,7 @@ const DoctorProfileScreen = ({ navigation, route }) => {
                 </Text>
               </View>
               <Text style={[styles.videoTitle, { color: colors.secondary || '#6C5CE7', fontSize: 13 }]}>
-                ₹{doctorDetails.consultationSettings?.virtualConsultationFee || doctorDetails.fee}
+                {formatDoctorFee(doctorDetails, 'online')}
               </Text>
             </View>
           </View>

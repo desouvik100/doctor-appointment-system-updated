@@ -19,6 +19,7 @@ import { typography, spacing, borderRadius } from '../../theme/typography';
 import Avatar from '../../components/common/Avatar';
 import shadows from '../../theme/shadows';
 import doctorService from '../../services/api/doctorService';
+import { formatDoctorFee } from '../../utils/doctorFee';
 
 const formatTime12 = (timeStr) => {
   if (!timeStr) return '';
@@ -81,8 +82,8 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
   const virtualEnabled =
     settings.virtualConsultationEnabled !== false && !bookingControls.onlineBookingPaused;
 
-  const clinicFee = Number(activeDoc?.consultationFee || activeDoc?.fee || 500);
-  const virtualFee = Number(settings.virtualConsultationFee || clinicFee);
+  const clinicFeeLabel = formatDoctorFee(activeDoc, 'in_person');
+  const virtualFeeLabel = formatDoctorFee(activeDoc, 'online');
 
   const handleContinue = (type) => {
     const docId = activeDoc?._id || activeDoc?.id || doctorId;
@@ -106,7 +107,7 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
         : "Physical examination at the doctor's clinic",
       duration: `${settings.inClinicSlotDuration || 30} min slot`,
       timing: `${formatTime12(settings.inClinicStartTime || '09:00')} – ${formatTime12(settings.inClinicEndTime || '19:00')}`,
-      fee: clinicFee,
+      feeLabel: clinicFeeLabel,
       color: '#00D4AA',
       enabled: clinicEnabled,
       disabledReason: bookingControls.clinicPauseReason || 'Currently paused by clinic',
@@ -118,7 +119,7 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
       desc: 'Connect securely online via Google Meet from home',
       duration: `${settings.virtualSlotDuration || 20} min slot`,
       timing: `${formatTime12(settings.virtualStartTime || '08:00')} – ${formatTime12(settings.virtualEndTime || '20:00')}`,
-      fee: virtualFee,
+      feeLabel: virtualFeeLabel,
       color: '#6C5CE7',
       recommended: virtualEnabled,
       enabled: virtualEnabled,
@@ -304,7 +305,7 @@ const AppointmentTypeScreen = ({ navigation, route }) => {
                 <View style={styles.textContainer}>
                   <View style={styles.titleFeeRow}>
                     <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{type.title}</Text>
-                    <Text style={[styles.feeBadgeText, { color: accent }]}>₹{type.fee}</Text>
+                    <Text style={[styles.feeBadgeText, { color: accent }]}>{type.feeLabel}</Text>
                   </View>
                   <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
                     {type.enabled ? type.desc : type.disabledReason}

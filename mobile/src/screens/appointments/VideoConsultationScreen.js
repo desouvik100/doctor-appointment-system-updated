@@ -26,7 +26,7 @@ let VideoConsultationScreen = ({ navigation, route }) => {
   const { user } = useUser();
   const insets = useSafeAreaInsets();
 
-  const { appointment, doctor, userType = 'patient' } = route.params || {};
+  const { appointment, appointmentId: routeAppointmentId, doctor, userType = 'patient' } = route.params || {};
 
   const [loading, setLoading] = useState(true);
   const [meetLink, setMeetLink] = useState(null);
@@ -50,12 +50,12 @@ let VideoConsultationScreen = ({ navigation, route }) => {
       setLoading(true);
       setError(null);
 
-      const appointmentId = appointment?._id || appointment?.id;
-     if (!appointmentId) {
+      const resolvedAppointmentId = routeAppointmentId || appointment?._id || appointment?.id;
+      if (!resolvedAppointmentId) {
         throw new Error('Appointment ID not found');
       }
 
-      const result = await videoService.getMeetingLink(appointmentId);
+      const result = await videoService.getMeetingLink(resolvedAppointmentId);
 
       if (result.success) {
        setMeetLink(result.meetLink);
@@ -82,8 +82,8 @@ let VideoConsultationScreen = ({ navigation, route }) => {
     try {
       setConsultationStatus('joining');
 
-      const appointmentId = appointment?._id || appointment?.id;
-      await videoService.notifyJoined(appointmentId, userType);
+      const resolvedAppointmentId = routeAppointmentId || appointment?._id || appointment?.id;
+      await videoService.notifyJoined(resolvedAppointmentId, userType);
 
       const canOpen = await Linking.canOpenURL(meetLink);
       if (canOpen) {

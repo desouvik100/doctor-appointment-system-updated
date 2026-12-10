@@ -79,19 +79,18 @@ export const SocketProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-
-    if (isLoggedIn && user?.token) {
+    const activeId = user?.id || user?._id || null;
+    if (isLoggedIn && user?.token && activeId) {
       connect();
     } else if (!isLoggedIn) {
       disconnect();
     }
 
     return () => {
-
       unsubscribersRef.current.forEach(unsub => unsub());
       unsubscribersRef.current = [];
     };
-  }, [isLoggedIn, user?.token, connect, disconnect]);
+  }, [isLoggedIn, user?.token, user?.id, user?._id, connect, disconnect]);
 
   useEffect(() => {
 

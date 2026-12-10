@@ -49,9 +49,9 @@ export const login = async (credentials) => {
     }
     await saveUserLocal(user);
 
-    return { token, user };
+    return { token, refreshToken: refreshToken || null, user };
   } catch (err) {
-    console.error('Login error:', err);
+    console.error('Login failed:', err?.statusCode || err?.code || 'AUTH_ERROR');
     throw err;
   }
 };
@@ -76,10 +76,9 @@ export const doctorLogin = async (credentials) => {
     const user = { ...doctor, role: doctor.role || 'doctor' };
     await saveUserLocal(user);
 
-    return { token, user };
+    return { token, refreshToken: refreshToken || null, user };
   } catch (error) {
-    // console.log('todo: remove this')
-   console.error('Doctor login error:', error);
+    console.error('Doctor login failed:', error?.statusCode || error?.code || 'AUTH_ERROR');
     throw error;
   }
 };
@@ -101,9 +100,9 @@ export const adminLogin = async (credentials) => {
     }
     await saveUserLocal(user);
 
-    return { token, user };
+    return { token, refreshToken: refreshToken || null, user };
   } catch (error) {
-    console.error('Admin login error:', error);
+    console.error('Admin login failed:', error?.statusCode || error?.code || 'AUTH_ERROR');
     throw error;
   }
 };
@@ -125,9 +124,9 @@ export const clinicLogin = async (credentials) => {
     }
     await saveUserLocal(user);
 
-    return { token, user };
+    return { token, refreshToken: refreshToken || null, user };
   } catch (error) {
-    console.error('Clinic login error:', error);
+    console.error('Clinic login failed:', error?.statusCode || error?.code || 'AUTH_ERROR');
     throw error;
   }
 };
@@ -193,9 +192,9 @@ export const googleLogin = async (idToken) => {
     }
     await saveUserLocal(user);
 
-    return { token, user };
+    return { token, refreshToken: refreshToken || null, user };
   } catch (error) {
-    console.error('Google login error:', error);
+    console.error('Google login failed:', error?.statusCode || error?.code || 'AUTH_ERROR');
     throw error;
   }
 };

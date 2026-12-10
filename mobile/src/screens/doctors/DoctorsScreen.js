@@ -23,6 +23,7 @@ import { typography, spacing, borderRadius } from '../../theme/typography';
 import DoctorCard from '../../components/cards/DoctorCard';
 import Avatar from '../../components/common/Avatar';
 import doctorService from '../../services/api/doctorService';
+import { formatDoctorFee } from '../../utils/doctorFee';
 import { useTheme } from '../../context/ThemeContext';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -329,7 +330,7 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
       <View style={[styles.cardBottom, { borderTopColor: colors.divider }]}>
         <View style={styles.feeSection}>
           <Text style={[styles.feeLabel, { color: colors.textMuted }]}>Consultation Fee</Text>
-          <Text style={[styles.feeValue, { color: colors.textPrimary }]}>₹{item.fee || item.consultationFee || 500}</Text>
+          <Text style={[styles.feeValue, { color: colors.textPrimary }]}>{formatDoctorFee(item)}</Text>
         </View>
 
         <View style={styles.slotSection}>

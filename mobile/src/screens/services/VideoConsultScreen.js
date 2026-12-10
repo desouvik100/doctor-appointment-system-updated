@@ -20,6 +20,7 @@ import { typography, spacing, borderRadius } from '../../theme/typography';
 import Card from '../../components/common/Card';
 import Avatar from '../../components/common/Avatar';
 import apiClient from '../../services/api/apiClient';
+import { formatDoctorFee } from '../../utils/doctorFee';
 
 const VideoConsultScreen = ({ navigation }) => {
   const { colors } = useTheme();
@@ -159,7 +160,7 @@ const VideoConsultScreen = ({ navigation }) => {
         <View style={styles.infoItem}>
 
           <Text style={styles.infoLabel}>Fee</Text>
-          <Text style={styles.infoValue}>₹{item.consultationFee || 500}</Text>
+          <Text style={styles.infoValue}>{formatDoctorFee(item, 'online')}</Text>
         </View>
         <View style={styles.infoItem}>
           <Text style={styles.infoLabel}>Clinic</Text>

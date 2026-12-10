@@ -19,6 +19,7 @@ import { useUser } from '../../context/UserContext';
 import { useSocket, SOCKET_EVENTS } from '../../context/SocketContext';
 import apiClient from '../../services/api/apiClient';
 import doctorService from '../../services/api/doctorService';
+import { resolveDoctorFee, formatDoctorFee, calculateFeeBreakdown } from '../../utils/doctorFee';
 
 const DateCell = React.memo(({ day, isSelected, onSelect }) => {
   const { colors, isDarkMode } = useTheme();
@@ -127,9 +128,24 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     return `${y}-${m}-${d}`;
   };
 
+  const revalidateBookingDate = (dateStr) => {
+    if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      return getInitialDefaultDate();
+    }
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const parsed = new Date(y, m - 1, d);
+    parsed.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (Number.isNaN(parsed.getTime()) || parsed < today || parsed.getDay() === 0) {
+      return getInitialDefaultDate();
+    }
+    return dateStr;
+  };
+
   const [consultationType, setConsultationType] = useState(route.params?.consultationType || null);
   const [step, setStep] = useState(route.params?.consultationType ? 2 : 1);
-  const [selectedDate, setSelectedDate] = useState(route.params?.preselectedDate || getInitialDefaultDate());
+  const [selectedDate, setSelectedDate] = useState(revalidateBookingDate(route.params?.preselectedDate));
   const [reason, setReason] = useState('');
   const [selectedSymptoms, setSelectedSymptoms] = useState([]);
   const [urgencyLevel, setUrgencyLevel] = useState('normal');
@@ -177,8 +193,30 @@ const SlotSelectionScreen = ({ navigation, route }) => {
   const doctorId = activeDoc?._id || activeDoc?.id || routeDoctorId || route.params?.doctorId;
 
   useEffect(() => {
-    if (doctorId && user) {
-      setBookingDraft({ doctorId, consultationType, preselectedDate: selectedDate });
+    if (!activeDoc || !consultationType) return;
+    const settings = activeDoc.consultationSettings || {};
+    const controls = activeDoc.bookingControls || {};
+    const onlineDisabled =
+      consultationType === 'online' &&
+      (settings.virtualConsultationEnabled === false || controls.onlineBookingPaused);
+    const clinicDisabled =
+      consultationType === 'in_person' &&
+      (settings.inClinicConsultationEnabled === false || controls.clinicBookingPaused);
+    if (onlineDisabled || clinicDisabled) {
+      setConsultationType(null);
+      setStep(1);
+    }
+  }, [activeDoc, consultationType]);
+
+  useEffect(() => {
+    const uid = user?.id || user?._id || user?.userId;
+    if (doctorId && uid) {
+      setBookingDraft({
+        userId: String(uid),
+        doctorId,
+        consultationType,
+        preselectedDate: selectedDate,
+      });
     }
   }, [doctorId, consultationType, selectedDate, user, setBookingDraft]);
 
@@ -313,14 +351,13 @@ const SlotSelectionScreen = ({ navigation, route }) => {
     const selectedTime = queueInfo?.estimatedTime || fallbackStart || '09:00';
     const cleanSlotId = null;
 
-    const consultationFee = Number(
-      consultationType === 'online'
-        ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
-        : (activeDoc?.consultationFee || activeDoc?.fee || 500)
-    );
-
-    const platformFee = Math.round(consultationFee * 0.05);
-    const totalAmount = consultationFee + platformFee;
+    const mode = consultationType === 'online' ? 'online' : 'in_person';
+    const feeResult = resolveDoctorFee(activeDoc, mode);
+    if (!feeResult.valid) {
+      Alert.alert('Fee Unavailable', 'This doctor does not currently have a valid consultation fee configured.');
+      return;
+    }
+    const { consultationFee, platformFee, total: totalAmount } = calculateFeeBreakdown(feeResult.amount);
 
     console.log('QUEUE BOOKING PAYLOAD', {
       userId: cleanUserId,
@@ -1045,9 +1082,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
           </View>
           <View style={styles.feeSummaryBox}>
             <Text style={[styles.feeValueText, { color: colors.primary }]}>
-              ₹{consultationType === 'online'
-                ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
-                : (activeDoc?.consultationFee || activeDoc?.fee || 500)}
+              {formatDoctorFee(activeDoc, consultationType || 'in_person')}
             </Text>
             <Text style={[styles.feeLabelText, { color: colors.textMuted }]}>
               {consultationType === 'online' ? 'Video Fee' : 'Clinic Fee'}
@@ -1105,9 +1140,7 @@ const SlotSelectionScreen = ({ navigation, route }) => {
                   Your Queue #{queueInfo?.nextQueueNumber || 1}
                 </Text>
                 <Text style={[styles.bottomFeeValueText, { color: colors.textPrimary }]}>
-                  ₹{consultationType === 'online'
-                    ? (activeDoc?.consultationSettings?.virtualConsultationFee || activeDoc?.consultationFee || activeDoc?.fee || 500)
-                    : (activeDoc?.consultationFee || activeDoc?.fee || 500)}
+                  {formatDoctorFee(activeDoc, consultationType || 'in_person')}
                 </Text>
               </View>
               <TouchableOpacity

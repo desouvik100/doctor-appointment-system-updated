@@ -13,6 +13,7 @@ import shadows from '../../theme/shadows';
 import Avatar from '../../components/common/Avatar';
 import { QuickActionsGrid } from '../../components/common';
 import { useUser } from '../../context/UserContext';
+import { resetToRoute } from '../../navigation/navigationRef';
 import { useTheme } from '../../context/ThemeContext';
 import whatsappService from '../../services/whatsappService';
 
@@ -65,7 +66,7 @@ const ProfileScreen = ({ navigation }) => {
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Log Out', style: 'destructive',
-        onPress: async () => { await logout(); navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] }); },
+        onPress: async () => { await logout(); resetToRoute('Welcome'); },
       },
     ]);
   }, [logout, navigation]);

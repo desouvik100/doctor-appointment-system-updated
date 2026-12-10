@@ -204,7 +204,7 @@ export const addToFavorites = async (doctor) => {
       specialization: doctor.specialization,
       photo: doctor.photo || doctor.profilePhoto,
       rating: doctor.rating,
-      fee: doctor.consultationFee || doctor.fee,
+      fee: doctor.consultationFee ?? doctor.fee ?? null,
     });
     await AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
   }

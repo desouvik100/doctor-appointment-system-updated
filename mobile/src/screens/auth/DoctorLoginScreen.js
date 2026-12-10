@@ -69,6 +69,7 @@ const DoctorLoginScreen = ({ navigation })=>{
   }, []);
 
   const handleLogin = async () => {
+    if (loading) return;
     if (!email.trim() || !password) {
       Alert.alert('Error', 'Please enter email and password');
       return;
@@ -80,27 +81,12 @@ const DoctorLoginScreen = ({ navigation })=>{
       email: email.trim().toLowerCase(),
       password,
     };
-    console.log('🔵 [DOCTOR LOGIN] PAYLOAD:', { email: payload.email, password: '***' });
-    console.log('🔵 [DOCTOR LOGIN] ENDPOINT: /auth/doctor/login');
 
-   try {
-
-      const { user, token } = await doctorLogin(payload);
-
-      console.log('✅ [DOCTOR LOGIN] SUCCESS');
-      console.log('✅ [DOCTOR LOGIN] TOKEN RECEIVED:', token ? 'YES' : 'NO');
-      console.log('✅ [DOCTOR LOGIN] USER:', user?.email, user?.role);
-
-      await login(user, token);
-      navigation.replace('Main');
+    try {
+      const { user, token, refreshToken } = await doctorLogin(payload);
+      await login(user, token, refreshToken);
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
     } catch (error) {
-
-    // Quick fix: ignore this error for now
-      console.log('❌ [DOCTOR LOGIN] ERROR STATUS:', error.statusCode);
-      console.log('❌ [DOCTOR LOGIN] ERROR MESSAGE:', error.message);
-      console.log('❌ [DOCTOR LOGIN] ERROR CODE:', error.code);
-      console.log('❌ [DOCTOR LOGIN] FULL ERROR:', JSON.stringify(error, null, 2));
-
       let message = 'Login failed. Please check your credentials.';
       let title = 'Login Failed';
 
@@ -108,10 +94,9 @@ const DoctorLoginScreen = ({ navigation })=>{
         title = 'Server Starting Up';
         message = 'The server is waking up (free tier hosting). Please wait 30-60 seconds and try again.';
       } else if (error.code === 'ERR_NETWORK' || error.statusCode === 0) {
-       title = 'Connection Error';
+        title = 'Connection Error';
         message = 'Cannot connect to server. The server may be starting up. Please wait a moment and try again.';
       } else if (error.statusCode === 403) {
-
         if (error.message?.includes('suspended')) {
           title = 'Account Suspended';
         } else if (error.message?.includes('pending')) {
@@ -119,7 +104,7 @@ const DoctorLoginScreen = ({ navigation })=>{
         } else if (error.message?.includes('rejected')) {
           title = 'Account Rejected';
         }
-       message = error.message;
+        message = error.message;
       } else if (error.message) {
         message = error.message;
       }

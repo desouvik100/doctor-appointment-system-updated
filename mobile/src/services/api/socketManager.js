@@ -294,6 +294,7 @@ class SocketManager {
 
     this.isConnected = false;
     this.isConnecting = false;
+    this.isAuthPaused = false;
     this.reconnectAttempts = 0;
     this.subscribedRooms.clear();
     this.userId = null;
