@@ -3,10 +3,13 @@ let router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const mongoose = require('mongoose');
 const ImagingReport = require('../models/ImagingReport');
+const DicomStudy = require('../models/DicomStudy');
+const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
-const { convertDicomToImage } = require('../services/dicomParserService');
+const { convertDicomToImage, parseDicomFile } = require('../services/dicomParserService');
 const uploadDir = path.join(__dirname, '../uploads/imaging');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -63,40 +66,202 @@ const logAudit = async (req, action, entityId, entityName, changes = {}, severit
   }
 };
 
+const DICOM_EXTENSIONS = new Set(['.dcm', '.dicom', '.dic']);
+
+const isDicomFileName = (name = '', fileType = '') => {
+  const lower = String(name || '').toLowerCase().split('?')[0];
+  const ext = path.extname(lower);
+  if (DICOM_EXTENSIONS.has(ext)) return true;
+  if (String(fileType || '').toUpperCase() === 'DICOM' && (!ext || ext === '')) return true;
+  return false;
+};
+
+const buildRenderUrl = (patientSeg, fileSeg) =>
+  `/api/imaging/render/${encodeURIComponent(String(patientSeg || 'temp'))}/${encodeURIComponent(String(fileSeg))}`;
+
+const extractUploadSegments = (rawUrl = '', fallbackPatientId = '') => {
+  const cleaned = String(rawUrl || '').split('?')[0];
+  const uploadMatch = cleaned.match(/\/uploads\/imaging\/([^/]+)\/([^/]+)$/);
+  if (uploadMatch) {
+    return { patientSeg: decodeURIComponent(uploadMatch[1]), fileSeg: decodeURIComponent(uploadMatch[2]) };
+  }
+  const renderMatch = cleaned.match(/\/imaging\/render\/([^/]+)\/([^/]+)$/);
+  if (renderMatch) {
+    return { patientSeg: decodeURIComponent(renderMatch[1]), fileSeg: decodeURIComponent(renderMatch[2]) };
+  }
+  if (fallbackPatientId && cleaned && !cleaned.includes('/')) {
+    return { patientSeg: String(fallbackPatientId), fileSeg: cleaned };
+  }
+  return null;
+};
+
+const normalizeImagingImage = (img, fallbackPatientId) => {
+  const obj = typeof img?.toObject === 'function' ? img.toObject() : { ...(img || {}) };
+  const rawUrl = obj.fileUrl || obj.imageUrl || obj.url || '';
+  const segs = extractUploadSegments(rawUrl, fallbackPatientId)
+    || extractUploadSegments(obj.renderUrl || '', fallbackPatientId)
+    || (fallbackPatientId && obj.fileName ? { patientSeg: String(fallbackPatientId), fileSeg: obj.fileName } : null);
+
+  const dicomFlag = isDicomFileName(obj.fileName || rawUrl, obj.fileType);
+  if (dicomFlag && segs?.fileSeg) {
+    const renderUrl = obj.renderUrl || buildRenderUrl(segs.patientSeg, segs.fileSeg);
+    const thumbIsRaster = obj.thumbnailUrl && !isDicomFileName(obj.thumbnailUrl, '');
+    return {
+      ...obj,
+      fileUrl: rawUrl || `/uploads/imaging/${segs.patientSeg}/${segs.fileSeg}`,
+      imageUrl: renderUrl,
+      renderUrl,
+      thumbnailUrl: thumbIsRaster ? obj.thumbnailUrl : renderUrl
+    };
+  }
+
+  const resolvedUrl = obj.imageUrl || rawUrl || obj.thumbnailUrl || '';
+  return {
+    ...obj,
+    fileUrl: rawUrl || resolvedUrl,
+    imageUrl: resolvedUrl,
+    renderUrl: obj.renderUrl || resolvedUrl,
+    thumbnailUrl: obj.thumbnailUrl || resolvedUrl
+  };
+};
+
+const buildPatientImagingQuery = (patientId) => {
+  const strId = String(patientId || '').trim();
+  const isValidObjectId = mongoose.Types.ObjectId.isValid(strId)
+    && String(new mongoose.Types.ObjectId(strId)) === strId;
+  if (isValidObjectId) {
+    return {
+      isValidObjectId: true,
+      query: { $or: [{ patientId: strId }, { patientIdString: strId }] }
+    };
+  }
+  return {
+    isValidObjectId: false,
+    query: { patientIdString: strId }
+  };
+};
+
+const canAccessPatientImaging = (user, patientId) => {
+  if (!user) return false;
+  if (['admin', 'doctor', 'clinic', 'receptionist', 'staff'].includes(user.role)) return true;
+  const uid = String(user.id || user.userId || user._id || '');
+  return Boolean(uid) && uid === String(patientId);
+};
+
+const mapModalityToImagingType = (modality, explicitType) => {
+  if (explicitType && explicitType !== 'other') return explicitType;
+  const map = {
+    CR: 'X-Ray',
+    DX: 'X-Ray',
+    CT: 'CT',
+    MR: 'MRI',
+    US: 'Ultrasound',
+    MG: 'Mammography',
+    PT: 'PET',
+    XA: 'angiography',
+    NM: 'other',
+    OT: 'DICOM Upload'
+  };
+  return map[String(modality || '').toUpperCase()] || explicitType || 'DICOM Upload';
+};
+
+const resolveStoredImagingFile = (patientId, filename) => {
+  const safePatientId = path.basename(String(patientId || ''));
+  const safeFilename = path.basename(String(filename || ''));
+  const candidates = [
+    path.join(uploadDir, safePatientId, safeFilename),
+    path.join(uploadDir, 'temp', safeFilename)
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return { filePath: candidate, safeFilename };
+    }
+  }
+  if (fs.existsSync(uploadDir)) {
+    const entries = fs.readdirSync(uploadDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const alt = path.join(uploadDir, entry.name, safeFilename);
+      if (fs.existsSync(alt)) {
+        return { filePath: alt, safeFilename };
+      }
+    }
+  }
+  return null;
+};
+
 router.get('/render/:patientId/:filename', async (req, res) => {
   try {
     const { patientId, filename } = req.params;
-    const { invert } = req.query; 
-    let filePath = path.join(uploadDir, patientId, filename);
-    if (!fs.existsSync(filePath)) { 
-      filePath = path.join(uploadDir, 'temp', filename);
+    const { invert, wc, ww, preset } = req.query;
+    const resolved = resolveStoredImagingFile(patientId, filename);
+
+    if (!resolved) {
+      return res.status(404).json({ success: false, message: 'File not found' });
     }
-    
-    if (!fs.existsSync(filePath)) {
-     return res.status(404).json({ success: false, message: 'File not found' });
-    }
-   const ext = path.extname(filename).toLowerCase();
-    if (ext === '.dcm' || ext === '.dicom' || ext === '') {
+
+    const { filePath, safeFilename } = resolved;
+    const ext = path.extname(safeFilename).toLowerCase();
+    if (DICOM_EXTENSIONS.has(ext) || ext === '') {
       const fileBuffer = fs.readFileSync(filePath);
-      const result = convertDicomToImage(fileBuffer, { invert: invert === '1' });
-      
+      const isInverted = invert === '1' || invert === 'true';
+      const result = convertDicomToImage(fileBuffer, {
+        invert: isInverted,
+        windowCenter: wc,
+        windowWidth: ww,
+        preset
+      });
+
       if (result.success) {
         res.set('Content-Type', 'image/png');
-        res.set('Cache-Control', invert ? 'no-cache' : 'public, max-age=86400');
+        res.set('X-Dicom-Width', String(result.width || ''));
+        res.set('X-Dicom-Height', String(result.height || ''));
+        if (result.windowCenter !== undefined) {
+          res.set('X-Dicom-Window-Center', String(Math.round(result.windowCenter)));
+        }
+        if (result.windowWidth !== undefined) {
+          res.set('X-Dicom-Window-Width', String(Math.round(result.windowWidth)));
+        }
+        res.set('Cache-Control', (isInverted || wc || ww || preset) ? 'no-cache' : 'public, max-age=86400');
         return res.send(result.imageBuffer);
-      } else {
-        return res.status(500).json({ 
-          success: false, 
-          message: 'Failed to convert DICOM file',
-          error: result.error 
-        });
       }
-    } else {
-      res.sendFile(filePath);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to convert DICOM file',
+        error: result.error
+      });
     }
+    return res.sendFile(filePath);
   } catch (error) {
     console.log('Error rendering image:', error);
-   res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.get('/metadata/:patientId/:filename', verifyToken, async (req, res) => {
+  try {
+    const { patientId, filename } = req.params;
+    if (!canAccessPatientImaging(req.user, patientId)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+    const resolved = resolveStoredImagingFile(patientId, filename);
+    if (!resolved) {
+      return res.status(404).json({ success: false, message: 'File not found' });
+    }
+    const stat = fs.statSync(resolved.filePath);
+    const buffer = fs.readFileSync(resolved.filePath);
+    const parsed = parseDicomFile(buffer);
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, message: parsed.error || 'Unable to parse DICOM headers' });
+    }
+    return res.json({
+      success: true,
+      fileName: resolved.safeFilename,
+      fileSize: stat.size,
+      metadata: parsed.metadata
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
 });
 
@@ -174,185 +339,360 @@ router.get('/clinic/:clinicId', verifyToken, async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 });
-router.get('/patient/:patientId', async (req, res) => {
+const mapDicomStudyToReport = (study) => {
+  const flatImages = (study.series || []).flatMap(sr =>
+    (sr.images || []).map(img => normalizeImagingImage({
+      fileName: img.sopInstanceUID || `slice_${img.instanceNumber || 1}.dcm`,
+      fileUrl: img.imageUrl,
+      imageUrl: img.imageUrl,
+      renderUrl: img.imageUrl,
+      thumbnailUrl: img.thumbnailUrl || img.imageUrl,
+      fileType: 'DICOM',
+      dicomId: img.sopInstanceUID,
+      dicomMetadata: {
+        image: {
+          rows: img.rows,
+          columns: img.columns,
+          windowCenter: img.windowCenter,
+          windowWidth: img.windowWidth,
+          sliceLocation: img.sliceLocation,
+          sliceThickness: img.sliceThickness
+        },
+        series: {
+          modality: study.modality,
+          bodyPartExamined: study.bodyPartExamined
+        },
+        institution: {
+          institutionName: study.institutionName
+        },
+        patient: {
+          patientName: study.dicomPatientName
+        }
+      },
+      description: sr.seriesDescription || study.studyDescription || 'DICOM Image'
+    }, study.patientId))
+  );
+  const latestReport = (study.reports || [])[study.reports.length - 1];
+  return {
+    _id: study._id,
+    reportNumber: study.studyInstanceUID,
+    patientId: study.patientId,
+    patientName: study.dicomPatientName || 'Patient',
+    orderedByName: study.referringPhysician || 'DICOM Study',
+    imagingType: mapModalityToImagingType(study.modality),
+    bodyPart: study.bodyPartExamined || 'Unknown',
+    procedureDate: study.studyDate || study.createdAt,
+    createdAt: study.createdAt,
+    equipment: study.institutionName,
+    findings: latestReport?.findings || 'Pending radiologist review',
+    impression: latestReport?.impression || 'Pending radiologist review',
+    recommendations: latestReport?.recommendations || '',
+    reportedByName: latestReport?.reportedByName,
+    status: latestReport?.status === 'final' ? 'verified' : latestReport ? 'reported' : 'pending_report',
+    images: flatImages,
+    isDicomStudy: true
+  };
+};
+
+router.get('/patient/:patientId', verifyToken, async (req, res) => {
   try {
     const { patientId } = req.params;
-    
-    console.log('Fetching reports for patient:', patientId);
-    const mongoose = require('mongoose');
-    const isValidObjectId = mongoose.Types.ObjectId.isValid(patientId) && 
-                            String(new mongoose.Types.ObjectId(patientId)) === patientId;
-
-    let query;
-    if (isValidObjectId) {
-      query = {  patientId: patientId };
-    } else {
-      query = {
-        $or: [
-          {  patientIdString: patientId },
-          {  patientId: patientId }
-        ]
-      };
+    if (!canAccessPatientImaging(req.user, patientId)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
     }
 
-    const reports = await ImagingReport.find(query)
-      .sort({  createdAt: -1 })
-      .populate('orderedBy', 'name')
-      .populate('reportedBy', 'name');
+    const { isValidObjectId, query } = buildPatientImagingQuery(patientId);
+    const [rawReports, rawDicomStudies] = await Promise.all([
+      ImagingReport.find(query)
+        .sort({ createdAt: -1 })
+        .populate('orderedBy', 'name')
+        .populate('reportedBy', 'name'),
+      isValidObjectId
+        ? DicomStudy.find({ patientId }).sort({ studyDate: -1 }).lean()
+        : Promise.resolve([])
+    ]);
 
-    console.log(`Found ${reports.length} reports for patient ${patientId}`);
+    const normalizedReports = rawReports.map(r => {
+      const obj = r.toObject();
+      obj.images = (obj.images || []).map(img => normalizeImagingImage(img, obj.patientId || obj.patientIdString || patientId));
+      return obj;
+    });
 
-   res.json({ success: true, reports });
+    const knownNumbers = new Set(normalizedReports.map(r => r.reportNumber).filter(Boolean));
+    const extraStudies = rawDicomStudies
+      .filter(st => !knownNumbers.has(st.studyInstanceUID))
+      .map(mapDicomStudyToReport);
+
+    const reports = [...normalizedReports, ...extraStudies].sort(
+      (a, b) => new Date(b.createdAt || b.procedureDate || 0) - new Date(a.createdAt || a.procedureDate || 0)
+    );
+
+    res.json({ success: true, reports });
   } catch (error) {
     console.error('Error fetching patient imaging reports:', error);
-    res.status(500).json({  success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/patients/:patientId/studies', verifyToken, async (req, res) => {
   try {
     const { patientId } = req.params;
+    if (!canAccessPatientImaging(req.user, patientId)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
 
-    const reports = await ImagingReport.find({ patientId })
-      .sort({ createdAt: -1 })
-      .populate('orderedBy', 'name')
-      .populate('reportedBy', 'name');
-    const studies = reports.map(report => ({ 
-      _id: report._id,
-      studyId: report._id,
-      studyInstanceUID: report.reportNumber || `STUDY_${report._id}`,
-      studyDate: report.procedureDate || report.createdAt,
-      modality: report.imagingType,
-      studyDescription: `${report.imagingType} - ${report.bodyPart}`,
-      bodyPartExamined: report.bodyPart,
-      totalImages: report.images?.length || 0,
-      totalSeries: 1,
-      series: report.images?.length > 0 ? [{ 
-        seriesInstanceUID: `SERIES_${report._id}`,
-        seriesDescription: report.bodyPart,
+    const { isValidObjectId, query } = buildPatientImagingQuery(patientId);
+    const [reports, dicomStudies] = await Promise.all([
+      ImagingReport.find(query)
+        .sort({ createdAt: -1 })
+        .populate('orderedBy', 'name')
+        .populate('reportedBy', 'name'),
+      isValidObjectId
+        ? DicomStudy.find({ patientId }).sort({ studyDate: -1 }).lean()
+        : Promise.resolve([])
+    ]);
+
+    const mappedReports = reports.map(report => {
+      const normImages = (report.images || []).map(img =>
+        normalizeImagingImage(img, report.patientId || report.patientIdString || patientId)
+      );
+      return {
+        _id: report._id,
+        studyId: report._id,
+        studyInstanceUID: report.reportNumber || `STUDY_${report._id}`,
+        studyDate: report.procedureDate || report.createdAt,
         modality: report.imagingType,
-        images: report.images
-      }] : [],
-      report: { 
-        findings: report.findings,
-        impression: report.impression,
-        recommendations: report.recommendations,
-        status: report.status,
-        reportedBy: report.reportedByName,
-        reportedAt: report.reportedAt
-      }
-    }));
+        studyDescription: `${report.imagingType} - ${report.bodyPart}`,
+        bodyPartExamined: report.bodyPart,
+        patientName: report.patientName,
+        institutionName: report.equipment,
+        orderedByName: report.orderedByName || report.orderedBy?.name,
+        totalImages: normImages.length,
+        totalSeries: normImages.length > 0 ? 1 : 0,
+        series: normImages.length > 0 ? [{
+          seriesInstanceUID: `SERIES_${report._id}`,
+          seriesDescription: report.bodyPart,
+          modality: report.imagingType,
+          images: normImages
+        }] : [],
+        report: {
+          findings: report.findings,
+          impression: report.impression,
+          recommendations: report.recommendations,
+          status: report.status,
+          reportedBy: report.reportedByName || report.reportedBy?.name,
+          reportedAt: report.reportedAt
+        }
+      };
+    });
 
-    res.json({  success: true, data: studies, studies });
+    const knownUIDs = new Set(mappedReports.map(s => s.studyInstanceUID));
+    const normalizedDicomStudies = dicomStudies
+      .filter(st => !knownUIDs.has(st.studyInstanceUID))
+      .map(st => ({
+        ...st,
+        studyId: st._id,
+        series: (st.series || []).map(sr => ({
+          ...sr,
+          images: (sr.images || []).map(img => normalizeImagingImage(img, st.patientId || patientId))
+        })),
+        report: st.reports?.length ? st.reports[st.reports.length - 1] : null
+      }));
+
+    const studies = [...mappedReports, ...normalizedDicomStudies].sort(
+      (a, b) => new Date(b.studyDate || 0) - new Date(a.studyDate || 0)
+    );
+
+    res.json({ success: true, data: studies, studies });
   } catch (error) {
     console.error('Error fetching patient imaging studies:', error);
-    res.status(500).json({ success: false, message: error.message }); 
+    res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.post('/reports', verifyToken, async (req, res) => {
   try {
     const { studyId, findings, impression, recommendations } = req.body;
 
     const report = await ImagingReport.findById(studyId);
-    if (!report) {
-      return res.status(404).json({  success: false, message: 'Report not found' });
+    if (report) {
+      if (report.isLocked) {
+        return res.status(403).json({ success: false, message: 'Report is locked' });
+      }
+      report.findings = findings;
+      report.impression = impression;
+      report.recommendations = recommendations;
+      report.reportedBy = req.user?.id || req.user?.userId;
+      report.reportedByName = req.user?.name || report.reportedByName;
+      report.reportedAt = new Date();
+      report.status = 'reported';
+
+      await report.save();
+      await logAudit(req, 'update', report._id, report.reportNumber, { after: { status: 'reported' } }, 'medium');
+      return res.json({ success: true, message: 'Report saved', report });
     }
 
-    report.findings = findings;
-    report.impression = impression;
-    report.recommendations = recommendations;
-    report.reportedBy = req.user?.id;
-    report.reportedByName = req.user?.name;
-    report.reportedAt = new Date();
-    report.status = 'reported';
+    const dicomStudy = await DicomStudy.findById(studyId);
+    if (!dicomStudy) {
+      return res.status(404).json({ success: false, message: 'Report not found' });
+    }
 
-    await report.save();
-
-   res.json({  success: true, message: 'Report saved', report });
+    dicomStudy.reports.push({
+      reportId: 'RPT_' + Date.now(),
+      reportType: 'final',
+      findings,
+      impression,
+      recommendations,
+      reportedBy: req.user?.id || req.user?.userId,
+      reportedAt: new Date(),
+      status: 'final'
+    });
+    await dicomStudy.save();
+    return res.json({ success: true, message: 'Report saved', report: dicomStudy });
   } catch (error) {
     console.error('Error saving imaging report:', error);
-    res.status(500).json({  success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
-});
-router.post('/upload', upload.array('files', 500), async (req, res) => {
+});
+router.post('/upload', verifyToken, upload.array('files', 500), async (req, res) => {
   try {
-    const { patientId, clinicId } = req.body;
+    const {
+      patientId,
+      clinicId,
+      imagingType: requestedType,
+      bodyPart: requestedBodyPart,
+      clinicalHistory,
+      indication,
+      description,
+      appointmentId
+    } = req.body;
     const files = req.files || [];
 
-    console.log('Upload request received:', { patientId, clinicId, filesCount: files.length, user: req.user?.id });
+    const authUserId = req.user?.id || req.user?.userId || req.user?._id;
     let finalPatientId = patientId;
-   if (!finalPatientId || finalPatientId === 'undefined' || finalPatientId === 'null') {
-      if (req.user?.id) {
-        finalPatientId = req.user.id;
-      } else {
-        finalPatientId = 'temp_' + Date.now();
-     }
+    if (!finalPatientId || finalPatientId === 'undefined' || finalPatientId === 'null') {
+      finalPatientId = authUserId ? String(authUserId) : ('temp_' + Date.now());
+    }
+    if (req.user?.role === 'patient' && authUserId && String(finalPatientId) !== String(authUserId)) {
+      return res.status(403).json({ success: false, message: 'Patients can only upload scans to their own profile' });
     }
 
-    console.log('Using patientId:', finalPatientId);
-
     if (files.length === 0) {
-      return res.status(400).json({  success: false, message: 'No files uploaded' });
-    }
-    const patientDir = path.join(uploadDir, finalPatientId.toString());
+      return res.status(400).json({ success: false, message: 'No files uploaded' });
+    }
+
+    const safePatientFolder = path.basename(String(finalPatientId));
+    const patientDir = path.join(uploadDir, safePatientFolder);
     if (!fs.existsSync(patientDir)) {
       fs.mkdirSync(patientDir, { recursive: true });
     }
 
+    const isValidObjectId = mongoose.Types.ObjectId.isValid(finalPatientId)
+      && String(new mongoose.Types.ObjectId(finalPatientId)) === String(finalPatientId);
+
+    let resolvedPatient = null;
+    if (isValidObjectId) {
+      resolvedPatient = await User.findById(finalPatientId).select('name age gender dateOfBirth').lean();
+    }
+
     const movedFiles = [];
+    let firstDicomMeta = null;
+
     for (const file of files) {
       const newPath = path.join(patientDir, file.filename);
+      let storedFolder = safePatientFolder;
+
       try {
         fs.renameSync(file.path, newPath);
-        movedFiles.push({
-          fileName: file.originalname,
-          fileUrl: `/uploads/imaging/${finalPatientId}/${file.filename}`,
-          fileType: 'DICOM',
-          description: file.originalname
-        });
       } catch (moveErr) {
-        console.error('Error moving file:', moveErr);
-        movedFiles.push({ 
-          fileName: file.originalname,
-          fileUrl: `/uploads/imaging/temp/${file.filename}`,
-          fileType: 'DICOM',
-          description: file.originalname
-        });
+        try {
+          fs.copyFileSync(file.path, newPath);
+          fs.unlinkSync(file.path);
+        } catch (copyErr) {
+          storedFolder = 'temp';
+        }
       }
-    }
+
+      const finalFilePath = storedFolder === 'temp'
+        ? path.join(uploadDir, 'temp', file.filename)
+        : newPath;
+      const fileUrl = `/uploads/imaging/${storedFolder}/${file.filename}`;
+      const isDicom = isDicomFileName(file.originalname, file.mimetype) || isDicomFileName(file.originalname, 'DICOM');
+
+      let dicomMetadata = null;
+      if (isDicom && fs.existsSync(finalFilePath)) {
+        try {
+          const parsed = parseDicomFile(fs.readFileSync(finalFilePath));
+          if (parsed.success && parsed.metadata) {
+            dicomMetadata = parsed.metadata;
+            if (!firstDicomMeta) firstDicomMeta = parsed.metadata;
+          }
+        } catch (parseErr) {
+          console.warn('DICOM header parse skipped for', file.originalname, parseErr.message);
+        }
+      }
+
+      const renderUrl = isDicom ? buildRenderUrl(storedFolder, file.filename) : fileUrl;
+      movedFiles.push({
+        fileName: file.originalname,
+        fileUrl,
+        imageUrl: renderUrl,
+        renderUrl,
+        thumbnailUrl: renderUrl,
+        fileType: isDicom ? 'DICOM' : (path.extname(file.originalname).replace('.', '').toUpperCase() || 'IMAGE'),
+        fileSize: file.size,
+        dicomId: dicomMetadata?.image?.sopInstanceUID || undefined,
+        dicomMetadata,
+        description: description || dicomMetadata?.study?.studyDescription || file.originalname
+      });
+    }
+
     const date = new Date();
-   const year = date.getFullYear().toString().slice(-2);
+    const year = date.getFullYear().toString().slice(-2);
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
     const reportNumber = `DCM${year}${month}${day}${random}`;
-    const mongoose = require('mongoose');
-    const isValidObjectId = mongoose.Types.ObjectId.isValid(finalPatientId) && 
-                           String(new mongoose.Types.ObjectId(finalPatientId)) === finalPatientId;
-    const reportData = { 
+
+    const detectedModality = firstDicomMeta?.series?.modality;
+    const detectedBodyPart = firstDicomMeta?.series?.bodyPartExamined || firstDicomMeta?.study?.studyDescription;
+    const computedAge = resolvedPatient?.age || (resolvedPatient?.dateOfBirth
+      ? Math.max(0, new Date().getFullYear() - new Date(resolvedPatient.dateOfBirth).getFullYear())
+      : undefined);
+
+    const reportData = {
       reportNumber,
-      patientName: req.user?.name || 'Patient',
-      orderedByName: req.user?.name || 'Self Upload',
-      imagingType: 'other',
-      bodyPart: 'Multiple',
+      patientName: resolvedPatient?.name || firstDicomMeta?.patient?.patientName || req.user?.name || 'Patient',
+      patientAge: computedAge,
+      patientGender: resolvedPatient?.gender || firstDicomMeta?.patient?.sex,
+      orderedByName: req.user?.name || 'Patient Self Upload',
+      imagingType: mapModalityToImagingType(detectedModality, requestedType),
+      bodyPart: (requestedBodyPart && requestedBodyPart.trim()) || detectedBodyPart || 'Diagnostic Scan',
+      clinicalHistory,
+      indication,
+      equipment: firstDicomMeta?.institution?.institutionName || undefined,
       findings: 'Pending radiologist review',
       impression: 'Pending radiologist review',
       status: 'pending_report',
-      procedureDate: new Date(),
+      procedureDate: firstDicomMeta?.study?.studyDate || new Date(),
       images: movedFiles
-    };
+    };
+
     if (isValidObjectId) {
       reportData.patientId = finalPatientId;
     } else {
       reportData.patientIdString = finalPatientId;
-    }
+    }
+    if (appointmentId && mongoose.Types.ObjectId.isValid(appointmentId)) {
+      reportData.appointmentId = appointmentId;
+    }
     if (clinicId && mongoose.Types.ObjectId.isValid(clinicId)) {
       reportData.clinicId = clinicId;
     } else if (req.user?.clinicId && mongoose.Types.ObjectId.isValid(req.user.clinicId)) {
       reportData.clinicId = req.user.clinicId;
     }
-
-    if (req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id)) {
-      reportData.orderedBy = req.user.id;
+    if (authUserId && mongoose.Types.ObjectId.isValid(String(authUserId)) && req.user?.role !== 'patient') {
+      reportData.orderedBy = String(authUserId);
     }
 
     const report = new ImagingReport(reportData);
@@ -391,12 +731,15 @@ router.get('/:id', verifyToken, async (req, res) => {
       .populate('verifiedBy', 'name');
 
     if (!report) {
-      return res.status(404).json({  success: false, message: 'Report not found' });
+      return res.status(404).json({ success: false, message: 'Report not found' });
     }
+
+    const obj = report.toObject();
+    obj.images = (obj.images || []).map(img => normalizeImagingImage(img, obj.patientId?._id || obj.patientId || obj.patientIdString));
 
     await logAudit(req, 'read', report._id, report.reportNumber, {}, 'low');
 
-    res.json({ success: true, report });
+    res.json({ success: true, report: obj });
   } catch (error) {
     console.error('Error fetching imaging report:', error);
     res.status(500).json({  success: false, message: error.message });
@@ -574,6 +917,81 @@ router.post('/:id/images', verifyToken, async (req, res) => {
   } catch (error) {
     console.error('Error uploading images:', error);
     res.status(500).json({  success: false, message: error.message });
+  }
+});
+
+router.get('/:id/images/:imageKey', verifyToken, async (req, res) => {
+  try {
+    const report = await ImagingReport.findById(req.params.id).lean();
+    if (!report) {
+      return res.status(404).json({ success: false, message: 'Report not found' });
+    }
+    const targetPatientId = report.patientId || report.patientIdString || '';
+    if (!canAccessPatientImaging(req.user, targetPatientId)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+    const key = decodeURIComponent(req.params.imageKey || '');
+    const img = (report.images || []).find(
+      item => String(item._id) === key || item.fileName === key || item.dicomId === key
+    );
+    if (!img) {
+      return res.status(404).json({ success: false, message: 'Image not found' });
+    }
+    const segs = extractUploadSegments(img.fileUrl || img.imageUrl, targetPatientId);
+    const resolved = segs ? resolveStoredImagingFile(segs.patientSeg, segs.fileSeg) : null;
+    if (!resolved) {
+      return res.status(404).json({ success: false, message: 'Stored file not found' });
+    }
+    if (req.query.raw === '1') {
+      return res.download(resolved.filePath, img.fileName || resolved.safeFilename);
+    }
+    if (isDicomFileName(img.fileName || resolved.safeFilename, img.fileType)) {
+      const converted = convertDicomToImage(fs.readFileSync(resolved.filePath), {
+        invert: req.query.invert === '1',
+        windowCenter: req.query.wc,
+        windowWidth: req.query.ww,
+        preset: req.query.preset
+      });
+      if (converted.success) {
+        res.set('Content-Type', 'image/png');
+        return res.send(converted.imageBuffer);
+      }
+      return res.status(500).json({ success: false, message: converted.error || 'Failed to render DICOM' });
+    }
+    return res.sendFile(resolved.filePath);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/:id', verifyToken, async (req, res) => {
+  try {
+    const report = await ImagingReport.findById(req.params.id);
+    if (!report) {
+      return res.status(404).json({ success: false, message: 'Report not found' });
+    }
+    const targetPatientId = String(report.patientId || report.patientIdString || '');
+    if (!canAccessPatientImaging(req.user, targetPatientId)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+    if (report.isLocked) {
+      return res.status(403).json({ success: false, message: 'Locked imaging reports cannot be deleted' });
+    }
+
+    for (const img of report.images || []) {
+      const segs = extractUploadSegments(img.fileUrl || img.imageUrl, targetPatientId);
+      const resolved = segs ? resolveStoredImagingFile(segs.patientSeg, segs.fileSeg) : null;
+      if (resolved?.filePath && fs.existsSync(resolved.filePath)) {
+        try { fs.unlinkSync(resolved.filePath); } catch (e) {}
+      }
+    }
+
+    await ImagingReport.deleteOne({ _id: report._id });
+    await logAudit(req, 'delete', report._id, report.reportNumber || String(report._id), {}, 'medium');
+    return res.json({ success: true, message: 'Imaging record deleted' });
+  } catch (error) {
+    console.error('Error deleting imaging report:', error);
+    return res.status(500).json({ success: false, message: error.message });
   }
 });
 

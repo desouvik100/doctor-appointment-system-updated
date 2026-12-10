@@ -14,7 +14,7 @@ let imagingReportSchema = new mongoose.Schema({
   indication: { type: String },
   imagingType: { 
     type: String, 
-    enum: ['xray', 'ct', 'mri', 'usg', 'mammography', 'pet', 'dexa', 'fluoroscopy', 'angiography', 'ecg', 'echo', 'eeg', 'other', 'X-Ray', 'CT', 'MRI', 'Ultrasound', 'PET', 'Mammography', 'DICOM Upload'],
+    enum: ['xray', 'ct', 'mri', 'usg', 'mammography', 'pet', 'dexa', 'fluoroscopy', 'angiography', 'ecg', 'echo', 'eeg', 'other', 'X-Ray', 'CT', 'MRI', 'Ultrasound', 'PET', 'Mammography', 'DICOM Upload', 'CR', 'MR', 'US', 'DX', 'MG', 'OT', 'DICOM'],
     default: 'other'
   },
   bodyPart: { type: String, default: 'Unknown' },
@@ -33,11 +33,15 @@ let imagingReportSchema = new mongoose.Schema({
   images: [{
     fileName: { type: String },
     fileUrl: { type: String },
+    imageUrl: { type: String },
+    renderUrl: { type: String },
     fileType: { type: String },
+    fileSize: { type: Number },
     thumbnailUrl: { type: String },
-    dicomId: { type: String }, 
+    dicomId: { type: String },
+    dicomMetadata: { type: mongoose.Schema.Types.Mixed },
     uploadedAt: { type: Date, default: Date.now },
-   description: { type: String }
+    description: { type: String }
   }],
   reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor' }, 
   reportedByName: { type: String },

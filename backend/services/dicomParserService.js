@@ -264,8 +264,21 @@ module.exports = {
   VALID_MODALITIES
 };
 
+const WINDOW_PRESETS = {
+  lung: { wc: -600, ww: 1500 },
+  bone: { wc: 400, ww: 1800 },
+  brain: { wc: 40, ww: 80 },
+  soft: { wc: 50, ww: 350 },
+  abdomen: { wc: 60, ww: 400 }
+};
+
 function convertDicomToImage(fileBuffer, options = {}) {
-  const { invert = false } = options;
+  const {
+    invert = false,
+    windowCenter: overrideWC,
+    windowWidth: overrideWW,
+    preset
+  } = options;
   if (!createCanvas) {
    return { success: false, error: 'Canvas not available' };
   }
@@ -298,6 +311,9 @@ function convertDicomToImage(fileBuffer, options = {}) {
      return { success: false, error: 'No pixel data found' };
     }
     
+    if (pixelDataElement.encapsulatedPixelData) {
+      return { success: false, error: 'Compressed/encapsulated DICOM transfer syntax is not supported for direct PNG rendering' };
+    }
     const pixelData = new Uint8Array(dataSet.byteArray.buffer, pixelDataElement.dataOffset, pixelDataElement.length);
     const canvas = createCanvas(columns, rows);
     const ctx = canvas.getContext('2d');
@@ -317,12 +333,27 @@ function convertDicomToImage(fileBuffer, options = {}) {
       }
     } else if (bitsAllocated === 8) {
       for (let i = 0; i < pixelData.length && i < rows * columns; i++) {
-        pixelValues.push(pixelData[i]);
-        if (pixelData[i] < minPixel) minPixel = pixelData[i];
-        if (pixelData[i] > maxPixel) maxPixel = pixelData[i];
-     }
-    }
-    if (!windowCenter || !windowWidth || isNaN(windowCenter) || isNaN(windowWidth)) {
+        const raw = pixelData[i];
+        const value = pixelRepresentation === 1 && raw > 127 ? raw - 256 : raw;
+        pixelValues.push(value);
+        if (value < minPixel) minPixel = value;
+        if (value > maxPixel) maxPixel = value;
+      }
+    }
+    if (preset && WINDOW_PRESETS[String(preset).toLowerCase()]) {
+      const p = WINDOW_PRESETS[String(preset).toLowerCase()];
+      windowCenter = p.wc;
+      windowWidth = p.ww;
+    }
+    const parsedWC = Number(overrideWC);
+    const parsedWW = Number(overrideWW);
+    if (overrideWC !== undefined && overrideWC !== null && overrideWC !== '' && Number.isFinite(parsedWC)) {
+      windowCenter = parsedWC;
+    }
+    if (overrideWW !== undefined && overrideWW !== null && overrideWW !== '' && Number.isFinite(parsedWW) && parsedWW > 0) {
+      windowWidth = parsedWW;
+    }
+    if (windowCenter === undefined || windowCenter === null || windowWidth === undefined || windowWidth === null || isNaN(windowCenter) || isNaN(windowWidth) || windowWidth <= 0) {
       windowCenter = (minPixel + maxPixel) / 2;
       windowWidth = maxPixel - minPixel || 1;
     }
@@ -360,7 +391,9 @@ function convertDicomToImage(fileBuffer, options = {}) {
       success: true,
       imageBuffer: canvas.toBuffer('image/png'),
       width: columns,
-      height: rows
+      height: rows,
+      windowCenter,
+      windowWidth
     };
   } catch (error) {
     console.error('DICOM to image conversion error:', error.message);
