@@ -2,12 +2,13 @@ const express = require('express');
 const http = require('http');
 const mongoose = require('mongoose');
 const cors = require('cors');
-const compression = require('compression'); 
-const helmet = require('helmet'); 
-const rateLimit = require('express-rate-limit'); 
+const compression = require('compression');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec } = require('./config/swagger');
-require('dotenv').config();
+require('dotenv').config();
+
 require('./services/jwtTokenService').getSigningSecret();
 const { initializeScheduler } = require('./services/appointmentScheduler');
 const { initializeMedicineReminders } = require('./services/medicineReminderService');
@@ -18,7 +19,9 @@ const { securityMonitor, trackFailedLogin } = require('./middleware/securityMidd
 const { sanitizeInputs } = require('./middleware/validateRequest');
 const { errorMiddleware, requestLoggerMiddleware } = require('./services/errorLoggingService');
 const backupService = require('./services/backupService');
-const { initializeSocket } = require('./services/socketManager');
+const { initializeSocket } = require('./services/socketManager');
+
+
 if (!process.env.JWT_SECRET) {
   console.error('❌ FATAL: JWT_SECRET environment variable is not set. Server cannot start.');
   process.exit(1);
@@ -36,11 +39,14 @@ if (proxyHops !== undefined) {
   }
   app.set('trust proxy', Number(proxyHops));
 }
-const server = http.createServer(app);
+const server = http.createServer(app);
+
+
 app.use(helmet({
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
   crossOriginEmbedderPolicy: process.env.NODE_ENV === 'production'
-}));
+}));
+
 app.use(compression({
   level: 6,
   threshold: 1024,
@@ -48,26 +54,29 @@ app.use(compression({
     if (req.headers['x-no-compression']) return false;
     return compression.filter(req, res);
   }
-}));
+}));
+
 if (process.env.NODE_ENV === 'production') {
   const productionLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, 
-    max: 1000, 
+    windowMs: 15 * 60 * 1000,
+    max: 1000,
     message: {
       success: false,
       message: 'Too many requests from this IP, please try again later.',
-     retryAfter: 15 * 60
+      retryAfter: 15 * 60
     },
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => {
-     return req.path === '/api/health' || req.path.startsWith('/api/admin');
+    skip: (req) => {
+
+      return req.path === '/api/health' || req.path.startsWith('/api/admin');
     }
   });
-  
+
   app.use(productionLimiter);
   console.log('🛡️ Production rate limiting enabled');
-}
+}
+
 cacheService.initializeRedis().then(connected => {
   if (connected) {
     console.log('🚀 Redis cache enabled for high performance');
@@ -80,33 +89,36 @@ app.use((req, res, next) => {
     del: cacheService.del
   };
   next();
-});
+});
+
 const rateLimitMap = new Map();
-const RATE_LIMIT_WINDOW = 60000; 
+const RATE_LIMIT_WINDOW = 60000;
 const RATE_LIMIT_MAX = 300;
 
-app.use((req, res, next) => {
+app.use((req, res, next) => {
+
   const isDev = process.env.NODE_ENV !== 'production';
   const isLocalhost = ['127.0.0.1', 'localhost', '::1'].includes(req.ip);
-  
+
   if (isDev || isLocalhost || process.env.PERFORMANCE_TEST === 'true') {
     console.log(`[RATE-LIMIT-BYPASS] ${req.method} ${req.path} from ${req.ip} (isDev=${isDev}, localhost=${isLocalhost})`);
-    return next(); 
-  }
+    return next();
+  }
+
   const ip = req.ip || req.connection.remoteAddress;
   const now = Date.now();
-  
+
   if (!rateLimitMap.has(ip)) {
     rateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
   } else {
     const record = rateLimitMap.get(ip);
     if (now > record.resetTime) {
       record.count = 1;
-     record.resetTime = now + RATE_LIMIT_WINDOW;
+      record.resetTime = now + RATE_LIMIT_WINDOW;
     } else {
       record.count++;
       if (record.count > RATE_LIMIT_MAX) {
-        return res.status(429).json({ 
+        return res.status(429).json({
           message: 'Too many requests. Please try again later.',
           retryAfter: Math.ceil((record.resetTime - now) / 1000)
         });
@@ -114,7 +126,8 @@ app.use((req, res, next) => {
     }
   }
   next();
-});
+});
+
 setInterval(() => {
   const now = Date.now();
   for (const [ip, record] of rateLimitMap.entries()) {
@@ -130,11 +143,13 @@ const ALLOWED_ORIGINS = [
   process.env.CORS_ORIGIN,
   'https://doctor-appointment-system-updated.vercel.app',
   'https://healthsyncpro.in',
-  'https://www.healthsyncpro.in',
+  'https://www.healthsyncpro.in',
+
   'capacitor://localhost',
   'ionic://localhost',
   'http://localhost',
-  'https://localhost',
+  'https://localhost',
+
   'file://'
 ].filter(Boolean);
 
@@ -145,13 +160,18 @@ const isAllowedCorsOrigin = (origin) => {
 };
 
 app.use(cors({
-  origin: (origin, callback) => {
+  origin: (origin, callback) => {
+
+
+
+
     if (!origin) {
       return callback(null, true);
     }
     if (isAllowedCorsOrigin(origin)) {
       return callback(null, true);
-    }
+    }
+
     return callback(null, false);
   },
   credentials: true,
@@ -172,24 +192,29 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   if (['/api/payments/webhook', '/api/patient-checkout/webhook'].includes(req.path)) {
     return next();
-  }
+  }
+
   return express.json({ limit: '10mb' })(req, res, next);
 });
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
 const path = require('path');
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(sanitizeInputs);
-app.use((req, res, next) => {
+app.use((req, res, next) => {
+
   res.set('X-Response-Time', Date.now().toString());
   next();
-});
-app.use(requestLoggerMiddleware());
+});
+
+app.use(requestLoggerMiddleware());
+
 const connectDB = async (retryCount = 0) => {
   const MAX_RETRIES = 5;
   try {
     const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/doctor_appointment';
     const conn = await mongoose.connect(mongoUri, {
-     maxPoolSize: 50,
+      maxPoolSize: 50,
       minPoolSize: 10,
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,
@@ -198,22 +223,25 @@ const connectDB = async (retryCount = 0) => {
     });
     console.log(`MongoDB Connected: ${conn.connection.host}`);
     console.log(`Connection Pool: min=${10}, max=${50}`);
-  } catch (err) {
-   if (err.code === 8000 || err.codeName === 'AtlasError' || err.message?.includes('bad auth')) {
+  } catch (err) {
+
+    if (err.code === 8000 || err.codeName === 'AtlasError' || err.message?.includes('bad auth')) {
       console.error('❌ FATAL: MongoDB authentication failed. Check MONGODB_URI credentials in Render dashboard.');
-      console.error('   Error:', err.message);
+      console.error('   Error:', err.message);
+
       return;
     }
     if (retryCount >= MAX_RETRIES) {
       console.error(`❌ MongoDB failed after ${MAX_RETRIES} retries. Giving up.`);
       return;
     }
-   const delay = Math.min(5000 * (retryCount + 1), 30000);
+    const delay = Math.min(5000 * (retryCount + 1), 30000);
     console.error(`MongoDB connection error (attempt ${retryCount + 1}/${MAX_RETRIES}):`, err.message);
     console.log(`Retrying in ${delay / 1000}s...`);
     setTimeout(() => connectDB(retryCount + 1), delay);
   }
-};
+};
+
 mongoose.connection.on('disconnected', () => {
   console.warn('⚠️ MongoDB disconnected. Attempting reconnection...');
 });
@@ -221,31 +249,40 @@ mongoose.connection.on('disconnected', () => {
 mongoose.connection.on('error', (err) => {
   console.error('MongoDB error:', err);
 });
-connectDB();
-const { checkBlockedIP } = require('./middleware/securityMiddleware');
-app.use('/api', checkBlockedIP);
-app.use('/api', securityMonitor);
+connectDB();
+
+
+const { checkBlockedIP } = require('./middleware/securityMiddleware');
+
+app.use('/api', checkBlockedIP);
+
+app.use('/api', securityMonitor);
+
 app.use('/api/auth', trackFailedLogin);
 
-console.log('🛡️ AI Security monitoring enabled');
+console.log('🛡️ AI Security monitoring enabled');
+
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   explorer: true,
   customCss: '.swagger-ui .topbar { display: none }',
   customSiteTitle: 'HealthSync API Documentation'
-}));
+}));
+
 app.get('/api/openapi.json', (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.send(swaggerSpec);
 });
 
 console.log('📚 Swagger docs available at /api/docs');
-console.log('📄 OpenAPI JSON spec at /api/openapi.json');
+console.log('📄 OpenAPI JSON spec at /api/openapi.json');
+
 app.get('/api/health', async (req, res) => {
   const dbState = mongoose.connection.readyState;
-  const dbStates = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+  const dbStates = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+
   let cacheStatus = 'unknown';
   try {
-   await cacheService.set('health_check', '1', 5);
+    await cacheService.set('health_check', '1', 5);
     const val = await cacheService.get('health_check');
     cacheStatus = val === '1' ? 'healthy' : 'degraded';
   } catch { cacheStatus = 'unavailable'; }
@@ -257,14 +294,14 @@ app.get('/api/health', async (req, res) => {
   } catch { emailStatus = { error: 'unavailable' }; }
 
   const healthy = dbState === 1;
-  res.status(healthy ? 200 : 503).json({ 
+  res.status(healthy ? 200 : 503).json({
     status: healthy ? 'OK' : 'DEGRADED',
     version: '2.2.0',
     database: {
       status: dbStates[dbState] || 'unknown',
       name: mongoose.connection.name,
       host: mongoose.connection.host
-   },
+    },
     cache: cacheStatus,
     email: emailStatus,
     uptime: Math.floor(process.uptime()),
@@ -275,9 +312,10 @@ app.get('/api/health', async (req, res) => {
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development'
   });
-});
+});
+
 app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/auth/token', require('./routes/authTokenRoutes')); 
+app.use('/api/auth/token', require('./routes/authTokenRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/doctors', require('./routes/doctorRoutes'));
 app.use('/api/appointments', require('./routes/appointmentRoutes'));
@@ -292,7 +330,7 @@ app.use('/api/whatsapp', require('./routes/whatsappRoutes'));
 app.use('/api/consultations', require('./routes/consultationRoutes'));
 app.use('/api/location', require('./routes/locationRoutes'));
 app.use('/api/family', require('./routes/familyRoutes'));
-app.use('/api/reviews', require('./routes/reviewRoutes')); 
+app.use('/api/reviews', require('./routes/reviewRoutes'));
 app.use('/api/prescriptions', require('./routes/prescriptionRoutes'));
 app.use('/api/favorites', require('./routes/favoritesRoutes'));
 app.use('/api/patient-checkout', require('./routes/patientCheckoutRoutes'));
@@ -311,7 +349,7 @@ app.use('/api/medicine-reminders', require('./routes/medicineReminderRoutes'));
 app.use('/api/health-packages', require('./routes/healthPackageRoutes'));
 app.use('/api/referrals', require('./routes/referralRoutes'));
 app.use('/api/loyalty-points', require('./routes/loyaltyPointsRoutes'));
-app.use('/api/queue', require('./routes/queueRoutes')); 
+app.use('/api/queue', require('./routes/queueRoutes'));
 app.use('/api/doctor-leaves', require('./routes/doctorLeaveRoutes'));
 app.use('/api/follow-ups', require('./routes/followUpRoutes'));
 app.use('/api/consultation-notes', require('./routes/consultationNoteRoutes'));
@@ -321,55 +359,62 @@ app.use('/api/export', require('./routes/exportRoutes'));
 app.use('/api/invoices', require('./routes/invoiceRoutes'));
 app.use('/api/wallet', require('./routes/walletRoutes'));
 app.use('/api/admin/email', require('./routes/adminEmailRoutes'));
-app.use('/api/admin', require('./routes/adminBillingRoutes')); 
+app.use('/api/admin', require('./routes/adminBillingRoutes'));
 app.use('/api/contact', require('./routes/contactRoutes'));
 app.use('/api/security', require('./routes/securityRoutes'));
-app.use('/api/ai', require('./routes/aiRoutes')); 
-app.use('/api/ai-health', require('./routes/aiHealthRoutes')); 
-app.use('/api/ai-report', require('./routes/aiReportRoutes')); 
-app.use('/api/ai/symptom-check', require('./routes/symptomRoutes')); 
-app.use('/api/slots', require('./routes/slotRoutes')); 
-app.use('/api/commission', require('./routes/commissionRoutes')); 
-app.use('/api/refunds', require('./routes/refundRoutes')); 
-app.use('/api/support', require('./routes/supportRoutes')); 
-app.use('/api/doctor-control', require('./routes/doctorControlRoutes')); 
-app.use('/api/systematic-history', require('./routes/systematicHistoryRoutes')); 
-app.use('/api/emr', require('./routes/emrRoutes')); 
-app.use('/api/emr-advanced', require('./routes/emrAdvancedRoutes')); 
-app.use('/api/imaging', require('./routes/imagingRoutes')); 
-app.use('/api/family-wallet', require('./routes/familyWalletRoutes')); 
-app.use('/api/health-reminders', require('./routes/healthReminderRoutes')); 
+app.use('/api/ai', require('./routes/aiRoutes'));
+app.use('/api/ai-health', require('./routes/aiHealthRoutes'));
+app.use('/api/ai-report', require('./routes/aiReportRoutes'));
+app.use('/api/ai/symptom-check', require('./routes/symptomRoutes'));
+app.use('/api/slots', require('./routes/slotRoutes'));
+app.use('/api/commission', require('./routes/commissionRoutes'));
+app.use('/api/refunds', require('./routes/refundRoutes'));
+app.use('/api/support', require('./routes/supportRoutes'));
+app.use('/api/doctor-control', require('./routes/doctorControlRoutes'));
+app.use('/api/systematic-history', require('./routes/systematicHistoryRoutes'));
+app.use('/api/emr', require('./routes/emrRoutes'));
+app.use('/api/emr-advanced', require('./routes/emrAdvancedRoutes'));
+app.use('/api/imaging', require('./routes/imagingRoutes'));
+
+app.use('/api/family-wallet', require('./routes/familyWalletRoutes'));
+app.use('/api/health-reminders', require('./routes/healthReminderRoutes'));
 app.use('/api/emergency-sos', require('./routes/emergencySOSRoutes'));
-app.use('/api/offline-queue', require('./routes/offlineQueueRoutes')); 
-app.use('/api/doctor-referral', require('./routes/doctorReferralRoutes')); 
-app.use('/api/audit', require('./routes/auditRoutes')); 
-app.use('/api/balance-sheet', require('./routes/balanceSheetRoutes')); 
-app.use('/api/coupons', require('./routes/couponRoutes')); 
-app.use('/api/medical-files', require('./routes/medicalFileRoutes')); 
+app.use('/api/offline-queue', require('./routes/offlineQueueRoutes'));
+app.use('/api/doctor-referral', require('./routes/doctorReferralRoutes'));
+app.use('/api/audit', require('./routes/auditRoutes'));
+app.use('/api/balance-sheet', require('./routes/balanceSheetRoutes'));
+app.use('/api/coupons', require('./routes/couponRoutes'));
+app.use('/api/medical-files', require('./routes/medicalFileRoutes'));
 app.use('/api/upload', require('./routes/uploadRoutes'));
-app.use('/api/drugs', require('./routes/drugInteractionRoutes')); 
-app.use('/api/pdf', require('./routes/pdfRoutes')); 
-app.use('/api/smart-alerts', require('./routes/smartAlertRoutes')); 
-app.use('/api/e-prescribe', require('./routes/ePrescribingRoutes')); 
-app.use('/api/schedule', require('./routes/scheduleRoutes')); 
-app.use('/api/pharmacy', require('./routes/pharmacyRoutes')); 
+app.use('/api/drugs', require('./routes/drugInteractionRoutes'));
+app.use('/api/pdf', require('./routes/pdfRoutes'));
+app.use('/api/smart-alerts', require('./routes/smartAlertRoutes'));
+app.use('/api/e-prescribe', require('./routes/ePrescribingRoutes'));
+app.use('/api/schedule', require('./routes/scheduleRoutes'));
+
+app.use('/api/pharmacy', require('./routes/pharmacyRoutes'));
 app.use('/api/clinic-billing', require('./routes/billingRoutes'));
-app.use('/api/staff-schedule', require('./routes/staffScheduleRoutes')); 
-app.use('/api/clinic-analytics', require('./routes/clinicAnalyticsRoutes')); 
-app.use('/api/advanced-queue', require('./routes/advancedQueueRoutes')); 
-app.use('/api/audit-logs', require('./routes/auditLogRoutes')); 
-app.use('/api/ipd', require('./routes/ipdRoutes')); 
-app.use('/api/beds', require('./routes/bedRoutes')); 
-app.use('/api/insurance', require('./routes/insuranceRoutes')); 
-app.use('/api/branches', require('./routes/multiBranchRoutes')); 
-app.use('/api/branch-staff', require('./routes/branchStaffRoutes')); 
-app.use('/api/inventory', require('./routes/vendorRoutes')); 
-app.use('/api/compliance', require('./routes/complianceRoutes')); 
-app.use('/api/staff-management', require('./routes/staffManagementRoutes')); 
-app.use('/api/feedback', require('./routes/feedbackRoutes')); 
-app.use('/api/secure-files', require('./routes/secureFilesRoutes')); 
-app.use('/api/security-admin', require('./routes/securityAdminRoutes')); 
-app.use('/api/jobs', require('./routes/jobsRoutes')); 
+app.use('/api/staff-schedule', require('./routes/staffScheduleRoutes'));
+app.use('/api/clinic-analytics', require('./routes/clinicAnalyticsRoutes'));
+app.use('/api/advanced-queue', require('./routes/advancedQueueRoutes'));
+
+app.use('/api/audit-logs', require('./routes/auditLogRoutes'));
+app.use('/api/ipd', require('./routes/ipdRoutes'));
+app.use('/api/beds', require('./routes/bedRoutes'));
+
+
+
+app.use('/api/insurance', require('./routes/insuranceRoutes'));
+app.use('/api/branches', require('./routes/multiBranchRoutes'));
+app.use('/api/branch-staff', require('./routes/branchStaffRoutes'));
+app.use('/api/inventory', require('./routes/vendorRoutes'));
+app.use('/api/compliance', require('./routes/complianceRoutes'));
+app.use('/api/staff-management', require('./routes/staffManagementRoutes'));
+app.use('/api/feedback', require('./routes/feedbackRoutes'));
+app.use('/api/secure-files', require('./routes/secureFilesRoutes'));
+app.use('/api/security-admin', require('./routes/securityAdminRoutes'));
+app.use('/api/jobs', require('./routes/jobsRoutes'));
+
 console.log('\n=== REGISTERED ROUTES ===');
 console.log('Auth Routes:');
 console.log('  POST /api/auth/register');
@@ -377,17 +422,19 @@ console.log('  POST /api/auth/login');
 console.log('  POST /api/auth/admin/login');
 console.log('  POST /api/auth/receptionist/register');
 console.log('  GET  /api/auth/receptionist/test');
-console.log('========================\n');
+console.log('========================\n');
+
 app.get('/', (req, res) => {
-  res.json({ 
+  res.json({
     name: 'HealthSync API',
     version: '2.2.0',
-   status: 'running',
+    status: 'running',
     docs: '/api/docs',
-   health: '/api/health',
-   timestamp: new Date().toISOString()
+    health: '/api/health',
+    timestamp: new Date().toISOString()
   });
-});
+});
+
 app.get('/api/version', (req, res) => {
   res.json({
     version: '2.2.0',
@@ -397,7 +444,8 @@ app.get('/api/version', (req, res) => {
     uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString()
   });
-});
+});
+
 app.get('/privacy', (req, res) => {
   res.send(`
     <!DOCTYPE html>
@@ -505,7 +553,8 @@ app.get('/api/privacy', (req, res) => {
     </body>
     </html>
   `);
-});
+});
+
 app.get('/api/delete-data', (req, res) => {
   res.send(`
     <!DOCTYPE html>
@@ -532,8 +581,10 @@ app.use((req, res) => {
     message: 'API endpoint not found',
     path: req.originalUrl
   });
-});
-app.use(errorMiddleware());
+});
+
+app.use(errorMiddleware());
+
 process.on('SIGTERM', async () => {
   console.log('🛑 SIGTERM received. Shutting down gracefully...');
   await mongoose.connection.close();
@@ -547,18 +598,25 @@ process.on('SIGINT', async () => {
 });
 
 const PORT = process.env.PORT || 5005;
-const io = initializeSocket(server);
+const io = initializeSocket(server);
+
 app.locals.io = io;
 
 server.listen(PORT, async () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Health check available at http://localhost:${PORT}/api/health`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔌 Socket.IO ready for real-time connections`);
-  await initializeScheduler();
-  initializeMedicineReminders();
-  initializeScheduledEmails();
+  console.log(`🔌 Socket.IO ready for real-time connections`);
+
+  await initializeScheduler();
+
+  initializeMedicineReminders();
+
+  initializeScheduledEmails();
+
   backupService.startScheduledBackups();
-  console.log('💾 Database backup scheduler initialized');
-  initializeAllJobs();
+  console.log('💾 Database backup scheduler initialized');
+
+  initializeAllJobs();
+
 });

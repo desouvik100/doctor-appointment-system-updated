@@ -268,7 +268,7 @@ async function sendOTP(email, type = 'register') {
   }
 
   const normalizedEmail = email.toLowerCase().trim();
-  
+
   const otp = await otpChallenge.issue(normalizedEmail, type);
   if (/^\+?[0-9]{10,15}$/.test(normalizedEmail)) {
     try {
@@ -282,7 +282,7 @@ async function sendOTP(email, type = 'register') {
   }
 
   let subject, purpose, actionText;
-  
+
   if (type === 'register' || type === 'registration') {
     subject = 'HealthSync - Verify Your Registration';
     purpose = 'You are receiving this email because you requested to create a new account on HealthSync.';
@@ -292,7 +292,7 @@ async function sendOTP(email, type = 'register') {
     purpose = 'You are receiving this email because you requested to register as a staff member on HealthSync.';
     actionText = 'Complete your staff registration by entering this verification code:';
   } else if (type === 'reset' || type === 'password-reset' || type === 'doctor-password-reset') {
-   subject = 'HealthSync - Password Reset Request';
+    subject = 'HealthSync - Password Reset Request';
     purpose = 'You are receiving this email because you requested to reset your password on HealthSync.'
     actionText = 'Reset your password by entering this verification code:';
   } else {
@@ -302,7 +302,7 @@ async function sendOTP(email, type = 'register') {
   }
 
   const text = `${purpose}\n\nYour verification code is: ${otp}\n\nThis code is valid for 10 minutes.\n\nIf you did not request this, please ignore this email or contact support if you have concerns.\n\nHealthSync - Your Healthcare Management Platform\nWebsite: https://healthsyncpro.in\nSupport: support@healthsyncpro.in\nPhone: +91-7001268485`;
-  
+
   const html = `
     <!DOCTYPE html>
     <html lang="en">
@@ -575,7 +575,7 @@ async function sendAppointmentEmail(appointment, recipientType = 'patient') {
   try {
     const recipient = recipientType === 'patient' ? appointment.userId : appointment.doctorId;
     const otherParty = recipientType === 'patient' ? appointment.doctorId : appointment.userId;
-    
+
     if (!recipient || !recipient.email) {
       throw new Error(`${recipientType} email not found`);
     }
@@ -586,8 +586,8 @@ async function sendAppointmentEmail(appointment, recipientType = 'patient') {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
-     timeZone: 'Asia/Kolkata'
-   });
+      timeZone: 'Asia/Kolkata'
+    });
 
     const appointmentTime = appointment.time || 'Time not set';
 
@@ -601,16 +601,16 @@ async function sendAppointmentEmail(appointment, recipientType = 'patient') {
     }
 
     const meetLink = appointment.googleMeetLink || appointment.meetingLink;
-   const clinicName = appointment.clinicId?.name || 'HealthSync Clinic';
+    const clinicName = appointment.clinicId?.name || 'HealthSync Clinic';
 
     console.log('📧 Preparing appointment email:');
     console.log(`   Recipient: ${recipient.email} (${recipientType})`);
-   console.log(`   Date: ${formattedDate}`);
+    console.log(`   Date: ${formattedDate}`);
     console.log(`   Time: ${displayTime} (stored: ${appointmentTime})`)
     console.log(`   Meet Link: ${meetLink || 'NOT SET'}`)
     console.log(`   Consultation Type: ${appointment.consultationType}`);
 
-    const subject = recipientType === 'patient' 
+    const subject = recipientType === 'patient'
       ? `Appointment Confirmed - Dr. ${otherParty.name}`
       : `🎥 New Online Consultation - ${otherParty.name} (You are the Host)`;
 
@@ -672,10 +672,10 @@ Thank you for choosing HealthSync!
         ${recipientType === 'patient' ? '✅ Your Appointment is Confirmed!' : '📅 New Appointment Scheduled - You are the Meeting Host'}
       </h2>
      <p style="color: #6b7280; margin-bottom: 20px;">
-        ${recipientType === 'patient' 
-          ? `Your ${appointment.consultationType === 'online' ? 'online consultation' : 'appointment'} with Dr. ${otherParty.name} has been confirmed.`
-         : `You have a new ${appointment.consultationType === 'online' ? 'online consultation' : 'appointment'} with ${otherParty.name}. <strong>You are the meeting host/admin</strong> and have full control over the meeting.`
-        }
+        ${recipientType === 'patient'
+        ? `Your ${appointment.consultationType === 'online' ? 'online consultation' : 'appointment'} with Dr. ${otherParty.name} has been confirmed.`
+        : `You have a new ${appointment.consultationType === 'online' ? 'online consultation' : 'appointment'} with ${otherParty.name}. <strong>You are the meeting host/admin</strong> and have full control over the meeting.`
+      }
       </p>
 
       <div class="appointment-card">
@@ -730,14 +730,14 @@ Thank you for choosing HealthSync!
 
       <div class="info-box">
         <strong>📌 Important:</strong><br>
-        ${appointment.consultationType === 'online' 
-          ? (recipientType === 'doctor' 
-              ? '<strong>As the meeting host, you have full admin controls:</strong><br>• Admit/remove participants<br>• Mute/unmute participants<br>• Share your screen<br>• Record the consultation if needed<br><br>Please join the meeting a few minutes early to prepare.'
-              : 'Please join the meeting 5 minutes before your scheduled time. Make sure you have a stable internet connection and your camera/microphone are working.')
-          : (recipientType === 'doctor'
-              ? 'A new patient appointment has been scheduled. Please review the patient details before the appointment.'
-              : 'Please arrive at the clinic 10 minutes before your scheduled time. Bring any relevant medical documents or prescriptions.')
-        }
+        ${appointment.consultationType === 'online'
+        ? (recipientType === 'doctor'
+          ? '<strong>As the meeting host, you have full admin controls:</strong><br>• Admit/remove participants<br>• Mute/unmute participants<br>• Share your screen<br>• Record the consultation if needed<br><br>Please join the meeting a few minutes early to prepare.'
+          : 'Please join the meeting 5 minutes before your scheduled time. Make sure you have a stable internet connection and your camera/microphone are working.')
+        : (recipientType === 'doctor'
+          ? 'A new patient appointment has been scheduled. Please review the patient details before the appointment.'
+          : 'Please arrive at the clinic 10 minutes before your scheduled time. Bring any relevant medical documents or prescriptions.')
+      }
       </div>
 
       <p style="color: #6b7280; font-size: 14px; margin-top: 20px;">
@@ -767,7 +767,7 @@ Thank you for choosing HealthSync!
     });
 
     console.log(`✅ Appointment email sent to ${recipientType}: ${recipient.email}`)
-   return { success: true };
+    return { success: true };
 
   } catch (error) {
     console.error(`❌ Error sending appointment email:`, error);
@@ -778,18 +778,18 @@ Thank you for choosing HealthSync!
 async function sendQueueNotificationEmail(patientEmail, patientName, doctorName, queuePosition, estimatedTime, appointmentTime) {
 
   const isUrgent = queuePosition <= 2;
-  const subject = isUrgent 
+  const subject = isUrgent
     ? `🚨 URGENT: Only ${queuePosition} patient(s) before you! - Dr. ${doctorName}`
     : `🔔 Your Turn is Coming Soon - Dr. ${doctorName}`;
 
-  const headerBg = isUrgent 
-    ? 'linear-gradient(135deg, #ef4444, #dc2626)' 
+  const headerBg = isUrgent
+    ? 'linear-gradient(135deg, #ef4444, #dc2626)'
     : 'linear-gradient(135deg, #6366f1, #8b5cf6)';
   const headerText = isUrgent ? '🚨 GET READY NOW!' : '⏰ Your Turn is Approaching!';
   const alertBg = isUrgent ? '#fef2f2' : '#fef3c7';
   const alertBorder = isUrgent ? '#ef4444' : '#f59e0b';
   const alertTextColor = isUrgent ? '#991b1b' : '#92400e'
-  
+
   const html = ` 
    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
       <div style="background: ${headerBg}; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
@@ -803,9 +803,9 @@ async function sendQueueNotificationEmail(patientEmail, patientName, doctorName,
         <div style="background: ${alertBg}; border-left: 4px solid ${alertBorder}; padding: 20px; margin: 20px 0; border-radius: 8px; text-align: center;">
           ${isUrgent ? '<p style="margin: 0 0 10px; color: #dc2626; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">⚡ ALMOST YOUR TURN ⚡</p>' : ''}
           <p style="margin: 0; color: ${alertTextColor}; font-weight: 600;">
-            ${queuePosition === 1 
-              ? '<span style="font-size: 32px;">🎯</span><br><strong style="font-size: 24px; color: #dc2626;">YOU ARE NEXT!</strong>' 
-              : `<span style="font-size: 24px;">📍</span> Only <strong style="font-size: 28px; color: ${isUrgent ? '#dc2626' : '#d97706'};">${queuePosition}</strong> patient(s) before you`}
+            ${queuePosition === 1
+      ? '<span style="font-size: 32px;">🎯</span><br><strong style="font-size: 24px; color: #dc2626;">YOU ARE NEXT!</strong>'
+      : `<span style="font-size: 24px;">📍</span> Only <strong style="font-size: 28px; color: ${isUrgent ? '#dc2626' : '#d97706'};">${queuePosition}</strong> patient(s) before you`}
           </p>
         </div>
         
@@ -828,9 +828,9 @@ async function sendQueueNotificationEmail(patientEmail, patientName, doctorName,
         
         <div style="background: ${isUrgent ? '#fef2f2' : '#ecfdf5'}; border: 1px solid ${isUrgent ? '#fecaca' : '#a7f3d0'}; padding: 16px; border-radius: 8px; margin: 20px 0;">
           <p style="margin: 0; color: ${isUrgent ? '#991b1b' : '#065f46'}; font-size: 14px;">
-            ${isUrgent 
-              ? '<strong>⚠️ ACTION REQUIRED:</strong> Please proceed to the clinic NOW. If you are not present when called, you may lose your turn.'
-              : '<strong>💡 Tip:</strong> Please arrive at the clinic soon to avoid missing your turn. We recommend being present at least 10 minutes before your estimated time.'}
+            ${isUrgent
+      ? '<strong>⚠️ ACTION REQUIRED:</strong> Please proceed to the clinic NOW. If you are not present when called, you may lose your turn.'
+      : '<strong>💡 Tip:</strong> Please arrive at the clinic soon to avoid missing your turn. We recommend being present at least 10 minutes before your estimated time.'}
           </p>
         </div>
         
@@ -858,7 +858,7 @@ async function sendQueueNotificationEmail(patientEmail, patientName, doctorName,
 
 async function sendQueueBookingEmail({ patientName, patientEmail, doctorName, specialization, clinicName, date, queueNumber, estimatedTime, consultationType, tokenNumber }) {
   const subject = `✅ Appointment Confirmed - Queue #${queueNumber} | Dr. ${doctorName}`;
-  
+
   const html = `
     <!DOCTYPE html>
    <html>
@@ -960,7 +960,7 @@ async function sendCancellationEmail({
   cancelledBy
 }) {
   try {
-   if (!recipientEmail) {
+    if (!recipientEmail) {
       throw new Error('Recipient email is required');
     }
 
@@ -982,13 +982,13 @@ async function sendCancellationEmail({
     }
 
     const otherPartyName = recipientType === 'patient' ? `Dr. ${doctorName}` : patientName;
-    const cancelledByText = cancelledBy === 'patient' ? 'the patient' : 
-                           cancelledBy === 'doctor' ? 'the doctor' : 
-                           cancelledBy === 'clinic' ? 'the clinic' : 'the system'
+    const cancelledByText = cancelledBy === 'patient' ? 'the patient' :
+      cancelledBy === 'doctor' ? 'the doctor' :
+        cancelledBy === 'clinic' ? 'the clinic' : 'the system'
 
-    const subject = `Appointment Cancelled - ${formattedDate}`; 
+    const subject = `Appointment Cancelled - ${formattedDate}`;
 
-   const text = `
+    const text = `
 Dear ${recipientName},
 
 Your appointment has been cancelled.
@@ -1096,7 +1096,7 @@ Thank you for using HealthSync.
     console.log(`📧 Cancellation email sent to ${recipientEmail}`)
     return { success: true };
   } catch (error) {
-   console.error('Error sending cancellation email:', error);
+    console.error('Error sending cancellation email:', error);
     return { success: false, error: error.message };
   }
 }
