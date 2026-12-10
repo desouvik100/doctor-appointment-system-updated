@@ -8,7 +8,7 @@ import { navigationRef } from './navigationRef';
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 import OTPVerificationScreen from '../screens/auth/OTPVerificationScreen';
-import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
+import AccountFlowScreen from '../screens/auth/AccountFlowScreen';
 import VerifyOTPScreen from '../screens/auth/VerifyOTPScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import RoleSelectionScreen from '../screens/auth/RoleSelectionScreen';
@@ -124,7 +124,8 @@ const AppContent = () => {
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} />
-        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+        <Stack.Screen name="ForgotPassword" component={AccountFlowScreen} />
+        <Stack.Screen name="AccountFlow" component={AccountFlowScreen} />
         <Stack.Screen name="VerifyOTP" component={VerifyOTPScreen} />
         <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
         <Stack.Screen name="RoleSelection" component={RoleSelectionScreen} />

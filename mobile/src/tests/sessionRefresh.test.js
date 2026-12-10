@@ -23,6 +23,13 @@ const expired = () => ({
   response: { status: 401, data: { code: 'TOKEN_EXPIRED' } },
 });
 const signedOut = jest.fn();
+global.__DEV__ = true;
+test('invalid authentication codes are returned to the form without a development error overlay', async () => {
+  const error = { config: { url: '/auth/account/doctor/registration/verify' }, response: { status: 400, data: { message: 'Invalid or expired OTP' } } };
+  await expect(handle(error)).rejects.toMatchObject({ statusCode: 400 });
+  expect(devError).not.toHaveBeenCalled();
+  expect(axios.post).not.toHaveBeenCalled();
+});
 beforeEach(() => {
   jest.clearAllMocks();
   setAuthFailureCallback(signedOut);

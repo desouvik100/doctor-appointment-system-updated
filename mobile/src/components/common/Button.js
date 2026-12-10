@@ -17,6 +17,7 @@ import { shadows } from '../../theme/shadows';
 
 const Button = ({
   children,
+  title,
   onPress,
   variant = 'primary',
   size = 'medium',
@@ -72,7 +73,7 @@ const Button = ({
       ) : (
         <>
           {icon && iconPosition === 'left' && <View style={styles.iconLeft}>{icon}</View>}
-          <Text style={textStyles}>{children}</Text>
+          <Text style={textStyles}>{children ?? title}</Text>
           {icon && iconPosition === 'right' && <View style={styles.iconRight}>{icon}</View>}
         </>
       )}

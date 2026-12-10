@@ -205,7 +205,7 @@ const DoctorLoginScreen = ({ navigation })=>{
             </View>
             <View style={styles.formContainer}>
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Medical ID / Email</Text>
+                <Text style={styles.inputLabel}>Email address</Text>
                 <View style={styles.inputWrapper}>
                   <Text style={styles.inputIcon}>📧</Text>
                   <TextInput
@@ -238,7 +238,7 @@ const DoctorLoginScreen = ({ navigation })=>{
                 </View>
               </View>
 
-              <TouchableOpacity style={styles.forgotPassword}>
+              <TouchableOpacity style={styles.forgotPassword} onPress={() => navigation.navigate('AccountFlow', { role: 'doctor' })}>
                 <Text style={styles.forgotText}>Forgot credentials?</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -264,23 +264,8 @@ const DoctorLoginScreen = ({ navigation })=>{
                 </LinearGradient>
               </TouchableOpacity>
               <View style={styles.quickActions}>
-                <TouchableOpacity style={styles.quickAction}>
-                  <View style={[styles.quickIcon, {  backgroundColor: 'rgba(108, 92, 231, 0.2)' }]}>
-                    <Text>🆔</Text>
-                  </View>
-                 <Text style={styles.quickText}>ID Card Login</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.quickAction}>
-                  <View style={[styles.quickIcon, { backgroundColor: 'rgba(108, 92, 231, 0.2)' }]}>
-                    <Text>👆</Text>
-                  </View>
-                  <Text style={styles.quickText}>Biometric</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.quickAction}>
-                  <View style={[styles.quickIcon, { backgroundColor: 'rgba(108, 92, 231, 0.2)' }]}>
-                    <Text>📱</Text>
-                  </View>
-                 <Text style={styles.quickText}>OTP Login</Text>
+                <TouchableOpacity style={styles.quickAction} onPress={() => navigation.navigate('AccountFlow', { role: 'doctor', mode: 'registration' })}>
+                 <Text style={styles.quickText}>Apply for a doctor account</Text>
                 </TouchableOpacity>
               </View>
             </View>

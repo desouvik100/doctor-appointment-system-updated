@@ -376,7 +376,6 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-userSchema.index({ email: 1 }); 
 userSchema.index({ phone: 1 }, { sparse: true });
 userSchema.index({ role: 1, isActive: 1 });
 userSchema.index({ clinicId: 1, role: 1 }); 

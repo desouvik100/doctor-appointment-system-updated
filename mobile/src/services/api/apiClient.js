@@ -185,6 +185,8 @@ apiClient.interceptors.response.use(
         console.warn(
           `⚠️ [API] ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url} - NETWORK ERROR (offline or server unreachable)`
         );
+      } else if (isAuthEndpoint && [400, 401, 403, 409, 429].includes(error.response?.status)) {
+        devLog('Authentication request requires user action', error.response.status);
       } else {
         devError(
           `❌ [API] ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url} - ${error.response?.status || 'NETWORK ERROR'}`,

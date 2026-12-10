@@ -3,6 +3,19 @@ const AuditLog = require('../models/AuditLog');
 const auditService = {
   
   async log(action, performer, target, details = {}, req = null) {
+    if (['doctor_approved', 'doctor_rejected', 'staff_approved', 'staff_rejected'].includes(action)) {
+      const userId = performer?.userId || performer?.id || performer?._id;
+      const actor = await require('../models/User').findById(userId).select('name role');
+      if (!actor) throw new Error('Approval audit requires an authenticated administrator');
+      return AuditLog.create({
+        userId: actor._id, userName: actor.name, userRole: actor.role,
+        entityType: 'user', entityId: target.id, entityName: target.name,
+        action: 'update', clinicId: details.clinicId,
+        changes: { after: { approvalStatus: action.endsWith('_approved') ? 'approved' : 'rejected' }, fields: ['approvalStatus'] },
+        description: `${action}${details.reason ? `: ${details.reason}` : ''}`,
+        ipAddress: req?.ip, userAgent: req?.headers?.['user-agent']
+      });
+    }
     const data = {
       action,
       performedBy: {

@@ -278,6 +278,10 @@ const AdminLoginScreen = ({ navigation })=>{
             </View>
 
             <View style={styles.footer}>
+              <TouchableOpacity onPress={() => navigation.navigate('AccountFlow', { role: 'admin' })} style={{ padding: 16 }}>
+                <Text style={styles.inputLabel}>Forgot password?</Text>
+              </TouchableOpacity>
+              <Text style={styles.footerText}>Admin accounts are created by your system administrator.</Text>
               <Text style={styles.footerText}>🔒 256-bit Encrypted Connection</Text>
               <Text style={styles.versionText}>Admin Console v3.0</Text>
             </View>
