@@ -292,7 +292,6 @@ const doctorSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-doctorSchema.index({ email: 1 });
 doctorSchema.index({  specialization: 1, isActive: 1 });
 doctorSchema.index({ clinicId: 1, isActive: 1 });
 doctorSchema.index({ approvalStatus: 1, isActive: 1 });
@@ -312,4 +311,4 @@ for (const format of ['toJSON', 'toObject']) {
   });
 }
 
-module.exports = mongoose.model('Doctor', doctorSchema)
+module.exports = mongoose.model('Doctor', doctorSchema);

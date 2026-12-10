@@ -107,7 +107,7 @@ router.put('/appointments/:id/status', async (req, res) => {
   }
 });
 
-router.get('/pending', async (req, res) => {
+router.get('/pending', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const pendingReceptionists = await User.find({ 
       role: 'receptionist', 
@@ -123,7 +123,7 @@ router.get('/pending', async (req, res) => {
   }
 });
 
-router.put('/:id/approve', async (req, res) => {
+router.put('/:id/approve', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { clinicId } = req.body;
     const user = await User.findById(req.params.id);
@@ -132,6 +132,11 @@ router.put('/:id/approve', async (req, res) => {
       return res.status(404).json({ message: 'Receptionist not found' });
     }
 
+    const assignedClinic = clinicId || user.clinicId;
+    if (!assignedClinic || !require('mongoose').isValidObjectId(assignedClinic) ||
+      !await require('../models/Clinic').exists({ _id: assignedClinic, isActive: true })) {
+      return res.status(400).json({ message: 'Assign an active clinic before approving this staff account.' });
+    }
     user.approvalStatus = 'approved';
     if (clinicId) {
       user.clinicId = clinicId;
@@ -157,11 +162,11 @@ router.put('/:id/approve', async (req, res) => {
   }
 });
 
-router.put('/:id/reject', async (req, res) => {
+router.put('/:id/reject', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { reason } = req.body;
-   const user = await User.findByIdAndUpdate(
-      req.params.id,
+   const user = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'receptionist' },
       { approvalStatus: 'rejected', rejectionReason: reason },
       { new: true }
     );
@@ -185,7 +190,7 @@ router.put('/:id/reject', async (req, res) => {
   }
 })
 
-router.put('/:id/assign-doctor', async (req, res) => {
+router.put('/:id/assign-doctor', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { doctorId, department } = req.body;
     

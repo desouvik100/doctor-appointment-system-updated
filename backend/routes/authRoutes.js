@@ -20,6 +20,7 @@ router.use((req, res, next) => {
 
 router.post('/logout', handleLogout);
 router.post('/refresh', loginLimiter, handleTokenRefresh);
+router.use('/account', require('./accountFlowRoutes'));
 
 router.post('/send-registration-otp', otpLimiter, async (req, res) => {
   try {
@@ -427,10 +428,18 @@ router.post('/clinic/login', loginLimiter, async (req, res) => {
 
 router.post('/receptionist/register', registrationLimiter, async (req, res) => {
   try {
-    const { name, email, password, phone, clinicName, proof } = req.body;
+    const { name, email, password, phone, clinicName, clinicId, proof } = req.body;
     if (typeof name !== 'string' || !name.trim() || !validEmail(email) || !validPassword(password) || !clinicName) {
       return res.status(400).json({ message: 'Name, email, password, and clinic name are required' });
     }
+    let requestedClinic = null;
+    if (clinicId) {
+      if (typeof clinicId !== 'string' || !/^[a-f\d]{24}$/i.test(clinicId)) {
+        return res.status(400).json({ message: 'Select a valid clinic' });
+      }
+      requestedClinic = await require('../models/Clinic').findOne({ _id: clinicId, isActive: true });
+      if (!requestedClinic) return res.status(400).json({ message: 'Select an active clinic' });
+    }
     if (!await consume(email, 'staff-registration', proof)) {
       return res.status(400).json({ 
         message: 'Email verification is required. Please verify your email with OTP first.',
@@ -469,7 +478,9 @@ router.post('/receptionist/register', registrationLimiter, async (req, res) => {
       role: 'receptionist',
       approvalStatus: 'pending', 
       emailVerified: true, 
-      clinicName: clinicName,
+      clinicName: requestedClinic?.name || clinicName,
+      clinicId: requestedClinic?._id || null,
+
       termsAccepted: true,
       termsAcceptedAt: new Date(),
      privacyPolicyAccepted: true,

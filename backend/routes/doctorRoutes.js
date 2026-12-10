@@ -291,13 +291,13 @@ router.get('/', async (req, res) => {
       sortBy = 'name',
      sortOrder = 'asc'
     } = req.query;
-    const cacheKey = `doctors:list:v2:${JSON.stringify(req.query)}`;
+    const cacheKey = `doctors:list:v3:${JSON.stringify(req.query)}`;
     const cached = await cacheService.get(cacheKey);
     if (cached) {
       return res.json(cached);
     }
 
-    const query = { isActive: true };
+    const query = { isActive: true, approvalStatus: 'approved' };
     if (specialization) query.specialization = specialization;
     if (availability) {
       query.availability = availability === 'today' ? 'Available' : availability;
@@ -460,7 +460,10 @@ router.get('/clinic/:clinicId', async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
-router.post('/', require('../middleware/rateLimiter').registrationLimiter, async (req, res) => {
+router.post('/', require('../middleware/rateLimiter').registrationLimiter, (req, res, next) => {
+  if (req.headers.authorization) return verifyTokenWithRole(['admin'])(req, res, next);
+  return next();
+}, async (req, res) => {
   try {
     const {
      name,
@@ -477,13 +480,16 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, async
     } = req.body;
 
     const { validEmail, validPassword } = require('../services/accountCredentials');
-    if (!validEmail(email) || (password && !validPassword(password))) {
+    const provisionedByAdmin = req.user?.role === 'admin';
+    if (!validEmail(email) || (!provisionedByAdmin && !validPassword(password)) || (password && !validPassword(password))) {
       return res.status(400).json({ message: 'Enter a valid email and a password of at least 8 characters and at most 72 bytes' });
     }
 
-    console.log('📋 Creating doctor:', { name, email, clinicId, clinicName });
+    if (!provisionedByAdmin && !await require('../services/otpChallenge').consume(email, 'doctor-registration', req.body.proof)) {
+      return res.status(400).json({ message: 'Verify your email before registering', requiresOTP: true });
+    }
    if (email) {
-      const existingDoctor = await Doctor.findOne({ email });
+      const existingDoctor = await Doctor.findOne({ email: email.trim().toLowerCase() });
      if (existingDoctor) {
         return res.status(400).json({ message: 'Doctor with this email already exists' });
       }

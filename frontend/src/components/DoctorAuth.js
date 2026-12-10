@@ -87,6 +87,8 @@ const Modal = ({ title, icon, onClose, children, footer }) => (
 // ── Main Component ────────────────────────────────────────────────────────────
 function DoctorAuth({ onLogin, onBack }) {
   const [isLogin, setIsLogin] = useState(true);
+  const [registrationEmail, setRegistrationEmail] = useState('');
+  const [registrationCode, setRegistrationCode] = useState('');
   const [formData, setFormData] = useState({
     email: "", password: "", confirmPassword: "",
     name: "", phone: "", specialization: "",
@@ -217,13 +219,22 @@ function DoctorAuth({ onLogin, onBack }) {
     if (!selectedClinicId && !formData.clinicName) { setError("Please select a clinic or enter a new clinic name"); setLoading(false); return; }
     if (!agreedToTerms || !agreedToPrivacy) { setError("You must agree to the Terms of Service and Privacy Policy"); setLoading(false); return; }
     try {
+      if (registrationEmail !== formData.email.trim().toLowerCase()) {
+        await axios.post('/api/auth/account/doctor/registration/send', { email: formData.email });
+        setRegistrationEmail(formData.email.trim().toLowerCase());
+        setRegistrationCode('');
+        setSuccess('Enter the verification code sent to your email, then submit again.');
+        return;
+      }
+      const verified = await axios.post('/api/auth/account/doctor/registration/verify', { email: formData.email, otp: registrationCode });
       await axios.post("/api/doctors", {
+        proof: verified.data.proof,
         name: formData.name, email: formData.email, phone: formData.phone,
         specialization: formData.specialization, clinicId: selectedClinicId || null,
         clinicName: formData.clinicName || null, experience: parseInt(formData.experience) || 0,
         qualification: formData.qualification || "MBBS", password: formData.password,
       });
-      setSuccess("Registration submitted! Pending admin approval. You'll receive an email once approved.");
+      setSuccess("Registration submitted! Contact your administrator for approval before signing in.");
       setFormData({ email:"",password:"",confirmPassword:"",name:"",phone:"",specialization:"",clinicName:"",experience:"",qualification:"" });
       setSelectedClinicId(""); setAgreedToTerms(false); setAgreedToPrivacy(false); setCertifiedCredentials(false);
       setTimeout(() => { setIsLogin(true); setSuccess(""); }, 5000);
@@ -505,6 +516,10 @@ function DoctorAuth({ onLogin, onBack }) {
           {/* ── Registration Form ── */}
           {!needsPasswordSetup && !isLogin && (
             <form onSubmit={handleRegister} className="flex flex-col gap-5">
+              {registrationEmail && <Field label="Email verification code">
+                <Input value={registrationCode} onChange={e => setRegistrationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" />
+                <button type="button" disabled={loading} onClick={() => { setRegistrationEmail(''); setRegistrationCode(''); setSuccess('Submit the form to request a new code.'); }}>Request a new code</button>
+              </Field>}
 
               <div>
                 <SectionHeading icon="user">Personal Information</SectionHeading>

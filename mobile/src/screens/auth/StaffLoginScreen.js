@@ -76,7 +76,7 @@ const StaffLoginScreen = ({ navigation }) => {
 
   const handleLogin = async () => {
     if (!employeeId.trim() || !password) {
-      Alert.alert('Error', 'Please enter employee ID and password');
+      Alert.alert('Error', 'Please enter your email and password');
       return;
     }
 
@@ -244,13 +244,15 @@ const StaffLoginScreen = ({ navigation }) => {
             </View>
             <View style={styles.formContainer}>
               <View style={styles.inputContainer}>
-               <Text style={styles.inputLabel}>Employee ID</Text>
+               <Text style={styles.inputLabel}>Email address</Text>
 
                 <View style={styles.inputWrapper}>
                   <Text style={styles.inputIcon}>🆔</Text>
                   <TextInput
                     style={styles.input}
-                   placeholder="Enter your employee ID"
+                   placeholder="Enter your registered email"
+                    keyboardType="email-address"
+                    autoCorrect={false}
                     placeholderTextColor="rgba(255,255,255,0.3)"
                     value={employeeId}
                     onChangeText={setEmployeeId}
@@ -317,6 +319,12 @@ const StaffLoginScreen = ({ navigation }) => {
               </View>
             </View>
             <View style={styles.footer}>
+              <TouchableOpacity style={styles.helpButton} onPress={() => navigation.navigate('AccountFlow', { role: 'staff' })}>
+                <Text style={styles.helpText}>Forgot password?</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.helpButton} onPress={() => navigation.navigate('AccountFlow', { role: 'staff', mode: 'registration' })}>
+                <Text style={styles.helpText}>Apply for a staff account</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.helpButton}
                 onPress={() => whatsappService.contactSupport('Hi! I need help with Staff Portal login.')}
