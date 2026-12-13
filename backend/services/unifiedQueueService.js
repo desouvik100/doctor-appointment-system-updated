@@ -1,10 +1,39 @@
 const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
+const QueueCounter = require('../models/QueueCounter');
 const cacheService = require('./cacheService');
 
 const ACTIVE_QUEUE_STATUSES = ['pending', 'confirmed', 'in_progress'];
 const ISSUED_QUEUE_STATUSES = ['pending', 'confirmed', 'in_progress', 'completed'];
 const PENDING_PAYMENT_HOLD_MS = 10 * 60 * 1000;
+const queueAllocationMutexes = new Map();
+
+function buildQueueScopeKey(doctorId, dateStr, consultationType = null) {
+  const modeScope = consultationType && consultationType !== 'all'
+    ? (isVirtualConsultationType(consultationType) ? 'virtual' : 'in_person')
+    : 'all';
+  return `${String(doctorId)}:${dateStr}:${modeScope}`;
+}
+
+async function withQueueAllocationLock(lockKey, fn) {
+  const previous = queueAllocationMutexes.get(lockKey) || Promise.resolve();
+  let releaseNext;
+  const current = new Promise((resolve) => {
+    releaseNext = resolve;
+  });
+  const chained = previous.then(() => current);
+  queueAllocationMutexes.set(lockKey, chained);
+
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    releaseNext();
+    if (queueAllocationMutexes.get(lockKey) === chained) {
+      queueAllocationMutexes.delete(lockKey);
+    }
+  }
+}
 
 function normalizeTime24(raw) {
   if (!raw || typeof raw !== 'string') return '';
@@ -654,23 +683,78 @@ function computeFallbackClockTime(isVirtual, indexOffset, slotDuration, settings
   return hours < 23 ? `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}` : null;
 }
 
-async function allocateQueueSpot(doctor, dateInput, consultationType = 'in_person', requestedTime = null, session = null) {
-  const snapshot = await getQueueSnapshot(doctor, dateInput, consultationType, session);
-  const requested24 = normalizeTime24(requestedTime);
-  const assignedTime =
-    requested24 && !snapshot.bookedTimes.includes(requested24)
-      ? requested24
-      : (snapshot.estimatedTime || '09:00');
+async function allocateQueueSpot(
+  doctor,
+  dateInput,
+  consultationType = 'in_person',
+  requestedTime = null,
+  session = null,
+  options = {}
+) {
+  const doctorId = doctor && typeof doctor === 'object' && doctor._id ? doctor._id : doctor;
+  const { dateStr } = parseLocalDateBounds(dateInput);
+  const scopeKey = buildQueueScopeKey(doctorId, dateStr, consultationType);
 
-  return {
-    snapshot,
-    isFull: snapshot.isFull,
-    maxSlots: snapshot.maxSlots,
-    queueNumber: snapshot.nextQueueNumber,
-    tokenNumber: snapshot.nextQueueNumber,
-    assignedTime,
-    estimatedArrivalTime: snapshot.estimatedTime || assignedTime,
-  };
+  return withQueueAllocationLock(scopeKey, async () => {
+    const snapshot = await getQueueSnapshot(doctor, dateInput, consultationType, session);
+    if (snapshot.isFull) {
+      return {
+        snapshot,
+        isFull: true,
+        timeConflict: false,
+        maxSlots: snapshot.maxSlots,
+        queueNumber: snapshot.nextQueueNumber,
+        tokenNumber: snapshot.nextQueueNumber,
+        assignedTime: snapshot.estimatedTime || '09:00',
+        estimatedArrivalTime: snapshot.estimatedTime || '09:00',
+      };
+    }
+
+    const requested24 = normalizeTime24(requestedTime);
+    const hasConflict = Boolean(requested24 && snapshot.bookedTimes.includes(requested24));
+    if (hasConflict && options.requireAvailableTime) {
+      return {
+        snapshot,
+        isFull: false,
+        timeConflict: true,
+        maxSlots: snapshot.maxSlots,
+        queueNumber: snapshot.nextQueueNumber,
+        tokenNumber: snapshot.nextQueueNumber,
+        assignedTime: requested24,
+        estimatedArrivalTime: snapshot.estimatedTime || requested24,
+      };
+    }
+
+    const baselineFloor = Math.max(0, (snapshot.nextQueueNumber || 1) - 1);
+    const counterId = `queue:${scopeKey}`;
+    await QueueCounter.updateOne(
+      { _id: counterId },
+      { $max: { seq: baselineFloor } },
+      { upsert: true, ...(session ? { session } : {}) }
+    );
+    const counter = await QueueCounter.findOneAndUpdate(
+      { _id: counterId },
+      { $inc: { seq: 1 } },
+      { new: true, upsert: true, ...(session ? { session } : {}) }
+    );
+
+    const allocatedNumber = Math.max(counter?.seq || 1, snapshot.nextQueueNumber || 1);
+    const assignedTime =
+      requested24 && !hasConflict
+        ? requested24
+        : (snapshot.estimatedTime || '09:00');
+
+    return {
+      snapshot,
+      isFull: false,
+      timeConflict: false,
+      maxSlots: snapshot.maxSlots,
+      queueNumber: allocatedNumber,
+      tokenNumber: allocatedNumber,
+      assignedTime,
+      estimatedArrivalTime: snapshot.estimatedTime || assignedTime,
+    };
+  });
 }
 
 async function invalidateQueueCache(doctorId, dateInput = null) {

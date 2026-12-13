@@ -442,4 +442,15 @@ appointmentSchema.index({  queueStatus: 1, doctorId: 1, date: 1 });
 
 appointmentSchema.index({ doctorId: 1, date: 1, time: 1, status: 1 })
 
+appointmentSchema.index(
+  { doctorId: 1, date: 1, consultationType: 1, queueNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      queueNumber: { $type: 'number', $gt: 0 },
+      status: { $in: ['pending', 'pending_payment', 'confirmed', 'in_progress'] }
+    }
+  }
+);
+
 module.exports = mongoose.model("Appointment", appointmentSchema);

@@ -45,6 +45,7 @@ import {
   selectActiveClinicQueue,
   resolveHomePrimaryAction,
 } from '../../utils/homeQueuePriority';
+import { filterValidDoctors } from '../../utils/doctorValidation';
 
 const HomeScreen = ({ navigation })=>{
   const { user, bookingDraft, clearBookingDraft } = useUser();
@@ -62,7 +63,15 @@ const HomeScreen = ({ navigation })=>{
     activeQueue: null,
   });
   const fetchSeqRef = useRef(0);
+  const inFlightDashboardRef = useRef(null);
+  const trailingFetchRef = useRef(false);
+  const socketRefetchTimerRef = useRef(null);
   const prevConnectedRef = useRef(isConnected);
+  const activeUserIdRef = useRef(user?.id || user?._id || null);
+
+  useEffect(() => {
+    activeUserIdRef.current = user?.id || user?._id || null;
+  }, [user?.id, user?._id]);
 
   useEffect(() => {
     const frame1 = requestAnimationFrame(() => {
@@ -86,7 +95,7 @@ const HomeScreen = ({ navigation })=>{
     return 'Good night';
   };
 
-  const fetchDashboardData = useCallback(async () => {
+  const fetchDashboardData = useCallback(async ({ force = false } = {}) => {
     const activeUserId = user?.id || user?._id;
     if (!isValid(activeUserId)) {
       setDashboardData({ appointments: [], walletBalance: null, loyaltyPoints: 0, activeQueue: null });
@@ -94,71 +103,105 @@ const HomeScreen = ({ navigation })=>{
       setRefreshing(false);
       return;
     }
+
+    if (inFlightDashboardRef.current && inFlightDashboardRef.current.userId === String(activeUserId)) {
+      if (force) {
+        trailingFetchRef.current = true;
+      }
+      return inFlightDashboardRef.current.promise;
+    }
+
     const seq = ++fetchSeqRef.current;
-    try {
-      const [appointmentsData, balanceData, loyaltyData, doctorsData] = await Promise.all([
-        getUpcomingAppointments().catch(() => []),
-        getBalance().catch(() => ({ balance: null })),
-        getLoyaltyPoints().catch(() => ({ points: 0 })),
-        searchDoctors({ limit: 5 }).catch(() => ({ doctors: [] })),
-      ]);
+    const runPromise = (async () => {
+      try {
+        const [appointmentsData, balanceData, loyaltyData, doctorsData] = await Promise.all([
+          getUpcomingAppointments().catch(() => []),
+          getBalance().catch(() => ({ balance: null })),
+          getLoyaltyPoints().catch(() => ({ points: 0 })),
+          searchDoctors({ limit: 5 }).catch(() => ({ doctors: [] })),
+        ]);
 
-      if (seq !== fetchSeqRef.current) return;
+        if (seq !== fetchSeqRef.current || String(activeUserIdRef.current || '') !== String(activeUserId)) return;
 
-      const raw = Array.isArray(appointmentsData) ? appointmentsData : (appointmentsData?.data || []);
-      const docsRawValue = doctorsData?.doctors || doctorsData?.data || doctorsData;
-      const docsRaw = Array.isArray(docsRawValue) ? docsRawValue : [];
+        const raw = Array.isArray(appointmentsData) ? appointmentsData : (appointmentsData?.data || []);
+        const docsRawValue = doctorsData?.doctors || doctorsData?.data || doctorsData;
+        const docsRaw = Array.isArray(docsRawValue) ? docsRawValue : [];
 
-      const parsedAppointments = raw.map(app => ({
-        id: app._id || app.id,
-        userId: app.userId?._id || app.userId,
-        doctorName: app.doctor?.name || app.doctorId?.name || 'Unknown Doctor',
-        doctorPhoto: app.doctor?.photo || app.doctor?.profilePhoto || app.doctorId?.profilePhoto || null,
-        specialty: app.doctor?.specialization || app.doctorId?.specialization || 'General',
-        status: app.status,
-        queueNumber: app.queueNumber ?? app.tokenNumber ?? null,
-        dateTime: app.date || app.appointmentDate,
-        consultationType: app.consultationType || null,
-        type: app.type || (app.consultationType === 'online' || app.consultationType === 'virtual' ? 'video' : 'clinic'),
-      }));
+        const parsedAppointments = raw.map(app => ({
+          id: app._id || app.id,
+          userId: app.userId?._id || app.userId,
+          doctorName: app.doctor?.name || app.doctorId?.name || 'Unknown Doctor',
+          doctorPhoto: app.doctor?.photo || app.doctor?.profilePhoto || app.doctorId?.profilePhoto || null,
+          specialty: app.doctor?.specialization || app.doctorId?.specialization || 'General',
+          status: app.status,
+          queueNumber: app.queueNumber ?? app.tokenNumber ?? null,
+          dateTime: app.date || app.appointmentDate,
+          consultationType: app.consultationType || null,
+          type: app.type || (app.consultationType === 'online' || app.consultationType === 'virtual' ? 'video' : 'clinic'),
+        }));
 
-      const queueCandidates = sortQueueCandidates(parsedAppointments, null, { userId: activeUserId });
-      const activeTodayApt = queueCandidates[0] || null;
+        const queueCandidates = sortQueueCandidates(parsedAppointments, null, { userId: activeUserId });
+        const activeTodayApt = queueCandidates[0] || null;
 
-      let liveQueuePayload = null;
-      if (activeTodayApt?.id) {
-        try {
-          const qRes = await apiClient.get(`/appointments/my-queue/${activeTodayApt.id}`, {
-            params: { _t: Date.now() },
-          });
-          if (seq !== fetchSeqRef.current) return;
-          if (qRes.data?.success && !qRes.data.userCompleted && !['completed', 'cancelled', 'canceled'].includes(String(qRes.data.userStatus || '').toLowerCase())) {
-            liveQueuePayload = {
-              ...qRes.data,
-              appointmentId: activeTodayApt.id,
-              status: qRes.data.isYourTurn ? 'active' : 'waiting',
-            };
+        let liveQueuePayload = null;
+        if (activeTodayApt?.id) {
+          try {
+            const qRes = await apiClient.get(`/appointments/my-queue/${activeTodayApt.id}`, {
+              params: { _t: Date.now() },
+            });
+            if (seq !== fetchSeqRef.current || String(activeUserIdRef.current || '') !== String(activeUserId)) return;
+            if (qRes.data?.success && !qRes.data.userCompleted && !['completed', 'cancelled', 'canceled'].includes(String(qRes.data.userStatus || '').toLowerCase())) {
+              liveQueuePayload = {
+                ...qRes.data,
+                appointmentId: activeTodayApt.id,
+                status: qRes.data.isYourTurn ? 'active' : 'waiting',
+              };
+            }
+          } catch {
+            liveQueuePayload = null;
           }
-        } catch {
-          liveQueuePayload = null;
+        }
+
+        if (seq !== fetchSeqRef.current || String(activeUserIdRef.current || '') !== String(activeUserId)) return;
+
+        setDashboardData({
+          appointments: parsedAppointments,
+          activeQueue: liveQueuePayload,
+          walletBalance: balanceData?.balance ?? null,
+          loyaltyPoints: loyaltyData?.points ?? 0,
+        });
+
+        setRecommendedDoctors(filterValidDoctors(docsRaw));
+      } catch (e) { devError('Dashboard fetch error:', e?.message); }
+      finally {
+        if (inFlightDashboardRef.current?.seq === seq) {
+          inFlightDashboardRef.current = null;
+        }
+        if (seq === fetchSeqRef.current) setRefreshing(false);
+        if (trailingFetchRef.current && String(activeUserIdRef.current || '') === String(activeUserId)) {
+          trailingFetchRef.current = false;
+          fetchDashboardData();
         }
       }
+    })();
 
-      if (seq !== fetchSeqRef.current) return;
+    inFlightDashboardRef.current = {
+      seq,
+      userId: String(activeUserId),
+      promise: runPromise,
+    };
+    return runPromise;
+  }, [user?.id, user?._id]);
 
-      setDashboardData({
-        appointments: parsedAppointments,
-        activeQueue: liveQueuePayload,
-        walletBalance: balanceData?.balance ?? null,
-        loyaltyPoints: loyaltyData?.points ?? 0,
-      });
-
-      setRecommendedDoctors(docsRaw.filter(doc => doc && (doc._id || doc.id)));
-    } catch (e) { devError('Dashboard fetch error:', e?.message); }
-    finally {
-      if (seq === fetchSeqRef.current) setRefreshing(false);
+  const scheduleDashboardRefresh = useCallback(() => {
+    if (socketRefetchTimerRef.current) {
+      clearTimeout(socketRefetchTimerRef.current);
     }
-  }, [user?.id, user?._id])
+    socketRefetchTimerRef.current = setTimeout(() => {
+      socketRefetchTimerRef.current = null;
+      fetchDashboardData({ force: true });
+    }, 150);
+  }, [fetchDashboardData]);
 
   useFocusEffect(useCallback(() => {
     fetchDashboardData();
@@ -174,7 +217,7 @@ const HomeScreen = ({ navigation })=>{
   useEffect(() => {
     if (!isConnected) return
     const u1 = subscribe(SOCKET_EVENTS.APPOINTMENT_CREATED, (data) => {
-      if (data?.appointment) fetchDashboardData();
+      if (data?.appointment) scheduleDashboardRefresh();
     });
     const u2 = subscribe(SOCKET_EVENTS.APPOINTMENT_CANCELLED, (data) => {
       const id = data?.appointmentId || data?.appointment?._id;
@@ -185,7 +228,7 @@ const HomeScreen = ({ navigation })=>{
           activeQueue: String(prev.activeQueue?.appointmentId) === String(id) ? null : prev.activeQueue,
         }));
       }
-      fetchDashboardData();
+      scheduleDashboardRefresh();
     });
     const u3 = subscribe(SOCKET_EVENTS.WALLET_TRANSACTION, (data) => {
       if (data?.balance !== undefined) setDashboardData(prev => ({ ...prev, walletBalance: data.balance }));
@@ -202,17 +245,23 @@ const HomeScreen = ({ navigation })=>{
       setDashboardData(prev => ({ ...prev, activeQueue: { ...prev.activeQueue, ...data, isYourTurn: true } }));
     });
     const u6 = subscribe(SOCKET_EVENTS.APPOINTMENT_UPDATED, () => {
-      fetchDashboardData();
+      scheduleDashboardRefresh();
     });
     const u7 = subscribe(SOCKET_EVENTS.QUEUE_UPDATED, () => {
-      fetchDashboardData();
+      scheduleDashboardRefresh();
     });
-    return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); };
-  }, [isConnected, subscribe, fetchDashboardData]);
+    return () => {
+      if (socketRefetchTimerRef.current) {
+        clearTimeout(socketRefetchTimerRef.current);
+        socketRefetchTimerRef.current = null;
+      }
+      u1(); u2(); u3(); u4(); u5(); u6(); u7();
+    };
+  }, [isConnected, subscribe, scheduleDashboardRefresh]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await fetchDashboardData();
+    await fetchDashboardData({ force: true });
   }, [fetchDashboardData]);
 
   const firstName = user?.name?.split(' ')[0] || 'there';
@@ -290,6 +339,9 @@ const HomeScreen = ({ navigation })=>{
                   ...shadows.sm,
                 },
               ]}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               onPress={() => navigation.navigate('Notifications')}
               activeOpacity={0.8}
             >
@@ -297,6 +349,9 @@ const HomeScreen = ({ navigation })=>{
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.avatarBtn, { ...shadows.sm }]}
+              accessibilityRole="button"
+              accessibilityLabel="Open profile"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               onPress={() => navigation.navigate('Profile')}
               activeOpacity={0.85}
             >
@@ -316,29 +371,31 @@ const HomeScreen = ({ navigation })=>{
               {
                 backgroundColor: isDarkMode ? palette.nightSurface : '#FFFFFF',
                 borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
+                minHeight: 48,
                 ...shadows.sm,
               }
             ]}
             onPress={() => navigation.navigate('DoctorSearch')}
             accessibilityRole="button"
+            accessibilityLabel="Search doctors"
             activeOpacity={0.9}
           >
             <Ionicons name="search-outline" size={20} color={colors.textSecondary} style={styles.searchIcon} />
-            <Text style={[styles.searchPlaceholder, { color: colors.textPrimary }]}>Search doctors</Text>
+            <Text style={[styles.searchPlaceholder, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.4}>Search doctors</Text>
           </TouchableOpacity>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}>
-            <TouchableOpacity accessibilityRole="button" onPress={openPrimaryAction} style={{ flex: 1, paddingVertical: 2 }}>
-              <Text style={{ color: colors.primary, fontWeight: '700' }}>{primaryAction.label} →</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={openPrimaryAction} style={{ flex: 1, minHeight: 40, justifyContent: 'center' }}>
+              <Text style={{ color: colors.primary, fontWeight: '700' }} maxFontSizeMultiplier={1.4}>{primaryAction.label} →</Text>
             </TouchableOpacity>
             {primaryAction.kind === 'draft' && (
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss booking draft"
                 onPress={clearBookingDraft}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={{ paddingHorizontal: 8, paddingVertical: 2 }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={{ paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}
               >
-                <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: '600' }}>Dismiss</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: '600' }} maxFontSizeMultiplier={1.3}>Dismiss</Text>
               </TouchableOpacity>
             )}
           </View>

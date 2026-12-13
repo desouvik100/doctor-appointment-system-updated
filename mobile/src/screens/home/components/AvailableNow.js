@@ -2,24 +2,30 @@ import { palette } from '../../../theme/palette';
 import { formatDoctorFee } from '../../../utils/doctorFee';
 
 
-import React, { useState, useEffect } from 'react';
-  // const [tempData, setTempData] = useState(null); // unused for now
-// import { debounce } from '../utils/helpers';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native'
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Animated, {
   FadeInRight,
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   withRepeat,
-  withTiming
+  withTiming,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { shadows } from '../../../theme/shadows';
 import Avatar from '../../../components/common/Avatar';
 import { searchDoctors } from '../../../services/api/doctorService';
+import apiClient from '../../../services/api/apiClient';
+import {
+  filterValidDoctors,
+  isDoctorCurrentlyOnline,
+  formatDoctorRating,
+  formatDoctorExperience,
+} from '../../../utils/doctorValidation';
 
 
 const OnlineIndicator = ()=>{
@@ -38,7 +44,11 @@ const OnlineIndicator = ()=>{
       -1,
       false
     );
-  }, []);
+    return () => {
+      cancelAnimation(scale);
+      cancelAnimation(opacity);
+    };
+  }, [scale, opacity]);
 
   const pulseStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -70,6 +80,9 @@ const AvailableDoctorCard = ({ doc, index }) => {
    transform: [{ scale: scale.value }],
   }));
 
+  const expText = formatDoctorExperience(doc);
+  const ratingInfo = formatDoctorRating(doc);
+
   return (
     <Animated.View entering={FadeInRight.delay(index * 90)}>
       <Animated.View style={[animatedStyle]}>
@@ -78,10 +91,8 @@ const AvailableDoctorCard = ({ doc, index }) => {
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={() => {
-
           const id = doc._id || doc.id || '';
-          const isFakePlaceholder = !id || id.startsWith('avail_') || id.length < 20;
-          if (isFakePlaceholder) {
+          if (!id) {
             navigation.navigate('DoctorSearch');
             return;
           }
@@ -106,7 +117,7 @@ const AvailableDoctorCard = ({ doc, index }) => {
             <View style={[styles.onlineBadge, { backgroundColor: colors.success + '15' }]}>
               <Text style={[styles.onlineBadgeText, { color: colors.success }]}>Online Now</Text>
             </View>
-            <Text style={[styles.expLabel, { color: colors.textMuted }]}>{doc.yearsOfExperience != null ? `${doc.yearsOfExperience} yrs exp` : ''}</Text>
+            {expText ? <Text style={[styles.expLabel, { color: colors.textMuted }]}>{expText}</Text> : null}
           </View>
         </View>
 
@@ -123,7 +134,7 @@ const AvailableDoctorCard = ({ doc, index }) => {
           <Text style={[styles.locationText, { color: colors.textMuted }]}>🕒 {doc.nextSlot || 'Check availability'}</Text>
           <View style={styles.ratingContainer}>
             <Text style={styles.star}>⭐</Text>
-            <Text style={[styles.ratingVal, { color: colors.textPrimary }]}>{doc.rating ?? '—'}</Text>
+            <Text style={[styles.ratingVal, { color: colors.textPrimary }]}>{ratingInfo.display}</Text>
           </View>
         </View>
 
@@ -143,28 +154,124 @@ const AvailableDoctorCard = ({ doc, index }) => {
 
 const AvailableNow = () => {
   const { colors } = useTheme();
+  const navigation = useNavigation();
   const [availableDocs, setAvailableDocs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const seqRef = useRef(0);
+  const lastFetchedRef = useRef(0);
 
-  useEffect(() => {
-    searchDoctors({ limit: 25 })
-      .then(res => {
-        const list = res?.doctors || res?.data || res || [];
-        setAvailableDocs(Array.isArray(list) ? list.filter(doc => doc?.isOnline === true).slice(0, 5) : []);
-      })
-      .catch(() => {
-        setAvailableDocs([]);
-      });
+  const loadAvailableDoctors = useCallback(async ({ force = false } = {}) => {
+    const now = Date.now();
+    if (!force && now - lastFetchedRef.current < 15000 && lastFetchedRef.current > 0) {
+      return;
+    }
+    const seq = ++seqRef.current;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await searchDoctors({ limit: 25 });
+      if (seq !== seqRef.current) return;
+      const list = filterValidDoctors(res?.doctors || res?.data || res || []);
+      let onlineDocs = list.filter((doc) => isDoctorCurrentlyOnline(doc));
+
+      // Verify fresh online presence with backend when candidates exist
+      if (onlineDocs.length > 0) {
+        try {
+          const doctorIds = onlineDocs.slice(0, 15).map((d) => d._id || d.id).join(',');
+          const statusRes = await apiClient.get('/doctors/online-status', {
+            params: { doctorIds },
+          });
+          if (seq !== seqRef.current) return;
+          const statusMap = statusRes?.data?.status;
+          if (statusMap && typeof statusMap === 'object') {
+            onlineDocs = onlineDocs.filter((doc) => {
+              const id = String(doc._id || doc.id);
+              const live = statusMap[id];
+              return live ? live.isOnline === true : isDoctorCurrentlyOnline(doc);
+            });
+          }
+        } catch {
+          // Keep freshly filtered isOnline records if status probe fails
+        }
+      }
+
+      lastFetchedRef.current = Date.now();
+      setAvailableDocs(onlineDocs.slice(0, 5));
+    } catch {
+      if (seq !== seqRef.current) return;
+      setAvailableDocs([]);
+      setError('Unable to check live doctor availability.');
+    } finally {
+      if (seq === seqRef.current) {
+        setLoading(false);
+      }
+    }
   }, []);
 
-  if (!availableDocs.length) return null;
+  useFocusEffect(
+    useCallback(() => {
+      loadAvailableDoctors();
+    }, [loadAvailableDoctors])
+  );
+
+  if (loading && availableDocs.length === 0) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Available Now</Text>
+          <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>Checking live specialists...</Text>
+        </View>
+        <View style={[styles.statusBox, { backgroundColor: colors.surfaceLight }]}>
+          <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Available Now</Text>
+          <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>{error}</Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => loadAvailableDoctors({ force: true })}
+          style={[styles.retryPill, { backgroundColor: colors.primary + '15' }]}
+        >
+          <Text style={[styles.retryPillText, { color: colors.primary }]}>Retry availability check</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (!availableDocs.length) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.sectionHeaderRow}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Available Now</Text>
+            <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>No specialists currently marked online</Text>
+          </View>
+          <TouchableOpacity onPress={() => navigation.navigate('DoctorSearch')}>
+            <Text style={[styles.browseLink, { color: colors.primary }]}>Find Doctor</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      <View style={styles.sectionHeader}>
+      <View style={styles.sectionHeaderRow}>
         <View>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Available Now</Text>
           <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>Consult immediately with active specialists</Text>
         </View>
+        <TouchableOpacity onPress={() => loadAvailableDoctors({ force: true })}>
+          <Text style={[styles.browseLink, { color: colors.primary }]}>Refresh</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -173,7 +280,7 @@ const AvailableNow = () => {
         contentContainerStyle={styles.horizontalScroll}
       >
         {availableDocs.map((doc, index) => (
-          <AvailableDoctorCard key={doc._id} doc={doc} index={index} />
+          <AvailableDoctorCard key={doc._id || doc.id} doc={doc} index={index} />
         ))}
       </ScrollView>
     </View>
@@ -186,6 +293,32 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     marginBottom: spacing.md,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  browseLink: {
+    ...typography.labelMedium,
+    fontWeight: '700',
+  },
+  statusBox: {
+    padding: spacing.lg,
+    borderRadius: borderRadius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryPill: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    alignSelf: 'flex-start',
+  },
+  retryPillText: {
+    ...typography.labelMedium,
+    fontWeight: '700',
   },
   sectionTitle: {
     ...typography.headlineSmall,

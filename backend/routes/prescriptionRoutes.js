@@ -26,6 +26,7 @@ router.post('/', verifyTokenWithRole(['doctor', 'admin', 'receptionist', 'clinic
       console.log('❌ Missing patientId');
       return res.status(400).json({ success: false, message: 'Patient ID is required' });
     }
+    if (req.user.role === 'doctor') { transformedBody.doctorId = req.user.doctorId || req.user.id; }
     if (!transformedBody.doctorId) {
       console.log('❌ Missing doctorId');
       return res.status(400).json({ success: false, message: 'Doctor ID is required' });

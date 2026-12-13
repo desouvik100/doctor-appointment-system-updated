@@ -14,7 +14,7 @@ import Animated, {
   withSpring,
   withRepeat,
   withTiming,
-  interpolateColor
+  cancelAnimation,
 } from 'react-native-reanimated'
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
@@ -46,6 +46,10 @@ let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
       true
     );
     fillProgress.value = withTiming(ratio, { duration: 1500 });
+    return () => {
+      cancelAnimation(pulseOpacity);
+      cancelAnimation(fillProgress);
+    };
   }, [activeStep, ratio, fillProgress, pulseOpacity]);
 
   const animatedProgressStyle = useAnimatedStyle(() => ({
@@ -105,9 +109,12 @@ let LiveQueueStatus = ({ appointments = [], activeQueue }) => {
         <TouchableOpacity
           style={[styles.trackBtn, { backgroundColor: colors.primary }]}
           activeOpacity={0.8}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Track live queue status"
           onPress={() => navigation.navigate('AppointmentDetails', { appointmentId: todayAppointment.id })}
         >
-          <Text style={styles.trackBtnText}>Track Live</Text>
+          <Text style={styles.trackBtnText} maxFontSizeMultiplier={1.4}>Track Live</Text>
         </TouchableOpacity>
       </View>
 

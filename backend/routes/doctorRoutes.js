@@ -13,8 +13,28 @@ const {
   normalizeTime24,
   buildDoctorScheduleSlots,
   getQueueSnapshot,
+  invalidateQueueCache,
 } = require('../services/unifiedQueueService');
+const { resolveDoctorConsultationFee } = require('../utils/consultationFee');
 let router = express.Router();
+
+const isDoctorSelfOrAdmin = (user, doctorId) => {
+  if (!user) return false;
+  if (['admin', 'superadmin'].includes(user.role)) return true;
+  const requesterDoctorId = String(user.doctorId || user.id || user._id || '');
+  return user.role === 'doctor' && requesterDoctorId === String(doctorId);
+};
+
+const haversineDistanceKm = (lat1, lon1, lat2, lon2) => {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+};
 
 
 router.get('/me', verifyToken, async (req, res) => {
@@ -67,6 +87,9 @@ router.put('/me', verifyToken, async (req, res) => {
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
+
+    await cacheService.clearPattern('doctors:list:*');
+    await invalidateQueueCache(doctorId);
 
     res.json({ success: true, message: 'Profile updated successfully', doctor });
   } catch (error) {
@@ -298,37 +321,39 @@ router.get('/', async (req, res) => {
      sortOrder = 'asc'
     } = req.query;
     const cacheKey = `doctors:list:v3:${JSON.stringify(req.query)}`;
-    const cached = await cacheService.get(cacheKey);
-    if (cached) {
-      return res.json(cached);
-    }
+    const doctors = await cacheService.getOrSet(
+      cacheKey,
+      async () => {
+        const query = { isActive: true, approvalStatus: 'approved' };
+        if (specialization) query.specialization = specialization;
+        if (availability) {
+          query.availability = availability === 'today' ? 'Available' : availability;
+        }
+        if (minRating) query.rating = { $gte: parseFloat(minRating) };
+        if (minFee || maxFee) {
+          query.consultationFee = {};
+          if (minFee) query.consultationFee.$gte = parseInt(minFee, 10);
+          if (maxFee) query.consultationFee.$lte = parseInt(maxFee, 10);
+        }
+        if (search) {
+          query.$or = [
+            { name: { $regex: search, $options: 'i' } },
+            { specialization: { $regex: search, $options: 'i' } }
+          ];
+        }
 
-    const query = { isActive: true, approvalStatus: 'approved' };
-    if (specialization) query.specialization = specialization;
-    if (availability) {
-      query.availability = availability === 'today' ? 'Available' : availability;
-    }
-    if (minRating) query.rating = { $gte: parseFloat(minRating) };
-    if (minFee || maxFee) {
-      query.consultationFee = {};
-      if (minFee) query.consultationFee.$gte = parseInt(minFee);
-      if (maxFee) query.consultationFee.$lte = parseInt(maxFee);
-    }
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { specialization: { $regex: search, $options: 'i' } }
-      ];
-    }
+        let result = await Doctor.find(query)
+          .select('-password -__v')
+          .populate('clinicId', 'name address city phone location latitude longitude')
+          .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 });
 
-   let doctors = await Doctor.find(query)
-      .populate('clinicId', 'name address city phone')
-      .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 });
-
-    if (city) {
-      doctors = doctors.filter(d => d.clinicId?.city?.toLowerCase().includes(city.toLowerCase()));
-    }
-    await cacheService.set(cacheKey, doctors, 30);
+        if (city) {
+          result = result.filter(d => d.clinicId?.city?.toLowerCase().includes(city.toLowerCase()));
+        }
+        return result;
+      },
+      { ttlSeconds: 30, jitterSeconds: 5 }
+    );
 
     res.json(doctors);
   } catch (error) {
@@ -338,22 +363,30 @@ router.get('/', async (req, res) => {
 });
 router.get('/nearby', async (req, res) => {
   try {
-    const { city, specialization, limit = 10 } = req.query;
+    const { city, specialization, limit = 10, latitude, longitude, radius } = req.query;
+    const latNum = Number(latitude);
+    const lngNum = Number(longitude);
+    const hasCoords =
+      latitude !== undefined &&
+      longitude !== undefined &&
+      Number.isFinite(latNum) &&
+      Number.isFinite(lngNum);
 
-    if (!city) {
-      return res.status(400).json({ message: 'City is required' });
+    if (!city && !hasCoords) {
+      return res.status(400).json({ message: 'City or coordinates are required' });
     }
 
     const Clinic = require('../models/Clinic');
 
-    const clinics = await Clinic.find({
-      $or: [
+    const clinicFilter = { isActive: true };
+    if (city) {
+      clinicFilter.$or = [
         { city: { $regex: city, $options: 'i' } },
         { address: { $regex: city, $options: 'i' } }
-      ],
-      isActive: true
-    }).select('_id').lean();
+      ];
+    }
 
+    const clinics = await Clinic.find(clinicFilter).select('_id location latitude longitude').lean();
     const clinicIds = clinics.map(c => c._id);
 
     const query = {
@@ -366,17 +399,36 @@ router.get('/nearby', async (req, res) => {
       query.specialization = { $regex: specialization, $options: 'i' };
     }
 
-    const doctors = await Doctor.find(query)
-      .populate('clinicId', 'name address city phone')
+    let doctors = await Doctor.find(query)
+      .select('-password -__v')
+      .populate('clinicId', 'name address city phone location latitude longitude')
       .sort({ rating: -1, consultationFee: 1 })
-      .limit(parseInt(limit))
+      .limit(parseInt(limit, 10) || 10)
       .lean();
+
+    if (hasCoords) {
+      const radiusKm = Number(radius);
+      doctors = doctors.map((doc) => {
+        const clinic = doc.clinicId;
+        const cLat = Number(clinic?.latitude ?? clinic?.location?.coordinates?.[1]);
+        const cLng = Number(clinic?.longitude ?? clinic?.location?.coordinates?.[0]);
+        if (Number.isFinite(cLat) && Number.isFinite(cLng)) {
+          const dist = haversineDistanceKm(latNum, lngNum, cLat, cLng);
+          return { ...doc, distance: Math.round(dist * 10) / 10 };
+        }
+        return doc;
+      });
+      if (Number.isFinite(radiusKm) && radiusKm > 0) {
+        doctors = doctors.filter((doc) => !Number.isFinite(doc.distance) || doc.distance <= radiusKm);
+      }
+      doctors.sort((a, b) => (a.distance ?? Number.MAX_SAFE_INTEGER) - (b.distance ?? Number.MAX_SAFE_INTEGER));
+    }
 
     res.json({
       success: true,
       doctors,
       total: doctors.length,
-      city
+      city: city || null
     });
   } catch (error) {
     console.error('Error fetching nearby doctors:', error);
@@ -386,8 +438,8 @@ router.get('/nearby', async (req, res) => {
 
 router.get('/specializations/list', async (req, res) => {
   try {
-   const specializations = await Doctor.distinct('specialization', { isActive: true });
-    res.json(specializations.sort());
+   const specializations = await Doctor.distinct('specialization', { isActive: true, approvalStatus: 'approved' });
+    res.json(specializations.filter(Boolean).sort());
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
@@ -440,6 +492,7 @@ router.get('/:id', async (req, res) => {
       return res.status(400).json({ message: 'Invalid doctor ID format' });
     }
     const doctor = await Doctor.findById(req.params.id)
+      .select('-password -__v')
       .populate('clinicId', 'name address city phone');
 
     if (!doctor) {
@@ -540,7 +593,10 @@ router.post('/', require('../middleware/rateLimiter').registrationLimiter, (req,
       specialization,
      clinicId: finalClinicId,
       availability: availability || 'Available',
-      consultationFee: consultationFee || 500,
+      consultationFee:
+        consultationFee !== undefined && consultationFee !== null && consultationFee !== ''
+          ? Number(consultationFee)
+          : 500,
       experience: experience || 0,
      qualification: qualification || 'MBBS',
       password: hashedPassword,
@@ -631,7 +687,8 @@ router.put('/:id', verifyToken, async (req, res) => {
     }
 
     await logDoctorOperation(req, 'update_profile', doctor, { fields: Object.keys(updateData) });
-    await cacheService.del(`doctors:list:v2:*`);
+    await cacheService.clearPattern('doctors:list:*');
+    await invalidateQueueCache(req.params.id);
 
     res.json(doctor);
   } catch (error) {
@@ -642,6 +699,9 @@ router.put('/:id', verifyToken, async (req, res) => {
 
 router.delete('/:id', verifyTokenWithRole(['admin', 'doctor']), async (req, res) => {
   try {
+    if (!isDoctorSelfOrAdmin(req.user, req.params.id)) {
+      return res.status(403).json({ message: 'Not authorized to deactivate this doctor account' });
+    }
 
     const doctorToDelete = await Doctor.findById(req.params.id);
 
@@ -654,6 +714,7 @@ router.delete('/:id', verifyTokenWithRole(['admin', 'doctor']), async (req, res)
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
+    await cacheService.clearPattern('doctors:list:*');
     await logDoctorOperation(req, 'delete_user', doctorToDelete, { action: 'deactivate' });
 
     res.json({ message: 'Doctor deactivated successfully' });
@@ -690,6 +751,7 @@ router.put('/:id/approve', verifyTokenWithRole(['admin']), async (req, res) => {
     doctor.approvalStatus = 'approved';
     doctor.approvedAt = new Date();
     await doctor.save();
+    await cacheService.clearPattern('doctors:list:*');
 
     try {
       const auditService = require('../services/auditService');
@@ -721,6 +783,7 @@ router.put('/:id/reject', verifyTokenWithRole(['admin']), async (req, res) => {
     doctor.approvalStatus = 'rejected';
    doctor.rejectionReason = reason || 'No reason provided';
     await doctor.save();
+    await cacheService.clearPattern('doctors:list:*');
 
     try {
       const auditService = require('../services/auditService');
@@ -819,6 +882,9 @@ router.get('/:id/schedule', async (req, res) => {
 
 router.put('/:id/schedule', verifyToken, async (req, res) => {
   try {
+    if (!isDoctorSelfOrAdmin(req.user, req.params.id)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update this schedule' });
+    }
     const { weeklySchedule, consultationSettings, consultationDuration } = req.body;
 
     const updateData = {};
@@ -836,6 +902,9 @@ router.put('/:id/schedule', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
+    await cacheService.clearPattern('doctors:list:*');
+    await invalidateQueueCache(req.params.id);
+
     res.json({ success: true, message: 'Schedule updated successfully', doctor });
   } catch (error) {
     console.error('Error updating schedule:', error);
@@ -845,6 +914,9 @@ router.put('/:id/schedule', verifyToken, async (req, res) => {
 
 router.put('/:id/consultation-duration', verifyToken, async (req, res) => {
   try {
+    if (!isDoctorSelfOrAdmin(req.user, req.params.id)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update consultation duration' });
+    }
     const { consultationDuration } = req.body;
 
    if (!consultationDuration || consultationDuration < 10 || consultationDuration > 120) {
@@ -864,6 +936,8 @@ router.put('/:id/consultation-duration', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
+    await invalidateQueueCache(req.params.id);
+
    res.json({
       success: true,
       message: `Consultation duration updated to ${consultationDuration} minutes`,
@@ -876,6 +950,9 @@ router.put('/:id/consultation-duration', verifyToken, async (req, res) => {
 });
 router.post('/:id/special-dates', verifyToken, async (req, res) => {
   try {
+    if (!isDoctorSelfOrAdmin(req.user, req.params.id)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to modify special dates' });
+    }
     const { date, isAvailable, reason, slots } = req.body;
 
     if (!date) {
@@ -901,6 +978,8 @@ router.post('/:id/special-dates', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
+    await invalidateQueueCache(req.params.id, date);
+
     res.json({ success: true, message: 'Special date added', specialDates: doctor.specialDates });
   } catch (error) {
     console.error('Error adding special date:', error);
@@ -909,6 +988,9 @@ router.post('/:id/special-dates', verifyToken, async (req, res) => {
 });
 router.delete('/:id/special-dates/:dateId', verifyToken, async (req, res) => {
   try {
+    if (!isDoctorSelfOrAdmin(req.user, req.params.id)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to remove special dates' });
+    }
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
       { $pull: { specialDates: { _id: req.params.dateId } } },
@@ -918,6 +1000,8 @@ router.delete('/:id/special-dates/:dateId', verifyToken, async (req, res) => {
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
+
+    await invalidateQueueCache(req.params.id);
 
    res.json({ success: true, message: 'Special date removed', specialDates: doctor.specialDates });
   } catch (error) {
@@ -993,8 +1077,8 @@ router.get('/:id/available-slots', async (req, res) => {
         maxSlots: queueSnapshot.maxSlots,
         windowLabel: queueSnapshot.windowLabel,
       },
-      consultationFee: doctor.consultationFee,
-      virtualFee: doctor.consultationSettings?.virtualConsultationFee || doctor.consultationFee,
+      consultationFee: resolveDoctorConsultationFee(doctor, 'in_person').amount,
+      virtualFee: resolveDoctorConsultationFee(doctor, 'online').amount,
       settings: doctor.consultationSettings
     });
   } catch (error) {
@@ -1068,6 +1152,9 @@ router.get('/:id/calendar', async (req, res) => {
 
 router.post('/:id/heartbeat', verifyToken, async (req, res) => {
   try {
+    if (!isDoctorSelfOrAdmin(req.user, req.params.id)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update doctor presence' });
+    }
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
       {
@@ -1082,6 +1169,8 @@ router.post('/:id/heartbeat', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
+    await cacheService.clearPattern('doctors:list:*');
+
     res.json({ success: true, isOnline: true });
   } catch (error) {
     console.error('Error updating heartbeat:', error);
@@ -1091,6 +1180,9 @@ router.post('/:id/heartbeat', verifyToken, async (req, res) => {
 
 router.post('/:id/go-offline', verifyToken, async (req, res) => {
   try {
+    if (!isDoctorSelfOrAdmin(req.user, req.params.id)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update doctor presence' });
+    }
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
       {
@@ -1103,6 +1195,8 @@ router.post('/:id/go-offline', verifyToken, async (req, res) => {
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
+
+    await cacheService.clearPattern('doctors:list:*');
 
     res.json({ success: true, isOnline: false });
   } catch (error) {
@@ -1135,7 +1229,7 @@ router.get('/:id/online-status', async (req, res) => {
 });
 
 
-router.get('/:id/patients', async (req, res) => {
+router.get('/:id/patients', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_staff', 'admin']), verifyDoctorAccess, async (req, res) => {
   try {
    const doctorId = req.params.id;
     const Appointment = require('../models/Appointment');

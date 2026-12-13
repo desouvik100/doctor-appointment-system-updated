@@ -64,7 +64,7 @@ router.get('/me', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/search', verifyToken, async (req, res) => {
+router.get('/search', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_staff', 'admin']), async (req, res) => {
   try {
     const { phone, email } = req.query;
     
@@ -352,11 +352,11 @@ router.delete('/:id', verifyTokenWithRole(['admin']), async (req, res) => {
   }
 });
 
-router.post('/register-patient', verifyToken, async (req, res) => {
+router.post('/register-patient', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_staff', 'admin']), async (req, res) => {
   try {
    const { 
       name, phone, email, dateOfBirth, gender, bloodType, 
-      address, emergencyContact, allergies, clinicId, registeredBy 
+      address, emergencyContact, allergies, clinicId 
     } = req.body
 
     if (!name || !phone) {
@@ -366,13 +366,17 @@ router.post('/register-patient', verifyToken, async (req, res) => {
       });
     }
 
-    let user = await User.findOne({ phone });
+    const effectiveClinicId = req.user?.role === 'admin' ? clinicId : (req.user?.clinicId || clinicId);
+    if (req.user?.role !== 'admin' && clinicId && req.user?.clinicId && String(clinicId) !== String(req.user.clinicId)) {
+      return res.status(403).json({ success: false, message: 'Access denied: cannot register patient under another clinic' });
+    }
+
+    let user = await User.findOne({ phone }).select('-password');
     
     if (user) {
-
-      if (clinicId && !user.clinicLinks?.some(link => link.clinicId?.toString() === clinicId)) {
+      if (effectiveClinicId && !user.clinicLinks?.some(link => link.clinicId?.toString() === String(effectiveClinicId))) {
         user.clinicLinks = user.clinicLinks || [];
-        user.clinicLinks.push({ clinicId, linkedAt: new Date() });
+        user.clinicLinks.push({ clinicId: effectiveClinicId, linkedAt: new Date() });
         await user.save();
       }
       return res.json({ 
@@ -385,27 +389,29 @@ router.post('/register-patient', verifyToken, async (req, res) => {
 
     user = new User({ 
       name,
-     phone,
+      phone,
       email: email || undefined,
       dateOfBirth: dateOfBirth || undefined,
-     gender: gender || undefined,
+      gender: gender || undefined,
       bloodType: bloodType || undefined,
       address: address || undefined,
       emergencyContact: emergencyContact || undefined,
       allergies: allergies || undefined,
       role: 'patient',
-      registeredByClinic: clinicId,
-      registeredBy: registeredBy || req.user?.id,
+      registeredByClinic: effectiveClinicId,
+      registeredBy: req.user?.id,
       registrationType: 'staff_registered',
       isActive: true,
-      clinicLinks: clinicId ? [{ clinicId, linkedAt: new Date() }] : []
+      clinicLinks: effectiveClinicId ? [{ clinicId: effectiveClinicId, linkedAt: new Date() }] : []
     });
 
     await user.save();
+    const safeUser = user.toObject();
+    delete safeUser.password;
 
     res.status(201).json({ 
       success: true, 
-      user, 
+      user: safeUser, 
       isNew: true,
       message: 'Patient registered successfully' 
     });

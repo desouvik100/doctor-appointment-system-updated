@@ -32,6 +32,7 @@ const DoctorQueueScreen = ({ navigation }) => {
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [queueError, setQueueError] = useState('');
   const [currentPatient, setCurrentPatient] = useState(null);
   const [queue, setQueue] = useState([]);
   const [completedQueue, setCompletedQueue] = useState([]);
@@ -64,7 +65,11 @@ const DoctorQueueScreen = ({ navigation }) => {
   };
 
   const fetchQueue = useCallback(async () => {
-    if (!doctorId) return;
+    if (!doctorId) {
+      setLoading(false);
+      return;
+    }
+    setQueueError('');
     try {
       const today = getLocalDateString();
       const response = await apiClient.get(`/appointments/doctor/${doctorId}/queue?date=${today}&includeCompleted=true`);
@@ -75,7 +80,7 @@ const DoctorQueueScreen = ({ navigation }) => {
       const completed = queueData
         .filter(a => a.status === 'completed')
         .sort((a, b) => (a.queueNumber || a.tokenNumber || 0) - (b.queueNumber || b.tokenNumber || 0));
-     const waiting = queueData.filter(a =>
+      const waiting = queueData.filter(a =>
         a.status === 'confirmed' || a.status === 'pending'
       ).sort((a, b) => {
         if (a.queueNumber && b.queueNumber) return a.queueNumber - b.queueNumber;
@@ -87,10 +92,8 @@ const DoctorQueueScreen = ({ navigation }) => {
       setCompletedQueue(completed);
       setQueue(waiting);
     } catch (error) {
-    // FIXME: proper error handling needed
-      console.log('Error fetching queue:', error.message);
+      setQueueError(error?.message || 'Unable to load queue. Pull down to retry.');
     } finally {
-
       setLoading(false);
     }
   }, [doctorId]);
@@ -144,10 +147,10 @@ const DoctorQueueScreen = ({ navigation }) => {
   const updateAppointmentStatus = useCallback(async (appointmentId, status) => {
     try {
       await apiClient.put(`/appointments/${appointmentId}/status`, { status });
-      Alert.alert('Success', `Appointment ${status === 'in_progress' ? 'started' : status}`);
+      Alert.alert('Success', `Appointment ${status === 'in_progress' ? 'started' : status.replace('_', ' ')}`);
       fetchQueue();
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to update status');
+      Alert.alert('Error', error?.response?.data?.message || error?.message || 'Failed to update status');
     }
   }, [fetchQueue]);
 
@@ -169,8 +172,8 @@ const DoctorQueueScreen = ({ navigation }) => {
 
   const markNoShow = useCallback(async (appointmentId) => {
     Alert.alert('Confirm', 'Mark this patient as no-show?', [
-     { text: 'Cancel', style: 'cancel' },
-      { text: 'Yes', onPress: () => updateAppointmentStatus(appointmentId, 'cancelled') },
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Yes', onPress: () => updateAppointmentStatus(appointmentId, 'no_show') },
     ]);
   }, [updateAppointmentStatus]);
 
@@ -257,7 +260,7 @@ const DoctorQueueScreen = ({ navigation }) => {
        fetchQueue();
       }
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to add patient');
+      Alert.alert('Error', error?.response?.data?.message || error?.message || 'Failed to add patient');
     } finally {
       setWalkInLoading(false);
     }
@@ -289,19 +292,36 @@ const DoctorQueueScreen = ({ navigation }) => {
     />
   ), [colors, currentPatient, handleStart, handleCompleteItem, handleNotify, handleNoShow, formatTimeSlot]);
 
-  const renderListEmpty = useCallback(() => (
-    <Card style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
-      <Ionicons name="checkmark-circle-outline" size={44} color={palette.positive} style={{ marginBottom: 8 }} />
-      <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>All Clear!</Text>
-      <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>No patients waiting</Text>
-      <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowWalkInModal(true)}>
-        <LinearGradient colors={[palette.positive, '#059669']} style={[styles.emptyAddBtnGradient, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-          <Ionicons name="person-add-outline" size={16} color="#FFFFFF" />
-          <Text style={styles.emptyAddBtnText}>Add Walk-In Patient</Text>
-        </LinearGradient>
-      </TouchableOpacity>
-    </Card>
-  ), [colors, setShowWalkInModal]);
+  const renderListEmpty = useCallback(() => {
+    if (queueError) {
+      return (
+        <Card style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+          <Ionicons name="alert-circle-outline" size={44} color={palette.coral} style={{ marginBottom: 8 }} />
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Unable to load queue</Text>
+          <Text style={[styles.emptySubtext, { color: colors.textSecondary, textAlign: 'center' }]}>{queueError}</Text>
+          <TouchableOpacity style={styles.emptyAddBtn} onPress={fetchQueue}>
+            <LinearGradient colors={[palette.iris, palette.teal]} style={[styles.emptyAddBtnGradient, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+              <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.emptyAddBtnText}>Retry</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </Card>
+      );
+    }
+    return (
+      <Card style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+        <Ionicons name="checkmark-circle-outline" size={44} color={palette.positive} style={{ marginBottom: 8 }} />
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>All Clear!</Text>
+        <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>No patients waiting</Text>
+        <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowWalkInModal(true)}>
+          <LinearGradient colors={[palette.positive, '#059669']} style={[styles.emptyAddBtnGradient, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+            <Ionicons name="person-add-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.emptyAddBtnText}>Add Walk-In Patient</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </Card>
+    );
+  }, [colors, queueError, fetchQueue, setShowWalkInModal]);
 
   const renderListHeader = useCallback(() => (
     <View>

@@ -1,6 +1,6 @@
 
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 // import _ from 'lodash';
 import {
   View,
@@ -21,6 +21,12 @@ import Card from '../../components/common/Card';
 import Avatar from '../../components/common/Avatar';
 import apiClient from '../../services/api/apiClient';
 import { formatDoctorFee } from '../../utils/doctorFee';
+import {
+  filterValidDoctors,
+  formatDoctorRating,
+  formatDoctorClinic,
+  isDoctorCurrentlyOnline,
+} from '../../utils/doctorValidation';
 
 const VideoConsultScreen = ({ navigation }) => {
   const { colors } = useTheme();
@@ -29,7 +35,9 @@ const VideoConsultScreen = ({ navigation }) => {
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
   const [specialties, setSpecialties] = useState([]);
+  const fetchSeqRef = useRef(0);
 
 
   let defaultSpecialties = [
@@ -43,6 +51,8 @@ const VideoConsultScreen = ({ navigation }) => {
   ];
 
   const fetchDoctors = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    setError('');
     try {
       const params = { availability: 'Available' };
       if (selectedSpecialty) {
@@ -50,12 +60,19 @@ const VideoConsultScreen = ({ navigation }) => {
       }
 
       const response = await apiClient.get('/doctors', { params });
-      setDoctors(response.data || []);
-    } catch (error) {
-      console.error('Error fetching doctors:', error);
+      if (seq !== fetchSeqRef.current) return;
+      const list = filterValidDoctors(response.data?.doctors || response.data || []);
+      setDoctors(list);
+    } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
+      console.error('Error fetching doctors:', err?.message || err);
+      setDoctors([]);
+      setError('Unable to load online doctors. Please try again.');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [selectedSpecialty]);
 
@@ -106,7 +123,6 @@ const VideoConsultScreen = ({ navigation }) => {
 
   useEffect(() => {
     fetchSpecialties();
-    fetchDoctors();
   }, []);
 
   useEffect(() => {
@@ -120,67 +136,73 @@ const VideoConsultScreen = ({ navigation }) => {
   };
 
   const getOnlineCount = (specialtyId) => {
-    if (!specialtyId) return doctors.filter(d => d.availability === 'Available').length;
+    if (!specialtyId) return doctors.filter(d => isDoctorCurrentlyOnline(d)).length;
     return doctors.filter(d =>
-      d.availability === 'Available' &&
+      isDoctorCurrentlyOnline(d) &&
       d.specialization?.toLowerCase().includes(specialtyId.toLowerCase())
     ).length;
   };
 
-  const renderDoctorCard = ({ item }) => (
-    <Card variant="gradient" style={styles.doctorCard}>
-      <View style={styles.cardHeader}>
-        <Avatar
-          name={item.name}
-          size="large"
-          showBorder
-          source={item.profilePhoto ? { uri: item.profilePhoto } : null}
-        />
-        <View style={styles.doctorInfo}>
-          <Text style={styles.doctorName}>{item.name}</Text>
-          <Text style={styles.specialty}>{item.specialization}</Text>
-          <View style={styles.ratingRow}>
-            <Text style={styles.ratingIcon}>⭐</Text>
-            <Text style={styles.rating}>{item.rating?.toFixed(1) || '4.5'}</Text>
-            <Text style={styles.reviews}>({item.reviewCount || 0} reviews)</Text>
+  const renderDoctorCard = ({ item }) => {
+    const ratingInfo = formatDoctorRating(item);
+    const clinicLabel = formatDoctorClinic(item);
+    const online = isDoctorCurrentlyOnline(item);
+    return (
+      <Card variant="gradient" style={styles.doctorCard}>
+        <View style={styles.cardHeader}>
+          <Avatar
+            name={item.name}
+            size="large"
+            showBorder
+            source={item.profilePhoto ? { uri: item.profilePhoto } : null}
+          />
+          <View style={styles.doctorInfo}>
+            <Text style={styles.doctorName}>{item.name}</Text>
+            <Text style={styles.specialty}>{item.specialization || 'Specialty unavailable'}</Text>
+            <View style={styles.ratingRow}>
+              <Text style={styles.ratingIcon}>⭐</Text>
+              <Text style={styles.rating}>{ratingInfo.display}</Text>
+              {ratingInfo.count > 0 ? (
+                <Text style={styles.reviews}>({ratingInfo.count} reviews)</Text>
+              ) : null}
+            </View>
+            {item.experience > 0 && (
+              <Text style={styles.experience}>{item.experience} years exp.</Text>
+            )}
           </View>
-          {item.experience > 0 && (
-            <Text style={styles.experience}>{item.experience} years exp.</Text>
+          {online && (
+            <View style={styles.onlineBadge}>
+              <View style={styles.onlineDot} />
+              <Text style={styles.onlineText}>Online</Text>
+            </View>
           )}
         </View>
-       {item.isOnline && (
-          <View style={styles.onlineBadge}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.onlineText}>Online</Text>
+
+        <View style={styles.cardFooter}>
+          <View style={styles.infoItem}>
+            <Text style={styles.infoLabel}>Fee</Text>
+            <Text style={styles.infoValue}>{formatDoctorFee(item, 'online')}</Text>
           </View>
-        )}
-      </View>
-
-      <View style={styles.cardFooter}>
-        <View style={styles.infoItem}>
-
-          <Text style={styles.infoLabel}>Fee</Text>
-          <Text style={styles.infoValue}>{formatDoctorFee(item, 'online')}</Text>
-        </View>
-        <View style={styles.infoItem}>
-          <Text style={styles.infoLabel}>Clinic</Text>
-         <Text style={styles.infoValue} numberOfLines={1}>{item.clinicId?.name || 'HealthSync'}</Text>
-       </View>
-        <TouchableOpacity
-          style={styles.consultBtn}
-          onPress={() => navigation.navigate('DoctorProfile', { doctor: item, doctorId: item._id || item.id })}
-        >
-          <LinearGradient
-            colors={colors.gradientPrimary}
-            style={styles.consultBtnGradient}
+          <View style={styles.infoItem}>
+            <Text style={styles.infoLabel}>Clinic</Text>
+            <Text style={styles.infoValue} numberOfLines={1}>{clinicLabel || 'Clinic N/A'}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.consultBtn}
+            onPress={() => navigation.navigate('DoctorProfile', { doctor: item, doctorId: item._id || item.id })}
           >
-            <Text style={styles.consultBtnIcon}>📹</Text>
-            <Text style={styles.consultBtnText}>Consult</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
-    </Card>
-  );
+            <LinearGradient
+              colors={colors.gradientPrimary}
+              style={styles.consultBtnGradient}
+            >
+              <Text style={styles.consultBtnIcon}>📹</Text>
+              <Text style={styles.consultBtnText}>Consult</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </Card>
+    );
+  };
 
 
 
@@ -270,19 +292,32 @@ const VideoConsultScreen = ({ navigation }) => {
           {loading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
-           </View>
+            </View>
+          ) : error ? (
+            <Card variant="default" style={styles.emptyCard}>
+              <Text style={styles.emptyIcon}>⚠️</Text>
+              <Text style={styles.emptyText}>{error}</Text>
+              <TouchableOpacity
+                style={[styles.retryBtn, { backgroundColor: colors.primary }]}
+                onPress={() => {
+                  setLoading(true);
+                  fetchDoctors();
+                }}
+              >
+                <Text style={styles.retryBtnText}>Retry</Text>
+              </TouchableOpacity>
+            </Card>
           ) : doctors.length > 0 ? (
-           <FlatList
+            <FlatList
               data={doctors}
               renderItem={renderDoctorCard}
-              keyExtractor={(item) => item._id}
+              keyExtractor={(item) => String(item._id || item.id)}
               scrollEnabled={false}
-           />
+            />
           ) : (
             <Card variant="default" style={styles.emptyCard}>
               <Text style={styles.emptyIcon}>👨‍⚕️</Text>
               <Text style={styles.emptyText}>No doctors available</Text>
-
               <Text style={styles.emptySubtext}>Try selecting a different specialty</Text>
             </Card>
           )}
@@ -343,8 +378,10 @@ const makeStyles = (colors) => StyleSheet.create({
   loadingContainer: { paddingVertical: spacing.xxl, alignItems: 'center' },
   emptyCard: { padding: spacing.xxl, alignItems: 'center' },
   emptyIcon: { fontSize: 48, marginBottom: spacing.md },
-  emptyText: { ...typography.bodyLarge, color: colors.textMuted },
+  emptyText: { ...typography.bodyLarge, color: colors.textMuted, textAlign: 'center' },
   emptySubtext: { ...typography.bodySmall, color: colors.textMuted, marginTop: spacing.xs },
+  retryBtn: { marginTop: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.md },
+  retryBtnText: { ...typography.buttonSmall, color: colors.textInverse },
 });
 
 export default VideoConsultScreen;

@@ -42,7 +42,11 @@ router.get('/transactions', verifyToken, async (req, res) => {
     const user = await User.findById(req.user.id).select('walletHistory walletBalance');
     
     if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
+       const exists = await User.exists({ _id: req.user.id });
+      if (!exists) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
+      return res.status(400).json({ success: false, message: 'Insufficient wallet balance' });
     }
     
     const transactions = (user.walletHistory || [])
@@ -78,7 +82,11 @@ router.post('/add/create-order', verifyToken, async (req, res) => {
 
     const user = await User.findById(req.user.id).select('name email phone');
     if (!user) {
-     return res.status(404).json({ success: false, message: 'User not found' });
+      const exists = await User.exists({ _id: req.user.id });
+      if (!exists) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
+      return res.status(400).json({ success: false, message: 'Insufficient wallet balance' });
     }
 
     const Razorpay = require('razorpay');
@@ -169,26 +177,57 @@ router.post('/add/verify', verifyToken, async (req, res) => {
 });
 router.post('/pay', verifyToken, async (req, res) => {
   try {
-    const { amount, appointmentId } = req.body;
+    const rawAmount = Number(req.body?.amount);
+    const { appointmentId } = req.body;
+    const amount = Math.round(rawAmount * 100) / 100;
     
-    if (!amount || amount <= 0) {
+    if (!Number.isFinite(rawAmount) || amount <= 0) {
       return res.status(400).json({ success: false, message: 'Invalid amount' });
     }
     
-    const user = await User.findById(req.user.id);
+    // Atomic conditional debit prevents concurrent double-spend or negative balance
+    const user = await User.findOneAndUpdate(
+      { _id: req.user.id, walletBalance: { $gte: amount } },
+      [
+        {
+          $set: {
+            walletBalance: { $subtract: ['$walletBalance', amount] },
+            walletHistory: {
+              $concatArrays: [
+                { $ifNull: ['$walletHistory', []] },
+                [{
+                  type: 'debit',
+                  amount: -amount,
+                  description: appointmentId ? 'Payment for appointment' : 'Wallet payment',
+                  referenceId: appointmentId || undefined,
+                  referenceModel: appointmentId ? 'Appointment' : undefined,
+                  balanceAfter: { $subtract: ['$walletBalance', amount] },
+                  createdAt: '$$NOW',
+                }]
+              ]
+            }
+          }
+        }
+      ],
+      { new: true }
+    );
     
     if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-    
-    if ((user.walletBalance || 0) < amount) {
+       const exists = await User.exists({ _id: req.user.id });
+      if (!exists) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
       return res.status(400).json({ success: false, message: 'Insufficient wallet balance' });
     }
     
-    const newBalance = user.walletBalance - amount;
+    if (false && (user.walletBalance || 0) < amount) {
+      return res.status(400).json({ success: false, message: 'Insufficient wallet balance' });
+    }
+    
+    const newBalance = user.walletBalance;
     
     user.walletBalance = newBalance;
-    user.walletHistory.push({
+    if (false) user.walletHistory.push({
       type: 'debit',
       amount: -amount,
       description: appointmentId ? `Payment for appointment` : 'Wallet payment',
@@ -198,7 +237,7 @@ router.post('/pay', verifyToken, async (req, res) => {
       createdAt: new Date()
     });
     
-    await user.save();
+    // Debited atomically above
     emitWalletTransaction(req.user.id, {
       type: 'debit',
       amount: -amount,
@@ -239,7 +278,7 @@ router.get('/doctor/:doctorId', verifyToken, async (req, res) => {
     if (
       req.user.role !== 'admin' &&
       req.user.role !== 'superadmin' &&
-      req.user.id !== req.params.doctorId
+      String(req.user.doctorId || req.user.id) !== String(req.params.doctorId)
     ) {
       return res.status(403).json({ success: false, message: 'Not authorized to view this wallet' }); 
     }
@@ -270,7 +309,7 @@ router.get('/doctor/:doctorId/transactions', verifyToken, async (req, res) => {
     if (
       req.user.role !== 'admin' &&
       req.user.role !== 'superadmin' &&
-      req.user.id !== req.params.doctorId
+      String(req.user.doctorId || req.user.id) !== String(req.params.doctorId)
     ) {
       return res.status(403).json({ success: false, message: 'Not authorized to view these transactions' });
     }
@@ -305,7 +344,7 @@ router.put('/doctor/:doctorId/bank-details', verifyToken, async (req, res) => {
     if (
      req.user.role !== 'admin' &&
       req.user.role !== 'superadmin' &&
-      req.user.id !== req.params.doctorId
+      String(req.user.doctorId || req.user.id) !== String(req.params.doctorId)
    ) {
       return res.status(403).json({ success: false, message: 'Not authorized to update these bank details' });
     }
@@ -345,7 +384,7 @@ router.post('/doctor/:doctorId/withdraw', verifyToken, async (req, res) => {
 
     const { amount, method, notes } = req.body;
     
-    if (!amount || amount <= 0) {
+    if (!Number.isFinite(rawAmount) || amount <= 0) {
       return res.status(400).json({ success: false, message: 'Invalid withdrawal amount' });
     }
     

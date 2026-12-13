@@ -35,7 +35,70 @@ const {
   emitQueuePositionChanged,
 } = require('../services/socketManager');
 const { awardLoyaltyPoints } = require('../utils/loyaltyHelper');
+const { resolveDoctorConsultationFee } = require('../utils/consultationFee');
 const router = express.Router();
+
+const getRequesterId = (user) => String(user?.id || user?.userId || user?._id || '');
+
+const isAppointmentOwnerOrStaff = (user, appointment) => {
+  if (!user || !appointment) return false;
+  if (['admin', 'superadmin'].includes(user.role)) return true;
+  const reqId = getRequesterId(user);
+  const aptUserId = String(appointment.userId?._id || appointment.userId || '');
+  const aptDoctorId = String(appointment.doctorId?._id || appointment.doctorId || '');
+  const aptClinicId = String(appointment.clinicId?._id || appointment.clinicId || '');
+  if (reqId && aptUserId === reqId) return true;
+  if (user.role === 'doctor' && String(user.doctorId || reqId) === aptDoctorId) return true;
+  if (['receptionist', 'clinic_staff'].includes(user.role) && user.clinicId && String(user.clinicId) === aptClinicId) {
+    return true;
+  }
+  return false;
+};
+
+const isAppointmentClinicianOrAdmin = (user, appointment) => {
+  if (!user || !appointment) return false;
+  if (['admin', 'superadmin'].includes(user.role)) return true;
+  const reqId = getRequesterId(user);
+  const aptDoctorId = String(appointment.doctorId?._id || appointment.doctorId || '');
+  const aptClinicId = String(appointment.clinicId?._id || appointment.clinicId || '');
+  if (user.role === 'doctor' && String(user.doctorId || reqId) === aptDoctorId) return true;
+  if (['receptionist', 'clinic_staff'].includes(user.role) && user.clinicId && String(user.clinicId) === aptClinicId) {
+    return true;
+  }
+  return false;
+};
+
+const isTransactionUnsupportedError = (error) => {
+  const msg = String(error?.message || '');
+  return (
+    error?.code === 20 ||
+    error?.codeName === 'IllegalOperation' ||
+    msg.includes('Transaction numbers are only allowed on a replica set member')
+  );
+};
+
+async function runWithOptionalTransaction(fn) {
+  let session = null;
+  try {
+    session = await mongoose.startSession();
+    session.startTransaction();
+    const result = await fn(session);
+    await session.commitTransaction();
+    return result;
+  } catch (error) {
+    if (session?.inTransaction?.()) {
+      await session.abortTransaction().catch(() => {});
+    }
+    if (isTransactionUnsupportedError(error)) {
+      return fn(null);
+    }
+    throw error;
+  } finally {
+    if (session) {
+      await session.endSession().catch(() => {});
+    }
+  }
+}
 
 
 router.get('/', verifyTokenWithRole(['admin']), async (req, res) => {
@@ -196,32 +259,28 @@ router.get('/doctor/:doctorId/queue', verifyToken, verifyDoctorAccess, async (re
   }
 });
 
-router.put('/:id/skip', verifyTokenWithRole(['doctor', 'receptionist', 'admin']), async (req, res) => {
+router.put('/:id/skip', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_staff', 'admin']), async (req, res) => {
   try {
     const appointment = await Appointment.findById(req.params.id);
-    
+
     if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
     }
+    if (!isAppointmentClinicianOrAdmin(req.user, appointment)) {
+      return res.status(403).json({ message: 'Not authorized to reorder this queue' });
+    }
 
-    const today = new Date();
-    const startOfDay = new Date(today);
-    startOfDay.setHours(0, 0, 0, 0);
-    
-    const endOfDay = new Date(today);
-    endOfDay.setHours(23, 59, 59, 999);
-    
-    const lastAppointment = await Appointment.findOne({
-      doctorId: appointment.doctorId,
-      date: { $gte: startOfDay, $lte: endOfDay }
-    }).sort({ tokenNumber: -1 });
-
-    appointment.tokenNumber = (lastAppointment?.tokenNumber || 0) + 1;
-    appointment.queueNumber = appointment.tokenNumber;
+    const spot = await allocateQueueSpot(
+      appointment.doctorId,
+      appointment.date,
+      appointment.consultationType || 'in_person'
+    );
+    appointment.tokenNumber = spot.queueNumber;
+    appointment.queueNumber = spot.queueNumber;
     appointment.notes = (appointment.notes || '') + ' [Skipped and moved to end of queue]';
     await appointment.save();
     await invalidateQueueCache(appointment.doctorId, appointment.date);
-    
+
     res.json({ message: 'Patient moved to end of queue', appointment });
   } catch (error) {
     console.error('Error skipping patient:', error);
@@ -316,15 +375,17 @@ router.get('/queue-info/:doctorId/:date', async (req, res) => {
     }
 
     const cacheKey = `queue:${doctorId}:${date}:${consultationType || 'all'}`;
-    if (!fresh) {
-      const cached = await cacheService.get(cacheKey);
-      if (cached) {
-        return res.json(cached);
-      }
-    }
-
-    const response = await getQueueSnapshot(doctorId, date, consultationType || null);
-    await cacheService.set(cacheKey, response, 5);
+    const response = fresh
+      ? await (async () => {
+          const snap = await getQueueSnapshot(doctorId, date, consultationType || null);
+          await cacheService.set(cacheKey, snap, 5, { jitterSeconds: 2 });
+          return snap;
+        })()
+      : await cacheService.getOrSet(
+          cacheKey,
+          () => getQueueSnapshot(doctorId, date, consultationType || null),
+          { ttlSeconds: 5, jitterSeconds: 2 }
+        );
 
     res.json(response);
 
@@ -395,11 +456,10 @@ router.get('/my-queue/:appointmentId', verifyToken, async (req, res) => {
 });
 
 router.post('/', verifyToken, async (req, res) => {
-  const session = await mongoose.startSession();
   const isPerformanceTest = process.env.PERFORMANCE_TEST === 'true';
-  
+
   try {
-   const { userId, doctorId, clinicId, date, time, reason, consultationType } = req.body;
+    const { userId, doctorId, clinicId, date, time, reason, consultationType } = req.body;
 
     if (!userId || !doctorId || !clinicId || !date || !time || !reason) {
       return res.status(400).json({ message: 'All fields are required' });
@@ -409,11 +469,15 @@ router.post('/', verifyToken, async (req, res) => {
       return res.status(400).json({ message: 'Invalid ID format' });
     }
 
+    if (req.user?.role === 'patient' && getRequesterId(req.user) !== String(userId)) {
+      return res.status(403).json({ message: 'Access denied: cannot create appointment for another user' });
+    }
+
     if (consultationType && !['in_person', 'online'].includes(consultationType)) {
       return res.status(400).json({ message: 'Invalid consultation type. Must be "in_person" or "online"' });
     }
 
-   const doctor = await Doctor.findById(doctorId);
+    const doctor = await Doctor.findById(doctorId);
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
@@ -428,42 +492,20 @@ router.post('/', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'Clinic not found' });
     }
 
-    const [year, month, day] = date.split('-').map(Number);
-    const appointmentDate = new Date(year, month - 1, day);
-    appointmentDate.setHours(0, 0, 0, 0);
+    const { appointmentDate, startOfDay, endOfDay } = parseLocalDateBounds(date);
+    if (Number.isNaN(appointmentDate.getTime())) {
+      return res.status(400).json({ message: 'Invalid appointment date' });
+    }
 
- 
-   const today = new Date();
+    const today = new Date();
     today.setHours(0, 0, 0, 0);
     if (appointmentDate < today) {
       return res.status(400).json({ message: 'Cannot book appointments in the past' });
     }
-    
-   const startOfDay = new Date(appointmentDate);
-    const endOfDay = new Date(appointmentDate);
-    endOfDay.setHours(23, 59, 59, 999);
 
-    session.startTransaction();
-
-    const existingAppointment = await Appointment.findOne({
-      doctorId,
-      date: { $gte: startOfDay, $lte: endOfDay },
-      time,
-      status: { $in: ['pending', 'confirmed', 'in_progress'] }
-    }).session(session);
-
-    if (existingAppointment) {
-      await session.abortTransaction();
-      return res.status(409).json({ 
-        message: 'This time slot is no longer available. Please choose another time.',
-        conflict: true
-      });
-    }
-
-    const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
+    const { calculateAuthoritativeAmounts } = require('../utils/consultationFee');
     const feeResult = resolveDoctorConsultationFee(doctor, consultationType || 'in_person');
     if (!feeResult.valid) {
-      await session.abortTransaction();
       return res.status(400).json({ message: 'Doctor consultation fee is not configured or invalid' });
     }
     const { consultationFee, gst, platformFee, total: totalAmount } = calculateAuthoritativeAmounts(feeResult.amount);
@@ -472,45 +514,83 @@ router.post('/', verifyToken, async (req, res) => {
     const paymentStatus = requiresPayment ? 'pending' : 'not_required';
     const appointmentStatus = requiresPayment ? 'pending_payment' : 'confirmed';
 
-    const spot = await allocateQueueSpot(doctor, date, consultationType || 'in_person', time, session);
-    if (spot.isFull) {
-      await session.abortTransaction();
-      return res.status(400).json({ message: 'Queue is full for this date.', isFull: true });
-    }
+    const creationOutcome = await runWithOptionalTransaction(async (session) => {
+      const existingQuery = Appointment.findOne({
+        doctorId,
+        date: { $gte: startOfDay, $lte: endOfDay },
+        time: normalizeTime24(time) || time,
+        status: { $in: ['pending', 'pending_payment', 'confirmed', 'in_progress'] }
+      });
+      if (session) existingQuery.session(session);
+      const existingAppointment = await existingQuery;
 
-    const appointmentData = {
-      userId,
-      doctorId,
-      clinicId,
-      date: appointmentDate,
-      time: spot.assignedTime || time,
-      queueNumber: spot.queueNumber,
-      tokenNumber: spot.tokenNumber,
-      estimatedArrivalTime: spot.estimatedArrivalTime,
-      reason,
-      consultationType: consultationType || 'in_person',
-      status: appointmentStatus,
-      paymentStatus: paymentStatus,
-      payment: {
-        consultationFee,
-        platformFee,
-        totalAmount,
-        paymentStatus: paymentStatus
+      if (existingAppointment) {
+        return {
+          errorStatus: 409,
+          payload: {
+            message: 'This time slot is no longer available. Please choose another time.',
+            conflict: true
+          }
+        };
       }
-    };
 
- 
-    const appointment = new Appointment(appointmentData);
+      const spot = await allocateQueueSpot(
+        doctor,
+        date,
+        consultationType || 'in_person',
+        time,
+        session,
+        { requireAvailableTime: true }
+      );
+      if (spot.isFull) {
+        return {
+          errorStatus: 400,
+          payload: { message: 'Queue is full for this date.', isFull: true }
+        };
+      }
+      if (spot.timeConflict) {
+        return {
+          errorStatus: 409,
+          payload: {
+            message: 'This time slot is no longer available. Please choose another time.',
+            conflict: true
+          }
+        };
+      }
 
-    if (appointment.consultationType === 'online' && !isPerformanceTest) {
-      appointment.generateJoinCode();
+      const appointmentData = {
+        userId,
+        doctorId,
+        clinicId,
+        date: appointmentDate,
+        time: spot.assignedTime || time,
+        queueNumber: spot.queueNumber,
+        tokenNumber: spot.tokenNumber,
+        estimatedArrivalTime: spot.estimatedArrivalTime,
+        reason,
+        consultationType: consultationType || 'in_person',
+        status: appointmentStatus,
+        paymentStatus: paymentStatus,
+        payment: {
+          consultationFee,
+          platformFee,
+          totalAmount,
+          paymentStatus: paymentStatus
+        }
+      };
 
+      const created = new Appointment(appointmentData);
+      if (created.consultationType === 'online' && !isPerformanceTest) {
+        created.generateJoinCode();
+      }
+      await created.save(session ? { session } : {});
+      return { appointment: created };
+    });
 
-   }
-
-    await appointment.save({ session });
-
-    await session.commitTransaction();
+    if (creationOutcome.errorStatus) {
+      return res.status(creationOutcome.errorStatus).json(creationOutcome.payload);
+    }
+    const appointment = creationOutcome.appointment;
 
     const doctorCode = doctor.specialization?.substring(0, 5).toUpperCase() || 'GEN';
     const tokenResult = await TokenService.generateTokenForAppointment(appointment._id, doctorCode);
@@ -672,15 +752,11 @@ router.post('/', verifyToken, async (req, res) => {
      tokenExpiredAt: tokenResult.expiresAt
     });
   } catch (error) {
-
-    if (session.inTransaction()) {
-      await session.abortTransaction();
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: 'Concurrent booking conflict detected. Please retry.', conflict: true });
     }
     console.error('Error creating appointment:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
-  } finally {
-    session.endSession();
- 
   }
 });
 
@@ -736,58 +812,13 @@ router.post('/queue-booking', verifyToken, async (req, res) => {
     const appointmentDate = new Date(year, month - 1, day);
     appointmentDate.setHours(0, 0, 0, 0);
 
-    const startOfDay = new Date(appointmentDate);
-    const endOfDay = new Date(appointmentDate);
-    endOfDay.setHours(23, 59, 59, 999);
-
-    session = await mongoose.startSession();
-    session.startTransaction();
-
-    const duplicateAppointment = await Appointment.findOne({
-      userId,
-      doctorId,
-      date: { $gte: startOfDay, $lte: endOfDay },
-      status: { $in: ['pending', 'pending_payment', 'confirmed', 'in_progress'] }
-    }).session(session);
-
-    if (duplicateAppointment) {
-      console.warn(`⚠️ DUPLICATE BOOKING BLOCKED: User ${userId} already has an active appointment with Doctor ${doctorId} on ${date}`);
-     await session.abortTransaction();
-      session.endSession();
-      return res.status(400).json({ 
-        success: false,
-        message: 'You already have an active appointment booked with this doctor for this day.' 
-      });
-    }
-
+    const { startOfDay, endOfDay } = parseLocalDateBounds(appointmentDate);
     const appointmentConsultationType = consultationType || 'in_person';
     const isVirtual = appointmentConsultationType === 'online' || appointmentConsultationType === 'virtual';
 
-    const spot = await allocateQueueSpot(
-      doctor,
-      date,
-      appointmentConsultationType,
-      req.body.time,
-      session
-    );
-
-    if (spot.isFull) {
-      await session.abortTransaction();
-      session.endSession();
-      return res.status(400).json({
-        message: `No ${isVirtual ? 'virtual consultation' : 'in-clinic'} slots available for this date. Please select another date.`,
-        isFull: true,
-        consultationType: appointmentConsultationType,
-      });
-    }
-
-    const queueNumber = spot.queueNumber;
-    const estimatedTime = spot.estimatedArrivalTime;
-    const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
+    const { calculateAuthoritativeAmounts } = require('../utils/consultationFee');
     const feeResult = resolveDoctorConsultationFee(doctor, appointmentConsultationType);
     if (!feeResult.valid) {
-      await session.abortTransaction();
-      session.endSession();
       return res.status(400).json({ message: 'Doctor consultation fee is not configured or invalid' });
     }
     const { consultationFee, gst, platformFee, total: totalAmount } = calculateAuthoritativeAmounts(feeResult.amount);
@@ -798,47 +829,92 @@ router.post('/queue-booking', verifyToken, async (req, res) => {
     const VALID_PAYMENT_METHODS = ['card', 'upi', 'netbanking', 'wallet'];
     const rawPaymentMethod = req.body.paymentMethod || 'card';
     const safePaymentMethod = VALID_PAYMENT_METHODS.includes(rawPaymentMethod) ? rawPaymentMethod : 'card';
-    const appointmentTime = spot.assignedTime || req.body.time || estimatedTime;
 
-    const appointmentData = {
-      userId,
-      doctorId,
-      clinicId: resolvedClinicId,
-      date: appointmentDate,
-      time: appointmentTime,
-      tokenNumber: queueNumber,
-      queueNumber,
-      estimatedArrivalTime: estimatedTime,
-      ...(req.body.slotId ? { slotId: req.body.slotId } : {}),
-      ...(req.body.slotType ? { slotType: req.body.slotType } : {}),
+    const bookingOutcome = await runWithOptionalTransaction(async (txSession) => {
+      const dupQuery = Appointment.findOne({
+        userId,
+        doctorId,
+        date: { $gte: startOfDay, $lte: endOfDay },
+        status: { $in: ['pending', 'pending_payment', 'confirmed', 'in_progress'] }
+      });
+      if (txSession) dupQuery.session(txSession);
+      const duplicateAppointment = await dupQuery;
 
-      reason: appointmentReason,
-      consultationType: appointmentConsultationType,
-      urgencyLevel: urgencyLevel || 'normal',
-      reminderPreference: reminderPreference || 'email',
-      status: requestedStatus,
-      paymentStatus: requestedPaymentStatus,
-      payment: {
-        consultationFee,
-        gst,
-        platformFee,
-        totalAmount,
+      if (duplicateAppointment) {
+        console.warn(`⚠️ DUPLICATE BOOKING BLOCKED: User ${userId} already has an active appointment with Doctor ${doctorId} on ${date}`);
+        return {
+          errorStatus: 400,
+          payload: {
+            success: false,
+            message: 'You already have an active appointment booked with this doctor for this day.'
+          }
+        };
+      }
+
+      const spot = await allocateQueueSpot(
+        doctor,
+        date,
+        appointmentConsultationType,
+        req.body.time,
+        txSession
+      );
+
+      if (spot.isFull) {
+        return {
+          errorStatus: 400,
+          payload: {
+            message: `No ${isVirtual ? 'virtual consultation' : 'in-clinic'} slots available for this date. Please select another date.`,
+            isFull: true,
+            consultationType: appointmentConsultationType,
+          }
+        };
+      }
+
+      const qNum = spot.queueNumber;
+      const estTime = spot.estimatedArrivalTime;
+      const appointmentTime = spot.assignedTime || req.body.time || estTime;
+
+      const appointmentData = {
+        userId,
+        doctorId,
+        clinicId: resolvedClinicId,
+        date: appointmentDate,
+        time: appointmentTime,
+        tokenNumber: qNum,
+        queueNumber: qNum,
+        estimatedArrivalTime: estTime,
+        ...(req.body.slotId ? { slotId: req.body.slotId } : {}),
+        ...(req.body.slotType ? { slotType: req.body.slotType } : {}),
+
+        reason: appointmentReason,
+        consultationType: appointmentConsultationType,
+        urgencyLevel: urgencyLevel || 'normal',
+        reminderPreference: reminderPreference || 'email',
+        status: requestedStatus,
         paymentStatus: requestedPaymentStatus,
-        paymentMethod: safePaymentMethod,
-      },
-    };
+        payment: {
+          consultationFee,
+          gst,
+          platformFee,
+          totalAmount,
+          paymentStatus: requestedPaymentStatus,
+          paymentMethod: safePaymentMethod,
+        },
+      };
 
-    console.log('📝 Creating appointment with data:', JSON.stringify(appointmentData, null, 2));
-    const appointment = new Appointment(appointmentData);
+      const created = new Appointment(appointmentData);
+      if (created.consultationType === 'online') {
+        created.generateJoinCode();
+      }
+      await created.save(txSession ? { session: txSession } : {});
+      return { appointment: created, queueNumber: qNum, estimatedTime: estTime };
+    });
 
-    if (appointment.consultationType === 'online') {
-      appointment.generateJoinCode();
+    if (bookingOutcome.errorStatus) {
+      return res.status(bookingOutcome.errorStatus).json(bookingOutcome.payload);
     }
 
-    await appointment.save({ session });
-
-    await session.commitTransaction();
-    session.endSession();
+    const { appointment, queueNumber, estimatedTime } = bookingOutcome;
     await invalidateQueueCache(doctorId, date);
     console.log(`✅ Appointment saved: ${appointment._id} (Queue #${queueNumber})`);
     let tokenResult = { success: false, token: null };
@@ -953,17 +1029,17 @@ router.post('/queue-booking', verifyToken, async (req, res) => {
     });
 
   } catch (error) {
-    if (session) {
-      if (session.inTransaction && session.inTransaction()) {
-        await session.abortTransaction();
-      }
-      session.endSession();
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'Concurrent booking conflict detected. Please retry.',
+        conflict: true
+      });
     }
     console.error('❌ Error creating queue booking:', error);
-    console.error('Stack trace:', error.stack);
-   res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      message: 'Server error', 
+      message: 'Server error',
       error: error.message,
       details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
@@ -1233,12 +1309,26 @@ router.post('/walk-in', verifyTokenWithRole(['receptionist', 'doctor', 'admin'])
 
     const { appointmentDate } = parseLocalDateBounds(date);
     const walkInType = consultationType || 'in_person';
-    const walkInSpot = await allocateQueueSpot(doctor, date, walkInType, req.body.time || null);
+    const requestedWalkInTime = req.body.time || null;
+    const walkInSpot = await allocateQueueSpot(
+      doctor,
+      date,
+      walkInType,
+      requestedWalkInTime,
+      null,
+      { requireAvailableTime: Boolean(requestedWalkInTime) }
+    );
 
     if (walkInSpot.isFull) {
       return res.status(400).json({
         message: 'No slots available for this date.',
         isFull: true
+      });
+    }
+    if (walkInSpot.timeConflict) {
+      return res.status(409).json({
+        message: 'This time slot is already booked. Please choose another time.',
+        conflict: true
       });
     }
 
@@ -1259,7 +1349,7 @@ router.post('/walk-in', verifyTokenWithRole(['receptionist', 'doctor', 'admin'])
       paymentStatus: 'not_required',
       bookingSource: 'offline',
       isWalkIn: !userId,
-      addedBy: addedBy || null
+      addedBy: getRequesterId(req.user) || addedBy || null
     };
 
     if (userId) {
@@ -1317,6 +1407,9 @@ router.post('/walk-in', verifyTokenWithRole(['receptionist', 'doctor', 'admin'])
     });
 
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: 'Concurrent queue allocation conflict. Please retry.', conflict: true });
+    }
     console.error('Error creating walk-in booking:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
@@ -1394,13 +1487,27 @@ function formatTimeForEmail(time) {
   return `${hour12}:${minutes} ${ampm}`;
 }
 
-router.put('/:id/status', verifyTokenWithRole(['doctor', 'receptionist', 'admin']), async (req, res) => {
+router.put('/:id/status', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_staff', 'admin']), async (req, res) => {
   try {
     const { status } = req.body;
+    const allowedStatuses = ['pending', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ message: 'Invalid appointment status' });
+    }
+
+    const existingAppointment = await Appointment.findById(req.params.id);
+    if (!existingAppointment) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+    if (!isAppointmentClinicianOrAdmin(req.user, existingAppointment)) {
+      return res.status(403).json({ message: 'Access denied: cannot update this appointment status' });
+    }
+
+    const previousStatus = existingAppointment.status;
     const updateData = { status };
 
-    if (status === 'in_progress') {
-      updateData.consultationStartTime = new Date();
+    if (status === 'in_progress' && previousStatus !== 'in_progress') {
+      updateData.consultationStartTime = existingAppointment.consultationStartTime || new Date();
       updateData.consultationStatus = 'in_progress';
     }
 
@@ -1408,14 +1515,14 @@ router.put('/:id/status', verifyTokenWithRole(['doctor', 'receptionist', 'admin'
       updateData.consultationEndTime = new Date();
       updateData.consultationStatus = 'completed';
     }
-    
+
     const appointment = await Appointment.findByIdAndUpdate(
       req.params.id,
       updateData,
       { new: true }
     )
       .populate('userId', 'name email phone')
-      .populate('doctorId', 'name specialization consultationFee')
+      .populate('doctorId', 'name specialization consultationFee consultationSettings')
       .populate('clinicId', 'name address');
 
     if (!appointment) {
@@ -1428,45 +1535,45 @@ router.put('/:id/status', verifyTokenWithRole(['doctor', 'receptionist', 'admin'
       );
       console.log(`📊 Consultation completed: ${durationMinutes} minutes (Dr. ${appointment.doctorId?.name})`);
       await Appointment.findByIdAndUpdate(req.params.id, {
-        consultationDuration: durationMinutes * 60 
+        consultationDuration: durationMinutes * 60
       });
     }
 
-    if (status === 'completed' && appointment.doctorId) {
- 
-     try {
+    if (status === 'completed' && previousStatus !== 'completed' && appointment.doctorId) {
+      try {
         const DoctorWallet = require('../models/DoctorWallet');
         const wallet = await DoctorWallet.getOrCreateWallet(appointment.doctorId._id);
 
-        const consultationFee = appointment.payment?.consultationFee || 
-                              appointment.doctorId.consultationFee || 
-                              500;
-        
-        const patientName = appointment.userId?.name || 'Patient';
-        const { doctorEarning, commission } = wallet.addEarning(
-          consultationFee,
-          appointment._id,
-          patientName,
-          `Consultation with ${patientName} - ${appointment.consultationType === 'online' ? 'Online' : 'In-Clinic'}`
-        );
+        const feeLookup = appointment.payment?.consultationFee !== undefined && appointment.payment?.consultationFee !== null
+          ? { valid: true, amount: Number(appointment.payment.consultationFee) }
+          : resolveDoctorConsultationFee(appointment.doctorId, appointment.consultationType || 'in_person');
+        const consultationFee = feeLookup.valid ? feeLookup.amount : 0;
 
- 
-        if (appointment.consultationType === 'online') {
-          wallet.stats.onlineConsultations += 1;
-        } else {
-          wallet.stats.inClinicVisits += 1;
-       }
-        
-        await wallet.save();
-        
-        console.log(`💰 Wallet updated for Dr. ${appointment.doctorId.name}:`);
-        console.log(`   Consultation Fee: ₹${consultationFee}`);
-        console.log(`   Doctor Earning: ₹${doctorEarning}`);
-        console.log(`   Platform Commission: ₹${commission}`);
-        console.log(`   New Balance: ₹${wallet.balance}`);
+        if (consultationFee > 0) {
+          const patientName = appointment.userId?.name || 'Patient';
+          const { doctorEarning, commission } = wallet.addEarning(
+            consultationFee,
+            appointment._id,
+            patientName,
+            `Consultation with ${patientName} - ${appointment.consultationType === 'online' ? 'Online' : 'In-Clinic'}`
+          );
+
+          if (appointment.consultationType === 'online') {
+            wallet.stats.onlineConsultations += 1;
+          } else {
+            wallet.stats.inClinicVisits += 1;
+          }
+
+          await wallet.save();
+
+          console.log(`💰 Wallet updated for Dr. ${appointment.doctorId.name}:`);
+          console.log(`   Consultation Fee: ₹${consultationFee}`);
+          console.log(`   Doctor Earning: ₹${doctorEarning}`);
+          console.log(`   Platform Commission: ₹${commission}`);
+          console.log(`   New Balance: ₹${wallet.balance}`);
+        }
       } catch (walletError) {
         console.error('Error updating doctor wallet:', walletError.message);
-
       }
 
       try {
@@ -1544,19 +1651,33 @@ router.put('/:id/status', verifyTokenWithRole(['doctor', 'receptionist', 'admin'
 
 router.put('/:id', verifyToken, async (req, res) => {
   try {
+    const existing = await Appointment.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+    if (!isAppointmentOwnerOrStaff(req.user, existing)) {
+      return res.status(403).json({ message: 'Access denied: cannot modify this appointment' });
+    }
+
+    const patientAllowed = ['reason', 'patientNotes', 'notes', 'urgencyLevel', 'reminderPreference'];
+    const clinicianAllowed = [...patientAllowed, 'doctorNotes', 'estimatedArrivalTime'];
+    const allowedKeys = isAppointmentClinicianOrAdmin(req.user, existing) ? clinicianAllowed : patientAllowed;
+
+    const updates = {};
+    for (const key of allowedKeys) {
+      if (req.body[key] !== undefined) {
+        updates[key] = req.body[key];
+      }
+    }
+
     const appointment = await Appointment.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      { $set: updates },
       { new: true, runValidators: true }
     )
       .populate('userId', 'name email phone')
       .populate('doctorId', 'name specialization')
       .populate('clinicId', 'name address');
-
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
- 
-    }
 
     await invalidateQueueCache(appointment.doctorId?._id || appointment.doctorId, appointment.date);
     emitAppointmentUpdated(appointment);
@@ -1571,14 +1692,17 @@ router.put('/:id', verifyToken, async (req, res) => {
 router.put('/:id/cancel', verifyToken, async (req, res) => {
   try {
     const { reason, cancelledBy, notifyPatient = true, notifyDoctor = true, processRefund = true } = req.body;
-    
+
     const appointment = await Appointment.findById(req.params.id)
       .populate('userId', 'name email phone')
       .populate('doctorId', 'name email specialization')
       .populate('clinicId', 'name');
-    
+
     if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
+    }
+    if (!isAppointmentOwnerOrStaff(req.user, appointment)) {
+      return res.status(403).json({ message: 'Access denied: cannot cancel another user appointment' });
     }
 
    if (['completed', 'cancelled'].includes(appointment.status)) {
@@ -1809,11 +1933,13 @@ router.get('/:id/check-access', verifyToken, async (req, res) => {
     const appointment = await Appointment.findById(req.params.id)
       .populate('userId', 'name email')
       .populate('doctorId', 'name specialization');
-    
+
     if (!appointment) {
-     return res.status(404).json({ message: 'Appointment not found' });
+      return res.status(404).json({ message: 'Appointment not found' });
     }
- 
+    if (!isAppointmentOwnerOrStaff(req.user, appointment)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
 
     const accessCheck = appointment.isConsultationAccessible();
 
@@ -1915,6 +2041,9 @@ router.post('/:id/end-consultation', verifyToken, async (req, res) => {
  
 router.get('/user/:userId/online-upcoming', verifyToken, async (req, res) => {
   try {
+    if (req.user?.role === 'patient' && getRequesterId(req.user) !== String(req.params.userId)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
     const now = new Date();
     const appointments = await Appointment.find({
       userId: req.params.userId,
@@ -1942,8 +2071,6 @@ router.get('/user/:userId/online-upcoming', verifyToken, async (req, res) => {
 });
 router.put('/:id/reschedule', verifyToken, async (req, res) => {
   try {
-
- 
     const date = req.body.newDate || req.body.date;
     const time = req.body.newTime || req.body.time;
     const { reason } = req.body;
@@ -1956,22 +2083,75 @@ router.put('/:id/reschedule', verifyToken, async (req, res) => {
     if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
     }
+    if (!isAppointmentOwnerOrStaff(req.user, appointment)) {
+      return res.status(403).json({ message: 'Access denied: cannot reschedule this appointment' });
+    }
 
-   if (['completed', 'cancelled'].includes(appointment.status)) {
- 
+    if (['completed', 'cancelled'].includes(appointment.status)) {
       return res.status(400).json({ message: 'Cannot reschedule completed or cancelled appointments' });
+    }
+
+    const { appointmentDate, startOfDay, endOfDay, dateStr } = parseLocalDateBounds(date);
+    if (Number.isNaN(appointmentDate.getTime())) {
+      return res.status(400).json({ message: 'Invalid target date' });
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (appointmentDate < today) {
+      return res.status(400).json({ message: 'Cannot reschedule to a past date' });
+    }
+
+    const normTime = normalizeTime24(time) || time;
+    const slotConflict = await Appointment.findOne({
+      _id: { $ne: appointment._id },
+      doctorId: appointment.doctorId,
+      date: { $gte: startOfDay, $lte: endOfDay },
+      time: normTime,
+      status: { $in: ['pending', 'pending_payment', 'confirmed', 'in_progress'] }
+    });
+    if (slotConflict) {
+      return res.status(409).json({
+        message: 'Target time slot is already booked. Please choose another time.',
+        conflict: true
+      });
     }
 
     const oldDate = appointment.date;
     const oldTime = appointment.time;
+    const oldDateStr = parseLocalDateBounds(oldDate).dateStr;
 
-    appointment.date = new Date(date);
-    appointment.time = time;
+    if (oldDateStr !== dateStr) {
+      const doctorDoc = await Doctor.findById(appointment.doctorId);
+      const newSpot = await allocateQueueSpot(
+        doctorDoc || appointment.doctorId,
+        dateStr,
+        appointment.consultationType || 'in_person',
+        normTime,
+        null,
+        { requireAvailableTime: true }
+      );
+      if (newSpot.isFull) {
+        return res.status(400).json({ message: 'Queue is full on the requested date', isFull: true });
+      }
+      if (newSpot.timeConflict) {
+        return res.status(409).json({ message: 'Target time slot is already booked.', conflict: true });
+      }
+      appointment.queueNumber = newSpot.queueNumber;
+      appointment.tokenNumber = newSpot.tokenNumber;
+      appointment.estimatedArrivalTime = newSpot.estimatedArrivalTime;
+    }
+
+    appointment.date = appointmentDate;
+    appointment.time = normTime;
     appointment.rescheduledFrom = { date: oldDate, time: oldTime, reason: reason || 'Rescheduled by user', rescheduledAt: new Date() };
     appointment.rescheduledAt = new Date();
-    appointment.status = 'pending'; 
+    if (appointment.status === 'pending') {
+      appointment.status = 'pending';
+    }
 
     await appointment.save();
+    await invalidateQueueCache(appointment.doctorId, oldDate);
+    await invalidateQueueCache(appointment.doctorId, appointmentDate);
 
     try {
       const auditService = require('../services/auditService');
@@ -1983,8 +2163,13 @@ router.put('/:id/reschedule', verifyToken, async (req, res) => {
       .populate('doctorId', 'name specialization')
       .populate('clinicId', 'name address');
 
+    emitAppointmentUpdated(updatedAppointment);
+
     res.json({ message: 'Appointment rescheduled successfully', appointment: updatedAppointment });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: 'Target slot or queue conflict. Please choose another slot.', conflict: true });
+    }
     console.error('Error rescheduling appointment:', error);
     res.status(500).json({ message: 'Failed to reschedule appointment', error: error.message });
   }
@@ -1992,18 +2177,24 @@ router.put('/:id/reschedule', verifyToken, async (req, res) => {
 
 router.put('/:id/notes', verifyToken, async (req, res) => {
   try {
-    const { notes, noteType } = req.body; 
-   const updateField = noteType === 'doctor' ? 'doctorNotes' : 'patientNotes';
-    
+    const existing = await Appointment.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+    if (!isAppointmentOwnerOrStaff(req.user, existing)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    const { notes, noteType } = req.body;
+    if (noteType === 'doctor' && !isAppointmentClinicianOrAdmin(req.user, existing)) {
+      return res.status(403).json({ message: 'Only clinicians can update doctor notes' });
+    }
+    const updateField = noteType === 'doctor' ? 'doctorNotes' : 'patientNotes';
+
     const appointment = await Appointment.findByIdAndUpdate(
       req.params.id,
       { [updateField]: notes },
       { new: true }
     );
-
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
 
     res.json({ message: 'Notes updated', appointment });
   } catch (error) {
@@ -2038,7 +2229,7 @@ router.get('/doctor/:doctorId/queue-estimates', async (req, res) => {
   }
 });
 
-router.post('/doctor/:doctorId/notify-queue', async (req, res) => {
+router.post('/doctor/:doctorId/notify-queue', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_staff', 'admin']), verifyDoctorAccess, async (req, res) => {
   try {
     const { notifyAtPosition = 3 } = req.body;
     const results = await queueNotificationService.processQueueNotifications(req.params.doctorId, notifyAtPosition);
@@ -2049,10 +2240,17 @@ router.post('/doctor/:doctorId/notify-queue', async (req, res) => {
   }
 });
 
-router.post('/:id/notify-patient', verifyToken, async (req, res) => {
+router.post('/:id/notify-patient', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_staff', 'admin']), async (req, res) => {
   try {
-    const result = await queueNotificationService.checkAndNotifyPatient(req.params.id, 10); 
- 
+    const existing = await Appointment.findById(req.params.id).select('doctorId clinicId');
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+    if (!isAppointmentClinicianOrAdmin(req.user, existing)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+    const result = await queueNotificationService.checkAndNotifyPatient(req.params.id, 10);
+
     res.json({ success: true, ...result });
   } catch (error) {
     console.error('Error notifying patient:', error);
@@ -2239,23 +2437,26 @@ router.get('/admin/stats', verifyTokenWithRole(['admin']), async (req, res) => {
 router.get('/:id', verifyToken, async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     if (!isValidObjectId(id)) {
       return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
-   }
-    
+    }
+
     const appointment = await Appointment.findById(id)
       .populate('userId', 'name email phone')
       .populate('doctorId', 'name specialization consultationFee')
       .populate('clinicId', 'name address');
-    
-   if (!appointment) {
+
+    if (!appointment) {
       return res.status(404).json({ success: false, message: 'Appointment not found' });
     }
-    
+    if (!isAppointmentOwnerOrStaff(req.user, appointment)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
     res.json(appointment);
   } catch (error) {
-   console.error('Error fetching appointment:', error);
+    console.error('Error fetching appointment:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });

@@ -1,7 +1,7 @@
 
 
 // Working on this module - WIP
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import FilterPanel from './components/FilterPanel';
 import DoctorCard from './components/DoctorCard';
 import { debounce } from '../../utils/helpers';
 import doctorService from '../../services/api/doctorService';
+import { filterValidDoctors } from '../../utils/doctorValidation';
 
 const DoctorSearchScreen = ({ navigation, route }) => {
   const { colors } = useTheme();
@@ -32,6 +33,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
   const [error, setError] = useState('');
   const [doctors, setDoctors] = useState([]);
   const [favorites, setFavorites] = useState([]);
+  const searchSeqRef = useRef(0);
   const [filters, setFilters] = useState({
     specialization: initialSpecialty || null,
     gender: null,
@@ -59,6 +61,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
   }, []);
 
   const performSearch = async (query, currentFilters) => {
+    const seq = ++searchSeqRef.current;
     setLoading(true);
     setError('');
     try {
@@ -69,9 +72,12 @@ const DoctorSearchScreen = ({ navigation, route }) => {
         minRating: currentFilters.rating || undefined,
         sortBy: 'rating',
         sortOrder: 'desc',
-      }
+      };
       const response = await doctorService.searchDoctors(params);
-      let results = Array.isArray(response) ? response : (response?.data || response?.doctors || []);
+      if (seq !== searchSeqRef.current) return;
+      let results = filterValidDoctors(
+        Array.isArray(response) ? response : (response?.data || response?.doctors || [])
+      );
 
       if (currentFilters.experience) {
         results = results.filter(doc => Number(doc.experience || 0) >= Number(currentFilters.experience));
@@ -88,16 +94,18 @@ const DoctorSearchScreen = ({ navigation, route }) => {
         id: doc._id || doc.id,
         hospital: doc.clinicId?.name || doc.clinic || null,
         available: String(doc.availability || '').toLowerCase() === 'available',
-  // NOTE: This was causing issues in production, fixed by using debounce
       }));
 
       setDoctors(results);
-    } catch (error) {
-      console.error('Search error:', error);
+    } catch (err) {
+      if (seq !== searchSeqRef.current) return;
+      console.error('Search error:', err?.message || err);
       setDoctors([]);
-      setError(error.message || 'Unable to load doctors. Please check your connection and try again.');
+      setError(err?.message || 'Unable to load doctors. Please check your connection and try again.');
     } finally {
-      setLoading(false);
+      if (seq === searchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 

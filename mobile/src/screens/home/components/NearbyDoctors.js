@@ -3,16 +3,14 @@ import { formatDoctorFee } from '../../../utils/doctorFee';
 
 
 // NearbyDoctors - last updated by dev team
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
-  Platform,
-  PermissionsAndroid
+  Linking,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { getCurrentLocation } from '../../../services/locationService';
@@ -23,13 +21,19 @@ import Animated, {
   withSpring,
   withRepeat,
   withTiming,
-  Easing
+  cancelAnimation,
+  Easing,
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { shadows } from '../../../theme/shadows';
 import Avatar from '../../../components/common/Avatar';
 import { getNearbyDoctors } from '../../../services/api/doctorService';
+import {
+  filterValidDoctors,
+  formatDoctorRating,
+  formatDoctorDistance,
+} from '../../../utils/doctorValidation';
 
 
 let SkeletonCard = () => {
@@ -42,7 +46,10 @@ let SkeletonCard = () => {
       -1,
       true
     );
-  }, []);
+    return () => {
+      cancelAnimation(opacityVal);
+    };
+  }, [opacityVal]);
 
   const shimmerStyle = useAnimatedStyle(() => ({
     opacity: opacityVal.value,
@@ -85,6 +92,9 @@ const DoctorCard = ({ doc, index }) => {
     transform: [{ scale: scale.value }],
   }));
 
+  const ratingInfo = formatDoctorRating(doc);
+  const distanceLabel = formatDoctorDistance(doc);
+
   return (
     <Animated.View entering={FadeInRight.delay(index * 120)}>
       <Animated.View style={[animatedStyle]}>
@@ -106,7 +116,7 @@ const DoctorCard = ({ doc, index }) => {
          <Avatar name={doc.name} size="medium" imageUrl={doc.photo || doc.profilePhoto} />
           <View style={styles.ratingBadge}>
             <Text style={styles.starText}>⭐</Text>
-            <Text style={[styles.ratingText, { color: colors.textPrimary }]}>{doc.rating ?? '—'}</Text>
+            <Text style={[styles.ratingText, { color: colors.textPrimary }]}>{ratingInfo.display}</Text>
           </View>
         </View>
 
@@ -119,7 +129,7 @@ const DoctorCard = ({ doc, index }) => {
           </Text>
 
           <View style={styles.detailRow}>
-            <Text style={[styles.detailLabel, { color: colors.textMuted }]}>📍 {Number.isFinite(doc.distance) ? `${doc.distance.toFixed(1)} km` : 'Distance unavailable'}</Text>
+            <Text style={[styles.detailLabel, { color: colors.textMuted }]}>📍 {distanceLabel || 'Distance N/A'}</Text>
             <Text style={[styles.detailLabel, { color: colors.textMuted }]}>💵 {formatDoctorFee(doc)}</Text>
           </View>
 
@@ -137,39 +147,41 @@ const DoctorCard = ({ doc, index }) => {
 
 const NearbyDoctors = () => {
   const { colors } = useTheme();
+  const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [doctors, setDoctors] = useState([]);
+  const [errorState, setErrorState] = useState(null); // 'permission_denied' | 'network' | null
+  const seqRef = useRef(0);
 
   const fetchNearby = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
-    const clearNearby = () => {
-      setDoctors([]);
-      setLoading(false);
-    };
-
-    const retrieveDoctors = async (lat, lng) => {
-      try {
-        const res = await getNearbyDoctors(lat, lng, 15);
-        const list = res?.doctors || res?.data || res || [];
-        setDoctors(Array.isArray(list) ? list : []);
-      } catch (err) {
-    // Temporary workaround until backend is fixed
-        setDoctors([]);
-      } finally {
-        setLoading(false)
-      }
-    }
+    setErrorState(null);
 
     try {
       const pos = await getCurrentLocation({ timeout: 15000, maximumAge: 10000 });
-      await retrieveDoctors(pos.coords.latitude, pos.coords.longitude);
-    } catch {
-      clearNearby();
+      if (seq !== seqRef.current) return;
+      const res = await getNearbyDoctors(pos.coords.latitude, pos.coords.longitude, 15);
+      if (seq !== seqRef.current) return;
+      const list = filterValidDoctors(res?.doctors || res?.data || res || []);
+      setDoctors(list);
+    } catch (err) {
+      if (seq !== seqRef.current) return;
+      setDoctors([]);
+      if (err?.code === 1) {
+        setErrorState('permission_denied');
+      } else {
+        setErrorState('network');
+      }
+    } finally {
+      if (seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchNearby()
+    fetchNearby();
   }, [fetchNearby]);
 
   return (
@@ -187,19 +199,61 @@ const NearbyDoctors = () => {
       {loading ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
           <SkeletonCard />
-         <SkeletonCard />
+          <SkeletonCard />
           <SkeletonCard />
         </ScrollView>
+      ) : errorState === 'permission_denied' ? (
+        <View style={[styles.emptyState, { backgroundColor: colors.surfaceLight }]}>
+          <Text style={styles.emptyIcon}>📍</Text>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Location Access Needed</Text>
+          <Text style={[styles.emptySub, { color: colors.textMuted, textAlign: 'center' }]}>
+            Enable location permission to discover clinics near you, or search by city.
+          </Text>
+          <View style={styles.emptyActionsRow}>
+            <TouchableOpacity
+              style={[styles.emptyActionBtn, { backgroundColor: colors.primary }]}
+              onPress={() => Linking.openSettings().catch(() => {})}
+            >
+              <Text style={styles.emptyActionBtnText}>Open Settings</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.emptySecondaryBtn, { borderColor: colors.primary }]}
+              onPress={() => navigation.navigate('DoctorSearch')}
+            >
+              <Text style={[styles.emptySecondaryText, { color: colors.primary }]}>Search Doctors</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : errorState === 'network' ? (
+        <View style={[styles.emptyState, { backgroundColor: colors.surfaceLight }]}>
+          <Text style={styles.emptyIcon}>⚠️</Text>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Unable to Load Nearby Doctors</Text>
+          <Text style={[styles.emptySub, { color: colors.textMuted, textAlign: 'center' }]}>
+            Check your GPS or network connection and try again.
+          </Text>
+          <TouchableOpacity
+            style={[styles.emptyActionBtn, { backgroundColor: colors.primary, marginTop: spacing.sm }]}
+            onPress={fetchNearby}
+          >
+            <Text style={styles.emptyActionBtnText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
       ) : doctors.length === 0 ? (
         <View style={[styles.emptyState, { backgroundColor: colors.surfaceLight }]}>
           <Text style={styles.emptyIcon}>📍</Text>
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Doctors Nearby</Text>
-          <Text style={[styles.emptySub, { color: colors.textMuted }]}>Try refreshing or adjusting your filters</Text>
+          <Text style={[styles.emptySub, { color: colors.textMuted }]}>No clinics found nearby right now</Text>
+          <TouchableOpacity
+            style={[styles.emptySecondaryBtn, { borderColor: colors.primary, marginTop: spacing.sm }]}
+            onPress={() => navigation.navigate('DoctorSearch')}
+          >
+            <Text style={[styles.emptySecondaryText, { color: colors.primary }]}>Find a Doctor</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
           {doctors.map((doc, idx) => (
-            <DoctorCard key={doc._id} doc={doc} index={idx} />
+            <DoctorCard key={doc._id || doc.id} doc={doc} index={idx} />
           ))}
         </ScrollView>
       )}
@@ -348,6 +402,31 @@ const styles = StyleSheet.create({
   emptySub: {
     ...typography.labelSmall,
     marginTop: 2,
+  },
+  emptyActionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  emptyActionBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: borderRadius.md,
+  },
+  emptyActionBtnText: {
+    ...typography.labelSmall,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  emptySecondaryBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+  },
+  emptySecondaryText: {
+    ...typography.labelSmall,
+    fontWeight: '700',
   },
 });
 

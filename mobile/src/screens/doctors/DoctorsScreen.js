@@ -1,7 +1,7 @@
 import { palette } from '../../theme/palette';
 
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -24,6 +24,12 @@ import DoctorCard from '../../components/cards/DoctorCard';
 import Avatar from '../../components/common/Avatar';
 import doctorService from '../../services/api/doctorService';
 import { formatDoctorFee } from '../../utils/doctorFee';
+import {
+  filterValidDoctors,
+  formatDoctorRating,
+  formatDoctorExperience,
+  formatDoctorClinic,
+} from '../../utils/doctorValidation';
 import { useTheme } from '../../context/ThemeContext';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,7 +65,10 @@ const DoctorsScreen = ({ navigation }) => {
     { id: 'general', label: 'General', icon: 'medkit-outline', value: 'General Physician' },
   ];
 
+  const fetchSeqRef = useRef(0);
+
   const fetchDoctors = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setError(null);
       const params = {
@@ -69,7 +78,6 @@ const DoctorsScreen = ({ navigation }) => {
 
       if (searchQuery.trim()) {
         params.search = searchQuery.trim();
-
       }
 
       if (selectedSpecialty) {
@@ -80,23 +88,27 @@ const DoctorsScreen = ({ navigation }) => {
       }
 
       const response = await doctorService.searchDoctors(params);
-      setDoctors(response.doctors || response.data || response || []);
+      if (seq !== fetchSeqRef.current) return;
+      const list = filterValidDoctors(response.doctors || response.data || response || []);
+      setDoctors(list);
     } catch (err) {
-
+      if (seq !== fetchSeqRef.current) return;
       const isNetworkErr = err?.statusCode === 0 || err?.code === 'NETWORK_ERROR' || err?.message?.includes('Network');
       if (isNetworkErr) {
-       console.warn('[DoctorsScreen] Network unavailable — showing offline state');
+        console.warn('[DoctorsScreen] Network unavailable — showing offline state');
         setError('No internet connection. Please check your network and try again.');
       } else {
         console.warn('Error fetching doctors:', err?.message || err);
         setError('Failed to load doctors. Please try again.');
       }
-     setDoctors([]);
+      setDoctors([]);
     } finally {
-      setLoading(false);
-     setRefreshing(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [searchQuery, selectedSpecialty]);
+  }, [searchQuery, selectedSpecialty, sortBy]);
 
   useEffect(() => {
     fetchDoctors();
@@ -308,7 +320,7 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
             {item.specialization || item.specialty || 'General Physician'}
           </Text>
           <Text style={[styles.hospital, { color: colors.textSecondary }]}>
-            {item.hospitalName || item.clinicName || 'HealthSync Clinic'}
+            {formatDoctorClinic(item) || 'Clinic info unavailable'}
           </Text>
         </View>
       </View>
@@ -316,14 +328,16 @@ const DoctorListItem = React.memo(({ item, colors, isDarkMode, onPress }) => {
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
          <Ionicons name="star" size={14} color="#F59E0B" style={{ marginRight: 4 }} />
-          <Text style={[styles.statValue, { color: colors.textPrimary }]}>{item.rating ? Number(item.rating).toFixed(1) : '4.5'}</Text>
-          <Text style={[styles.statLabel, { color: colors.textMuted }]}>({item.reviewCount || item.reviews || 0})</Text>
+          <Text style={[styles.statValue, { color: colors.textPrimary }]}>{formatDoctorRating(item).display}</Text>
+          {formatDoctorRating(item).count > 0 ? (
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>({formatDoctorRating(item).count})</Text>
+          ) : null}
         </View>
         <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
         <View style={styles.statItem}>
 
           <Ionicons name="ribbon-outline" size={14} color={colors.primary} style={{ marginRight: 4 }} />
-          <Text style={[styles.statValue, { color: colors.textPrimary }]}>{item.experience || '5'} yrs</Text>
+          <Text style={[styles.statValue, { color: colors.textPrimary }]}>{formatDoctorExperience(item) || 'Experience N/A'}</Text>
         </View>
       </View>
 

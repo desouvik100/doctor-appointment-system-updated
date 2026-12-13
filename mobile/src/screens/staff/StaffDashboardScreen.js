@@ -14,6 +14,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import Avatar from '../../components/common/Avatar';
@@ -38,6 +39,7 @@ const StaffDashboardScreen = ({ navigation })=>{
   const { colors, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
   const [stats, setStats] = useState({
     todayAppointments: 0,
     checkedIn: 0,
@@ -45,6 +47,7 @@ const StaffDashboardScreen = ({ navigation })=>{
     completed: 0,
   });
   const [recentAppointments, setRecentAppointments] = useState([]);
+  const clinicId = user?.clinicId?._id || user?.clinicId || null;
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -54,22 +57,30 @@ const StaffDashboardScreen = ({ navigation })=>{
   };
 
   const fetchDashboardData = useCallback(async () => {
-    if (!user?.clinicId) return;
-   try {
-      const appointmentsData = await staffApi.getTodayClinicAppointments(user.clinicId).catch(() => []);
+    if (!clinicId) {
+      setError('Clinic assignment is required before viewing clinic appointments.');
+      return;
+    }
+    setError('');
+    try {
+      const appointmentsData = await staffApi.getTodayClinicAppointments(clinicId);
       const appointments = Array.isArray(appointmentsData) ? appointmentsData : appointmentsData?.appointments || [];
-      const checkedIn = appointments.filter(a => a.checkedIn || a.status === 'checked-in').length;
+      const checkedIn = appointments.filter(a => a.checkedIn || a.status === 'checked-in' || a.status === 'in_progress').length;
       const completed = appointments.filter(a => a.status === 'completed').length;
-      const waiting = appointments.filter(a => (a.status === 'confirmed' || a.status === 'scheduled') && !a.checkedIn).length;
+      const waiting = appointments.filter(a => ['pending', 'confirmed', 'scheduled'].includes(a.status) && !a.checkedIn).length;
 
       setStats({ todayAppointments: appointments.length, checkedIn, waiting, completed });
       setRecentAppointments(appointments.slice(0, 5));
-    } catch (error) {
-      console.log('Error fetching staff dashboard:', error.message);
+    } catch (err) {
+      setError(err?.message || 'Unable to load clinic dashboard. Pull down to retry.');
     }
-  }, [user?.clinicId]);
+  }, [clinicId]);
 
-  useEffect(() => { fetchDashboardData(); }, [fetchDashboardData]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchDashboardData();
+    }, [fetchDashboardData])
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -142,21 +153,36 @@ const StaffDashboardScreen = ({ navigation })=>{
               <Text style={[styles.seeAll, { color: colors.primary }]}>See all</Text>
             </TouchableOpacity>
           </View>
-          {recentAppointments.length === 0 ? (
+          {error ? (
+            <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+              <Text style={styles.emptyIcon}>⚠️</Text>
+              <Text style={[styles.emptyText, { color: colors.textSecondary, textAlign: 'center' }]}>{error}</Text>
+              {clinicId ? (
+                <TouchableOpacity onPress={fetchDashboardData} style={{ marginTop: spacing.sm }}>
+                  <Text style={[styles.seeAll, { color: colors.primary }]}>Retry</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : recentAppointments.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
               <Text style={styles.emptyIcon}>📭</Text>
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No appointments today</Text>
-
             </View>
           ) : (
             recentAppointments.map((apt, index) => (
               <TouchableOpacity key={apt._id || index} style={[styles.appointmentCard, { backgroundColor: colors.surface }]} onPress={() => navigation.navigate('StaffAppointmentDetail', { appointmentId: apt._id })} activeOpacity={0.7}>
                 <View style={styles.appointmentTime}>
-                  <Text style={[styles.timeText, { color: palette.coral }]}>{new Date(apt.date || apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                  <Text style={[styles.timeText, { color: palette.coral }]}>
+                    {apt.time || apt.estimatedArrivalTime || new Date(apt.date || apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </Text>
                 </View>
                 <View style={styles.appointmentInfo}>
-                  <Text style={[styles.patientName, { color: colors.textPrimary }]}>{apt.user?.name || apt.patient?.name || 'Patient'}</Text>
-                  <Text style={[styles.doctorName, { color: colors.textSecondary }]}>Dr. {apt.doctor?.name || 'Doctor'}</Text>
+                  <Text style={[styles.patientName, { color: colors.textPrimary }]}>
+                    {apt.walkInPatient?.name || apt.userId?.name || apt.user?.name || apt.patient?.name || 'Patient'}
+                  </Text>
+                  <Text style={[styles.doctorName, { color: colors.textSecondary }]}>
+                    Dr. {apt.doctorId?.name || apt.doctor?.name || 'Doctor'}
+                  </Text>
                 </View>
                 <View style={[styles.statusBadge, { backgroundColor: apt.status === 'completed' ? '#10B98120' : '#F39C1220' }]}>
                   <Text style={[styles.statusText, { color: apt.status === 'completed' ? palette.positive : palette.amber }]}>{apt.status || 'Scheduled'}</Text>

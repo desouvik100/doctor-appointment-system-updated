@@ -6,6 +6,8 @@ const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
 const { verifyClinicAccess } = require('../middleware/clinicIsolation');
+const { invalidateQueueCache } = require('../services/unifiedQueueService');
+const { emitAppointmentUpdated } = require('../services/socketManager');
 const router = express.Router();
 const { loginLimiter, otpLimiter } = require('../middleware/rateLimiter');
 const { changePassword, validEmail } = require('../services/accountCredentials');
@@ -37,7 +39,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
 
     const { token, refreshToken } = await createSession(
-      { userId: user._id, role: user.role },
+      { userId: user._id, role: user.role, clinicId: user.clinicId || null },
       authenticatedAt
     );
 
@@ -84,21 +86,45 @@ router.get('/appointments/:clinicId', verifyToken, verifyClinicAccess('clinicId'
   }
 });
 
-router.put('/appointments/:id/status', async (req, res) => {
+router.put('/appointments/:id/status', verifyTokenWithRole(['receptionist', 'clinic_staff', 'doctor', 'admin']), async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body
+    const { status } = req.body;
+    const allowedStatuses = ['pending', 'confirmed', 'checked-in', 'in_progress', 'completed', 'cancelled', 'no_show'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ message: 'Invalid appointment status' });
+    }
+
+    const existing = await Appointment.findById(id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+    if (['receptionist', 'clinic_staff'].includes(req.user.role) && req.user.clinicId &&
+        String(existing.clinicId) !== String(req.user.clinicId)) {
+      return res.status(403).json({ message: 'Access denied - you can only manage appointments in your clinic' });
+    }
+    if (req.user.role === 'doctor' &&
+        String(existing.doctorId) !== String(req.user.doctorId || req.user.id)) {
+      return res.status(403).json({ message: 'Access denied - you can only update your own appointments' });
+    }
+
+    const updateFields = { status };
+    if (status === 'in_progress' && existing.status !== 'in_progress') {
+      updateFields.consultationStartTime = existing.consultationStartTime || new Date();
+    }
+    if (status === 'completed') {
+      updateFields.consultationEndTime = new Date();
+    }
 
     const appointment = await Appointment.findByIdAndUpdate(
       id,
-      { status },
+      updateFields,
       { new: true }
     ).populate('userId', 'name email phone')
     .populate('doctorId', 'name specialization');
 
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
+    await invalidateQueueCache(appointment.doctorId?._id || appointment.doctorId, appointment.date);
+    emitAppointmentUpdated(appointment);
 
     res.json(appointment);
   } catch (error) {

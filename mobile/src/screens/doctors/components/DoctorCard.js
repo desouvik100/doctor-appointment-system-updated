@@ -10,6 +10,11 @@ import { typography, spacing, borderRadius } from '../../../theme/typography';
 import { useTheme } from '../../../context/ThemeContext';
 import Avatar from '../../../components/common/Avatar';
 import { formatDoctorFee } from '../../../utils/doctorFee';
+import {
+  formatDoctorRating,
+  formatDoctorExperience,
+  formatDoctorClinic,
+} from '../../../utils/doctorValidation';
 
 const DoctorCard = ({
   doctor,
@@ -24,24 +29,23 @@ const DoctorCard = ({
   if (!doctor) return null;
 
   const {
-    name, specialty, specialization, hospital, clinic,
-    rating, reviews, reviewCount, experience,
-    fee, consultationFee, available, isAvailable,
+    name, specialty, specialization,
+    available, isAvailable,
     nextSlot, nextAvailable, photo, profilePhoto,
-    verified = true,
+    verified, approvalStatus,
   } = doctor;
 
+  const isVerifiedDoctor = verified === true || approvalStatus === 'approved';
   const displayName = name || 'Doctor';
-  const displaySpecialty = specialization || specialty || 'General Physician';
-  const displayHospital = hospital || clinic || 'HealthSync Medical Center';
-  const displayRating = rating || 4.8;
-  const displayReviews = reviewCount || reviews || 24;
-  const displayExp = experience || '8';
+  const displaySpecialty = specialization || specialty || 'Specialty unavailable';
+  const displayHospital = formatDoctorClinic(doctor) || 'Clinic info unavailable';
+  const ratingInfo = formatDoctorRating(doctor);
+  const expText = formatDoctorExperience(doctor);
 
   const displayFee = formatDoctorFee(doctor);
   const isAvailableNow = isAvailable !== false && available !== false;
   const displayPhoto = profilePhoto || photo;
-  const displayNextSlot = nextAvailable || nextSlot || 'Available Today';
+  const displayNextSlot = nextAvailable || nextSlot || 'Check slots';
 
   if (compact) {
    return (
@@ -69,7 +73,7 @@ const DoctorCard = ({
             {displaySpecialty}
           </Text>
           <View style={styles.compactStats}>
-            <Text style={[styles.compactRating, { color: colors.textSecondary }]}>⭐ {Number(displayRating).toFixed(1)}</Text>
+            <Text style={[styles.compactRating, { color: colors.textSecondary }]}>⭐ {ratingInfo.display}</Text>
             <Text style={[styles.compactFee, { color: colors.primary, fontWeight: '700' }]}>{displayFee}</Text>
           </View>
         </View>
@@ -121,7 +125,7 @@ const DoctorCard = ({
       <View style={styles.mainContent}>
         <View style={styles.avatarContainer}>
           <Avatar imageUrl={displayPhoto} name={displayName} size="large" showBorder={false} customBorderRadius={8} />
-          {verified && (
+          {isVerifiedDoctor && (
            <View style={[styles.verifiedBadge, { backgroundColor: colors.primary }]}>
               <Text style={styles.verifiedCheck}>✓</Text>
             </View>
@@ -139,15 +143,19 @@ const DoctorCard = ({
             <View style={[styles.ratingPill, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : '#FFFBEB' }]}>
               <Text style={styles.ratingStar}>⭐</Text>
               <Text style={[styles.ratingValue, { color: colors.warning }]}>
-                {Number(displayRating).toFixed(1)}
+                {ratingInfo.display}
               </Text>
-              <Text style={[styles.reviewsCount, { color: colors.textMuted }]}>
-                ({displayReviews})
-              </Text>
+              {ratingInfo.count > 0 ? (
+                <Text style={[styles.reviewsCount, { color: colors.textMuted }]}>
+                  ({ratingInfo.count})
+                </Text>
+              ) : null}
             </View>
-            <Text style={[styles.experienceText, { color: colors.textSecondary }]}>
-              🎓 {displayExp} yrs exp
-            </Text>
+            {expText ? (
+              <Text style={[styles.experienceText, { color: colors.textSecondary }]}>
+                🎓 {expText}
+              </Text>
+            ) : null}
           </View>
 
           <Text style={[styles.hospitalText, { color: colors.textMuted }]} numberOfLines={1}>

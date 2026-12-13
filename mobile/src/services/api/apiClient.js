@@ -13,8 +13,22 @@ const REFRESH_TOKEN_KEY = 'refreshToken';
 let sessionEpoch = 0;
 let renewal = null;
 const activeControllers = new Set();
+const inFlightGetRequests = new Map();
 
 export const getSessionEpoch = () => sessionEpoch;
+
+const stableSerializeParams = (params) => {
+  if (!params || typeof params !== 'object') return '';
+  const keys = Object.keys(params)
+    .filter((k) => k !== '_t' && params[k] !== undefined)
+    .sort();
+  if (keys.length === 0) return '';
+  const obj = {};
+  for (const k of keys) {
+    obj[k] = params[k];
+  }
+  return JSON.stringify(obj);
+};
 
 export const abortInFlightRequests = () => {
   for (const controller of activeControllers) {
@@ -25,6 +39,7 @@ export const abortInFlightRequests = () => {
     }
   }
   activeControllers.clear();
+  inFlightGetRequests.clear();
 };
 
 export const bumpSessionEpoch = () => {
@@ -330,6 +345,24 @@ apiClient.interceptors.response.use(
     return Promise.reject(transformError(error));
   }
 );
+
+const rawGet = typeof apiClient?.get === 'function' ? apiClient.get.bind(apiClient) : null;
+if (rawGet) {
+  apiClient.get = (url, config = {}) => {
+    if (config?.dedupe === false || config?.signal) {
+      return rawGet(url, config);
+    }
+    const dedupeKey = `${sessionEpoch}:${url}:${stableSerializeParams(config?.params)}`;
+    if (inFlightGetRequests.has(dedupeKey)) {
+      return inFlightGetRequests.get(dedupeKey);
+    }
+    const requestPromise = rawGet(url, config).finally(() => {
+      inFlightGetRequests.delete(dedupeKey);
+    });
+    inFlightGetRequests.set(dedupeKey, requestPromise);
+    return requestPromise;
+  };
+}
 
 export const safeApiCall = async (apiCall, fallback = null) => {
   try {
