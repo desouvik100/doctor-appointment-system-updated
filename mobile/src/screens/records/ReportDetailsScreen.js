@@ -30,29 +30,16 @@ const ReportDetailsScreen = ({ navigation, route }) => {
   const [report, setReport] = useState(initialReport || null);
   const [loading, setLoading] = useState(!initialReport && !!reportId);
 
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!report && reportId) {
-      fetchReport();
-   }
-  }, [reportId]);
-
-  const fetchReport = async () => {
-    try {
-      setLoading(true);
-     let response = await apiClient.get(`/lab-reports/${reportId}`);
-      if (response.data?.success) {
-        setReport(response.data.report);
-      } else {
-        throw new Error('Failed to load report data');
-      }
-    } catch (e) {
-      console.error('Error fetching lab report details:', e);
-      Alert.alert('Error', 'Could not load lab report details.');
-      navigation.goBack();
-    } finally {
-      setLoading(false);
-    }
-  };
+    let active = true;
+    setReport(reportId ? null : initialReport || null);
+    setLoading(Boolean(reportId));
+    if (reportId) apiClient.get(`/lab-reports/${reportId}`).then(({ data }) => {
+      if (active && String(data?.report?._id) === String(reportId)) setReport(data.report);
+    }).catch(() => {}).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [reportId, initialReport, retry]);
 
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
@@ -116,7 +103,7 @@ const ReportDetailsScreen = ({ navigation, route }) => {
   const handleOpenPdf = () => {
 
     const pdfUrl = report?.pdfUrl || report?.attachments?.[0]?.fileUrl;
-    if (pdfUrl) {
+    if (pdfUrl && /^https:\/\//i.test(pdfUrl)) {
       Linking.openURL(pdfUrl).catch(() =>
         Alert.alert('Error', 'Could not open the report document.')
       );
@@ -138,7 +125,10 @@ const ReportDetailsScreen = ({ navigation, route }) => {
   if (!report) {
     return (
      <View style={[styles.container, styles.centered]}>
-       <Text style={styles.errorText}>Report not found</Text>
+       <Text style={styles.errorText}>Report unavailable</Text>
+        <TouchableOpacity style={{ padding: 16 }} onPress={() => setRetry(n => n + 1)}>
+          <Text style={{ color: colors.primary }}>Retry</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <Text style={styles.backButtonText}>Go Back</Text>
         </TouchableOpacity>
@@ -227,35 +217,17 @@ const ReportDetailsScreen = ({ navigation, route }) => {
         {report.results && report.results.length > 0 && (
           <View style={styles.resultsContainer}>
             <Text style={[styles.sectionHeading, { color: colors.textPrimary }]}>Test Results</Text>
-            <View style={[styles.tableHeader, { borderBottomColor: colors.divider }]}>
-              <Text style={[styles.colHeader, styles.colParam, { color: colors.textSecondary }]}>Parameter</Text>
-              <Text style={[styles.colHeader, styles.colVal, { color: colors.textSecondary }]}>Value</Text>
-              <Text style={[styles.colHeader, styles.colRef, { color: colors.textSecondary }]}>Reference Range</Text>
-            </View>
             {report.results.map((res, index) => (
-              <View key={index} style={[styles.tableRow, { borderBottomColor: colors.divider }]}>
-                <View style={styles.colParam}>
-                 <Text style={[styles.paramName, { color: colors.textPrimary }]}>{res.parameter}</Text>
-                  {res.interpretation && (
-                    <Text style={[styles.paramInterpretation, { color: colors.textMuted }]}>{res.interpretation}</Text>
-                  )}
-                </View>
-                <View style={[styles.colVal, styles.valContainer]}>
-
-                  <Text style={[styles.paramValue, { color: colors.textPrimary }]}>
-                    {res.value} <Text style={styles.paramUnit}>{res.unit || ''}</Text>
-                  </Text>
-                  {res.flag && res.flag !== 'normal' && (
-                    <View style={[styles.flagBadge, { backgroundColor: getFlagColor(res.flag) + '15' }]}>
-                     <Text style={[styles.flagText, { color: getFlagColor(res.flag) }]}>
-                        {res.flag.toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[styles.colRef, styles.refRangeText, { color: colors.textSecondary }]}>
-                  {res.normalRange || '--'}
+              <View key={index} style={{ borderBottomWidth: 1, borderBottomColor: colors.divider, paddingVertical: 16 }}>
+                <Text style={[styles.paramName, { color: colors.textPrimary }]}>{res.parameter}</Text>
+                <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 18, marginVertical: 5 }}>
+                  {res.value ?? '—'} {res.unit || ''}
                 </Text>
+                {res.flag ? <Text style={{ color: getFlagColor(res.flag), fontWeight: '700' }}>
+                  {res.flag.replace(/_/g, ' ').toUpperCase()}
+                </Text> : null}
+                <Text style={{ color: colors.textSecondary }}>Reference range · {res.normalRange || 'Not provided'}</Text>
+                {res.interpretation ? <Text style={{ color: colors.textSecondary }}>{res.interpretation}</Text> : null}
               </View>
             ))}
           </View>
@@ -277,23 +249,23 @@ const ReportDetailsScreen = ({ navigation, route }) => {
           <Card variant="default" style={styles.verificationCard}>
             <View style={styles.verificationRow}>
               <View style={[styles.checkIconContainer, { backgroundColor: colors.success + '15' }]}>
-                <Icon name="checkmark-seal" size={24} color={colors.success} />
+                <Icon name="checkmark-circle-outline" size={24} color={colors.success} />
               </View>
               <View style={styles.verificationInfo}>
-                <Text style={[styles.verifiedTitle, { color: colors.textPrimary }]}>Report Verified & Signed</Text>
+                <Text style={[styles.verifiedTitle, { color: colors.textPrimary }]}>Verified report</Text>
                 <Text style={[styles.verifiedSub, { color: colors.textSecondary }]}>
-                  Verified by: {report.verifiedByName || 'Authorized Pathologist'}
+                  Verified by: {report.verifiedByName || report.verifiedBy?.name || 'Name unavailable'}
                 </Text>
                 <Text style={[styles.verifiedTime, { color: colors.textMuted }]}>
                   Date: {formatDate(report.verifiedAt)}
                 </Text>
               </View>
            </View>
-            {report.digitalSignature && (
+            {report.digitalSignature?.signedAt && (
               <View style={[styles.signatureBox, { backgroundColor: colors.surfaceLight }]}>
                 <Icon name="ribbon-outline" size={14} color={colors.primary} />
                 <Text style={[styles.signatureText, { color: colors.textSecondary }]}>
-                  Secure Cryptographic Digital Signature Authenticated
+                  Signed on {formatDate(report.digitalSignature.signedAt)}
 
                 </Text>
               </View>
@@ -368,7 +340,7 @@ const makeStyles = (colors, isDarkMode) => StyleSheet.create({
   sectionTitle: { ...typography.headlineSmall, fontWeight: '700', marginBottom: spacing.md },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md, borderBottomWidth: 1 },
   infoLabel: { ...typography.bodyMedium },
-  infoValue: { ...typography.bodyMedium, fontWeight: '600' },
+  infoValue: { flexShrink: 1, textAlign: 'right', ...typography.bodyMedium, fontWeight: '600' },
 
   resultsContainer: { marginBottom: spacing.xl },
   sectionHeading: { ...typography.headlineSmall, fontWeight: '700', marginBottom: spacing.md },

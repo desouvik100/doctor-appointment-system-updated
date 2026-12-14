@@ -37,13 +37,23 @@ const logAccountOperation = async (req, action, targetUser, details = {}) => {
 router.get('/me', verifyToken, async (req, res) => {
   try { 
     const user = await User.findById(req.user.id || req.user.userId)
-      .select('name email phone role clinicId clinicName emrPlan profilePhoto department isActive lastLogin walletBalance loyaltyPoints');
+      .select('name email phone role clinicId clinicName emrPlan profilePhoto department isActive lastLogin walletBalance loyaltyPoints bloodGroup emergencyContact address allergies dateOfBirth gender');
 
     if (!user) {
      return res.status(404).json({ message: 'User not found' });
     }
 
+    res.set('Cache-Control', 'private, no-store');
+    const details = req.query?.view === 'personal' && req.user.role === 'patient' ? {
+      bloodGroup: user.bloodGroup,
+      address: user.address,
+      emergencyContact: user.emergencyContact,
+      allergies: user.allergies,
+      dateOfBirth: user.dateOfBirth,
+      gender: user.gender,
+    } : {};
     res.json({
+      ...details,
       id: user._id,
       name: user.name,
       email: user.email,
@@ -243,11 +253,23 @@ router.put('/profile', verifyToken, async (req, res) => {
     }
     if (gender !== undefined) allowedUpdates.gender = gender;
     if (dateOfBirth !== undefined) allowedUpdates.dateOfBirth = dateOfBirth;
-    if (address !== undefined) allowedUpdates.address = address;
+    if (address !== undefined) {
+      if (address && typeof address === 'object' && !Array.isArray(address)) {
+        for (const key of ['street', 'city', 'state', 'country', 'pincode']) {
+          if (typeof address[key] === 'string') allowedUpdates['address.' + key] = address[key].trim();
+        }
+      } else allowedUpdates.address = address;
+    }
     if (bloodGroup !== undefined) allowedUpdates.bloodGroup = bloodGroup
     if (allergies !== undefined) allowedUpdates.allergies = allergies;
     if (chronicConditions !== undefined) allowedUpdates.chronicConditions = chronicConditions;
-    if (emergencyContact !== undefined) allowedUpdates.emergencyContact = emergencyContact
+    if (emergencyContact !== undefined) {
+      if (emergencyContact && typeof emergencyContact === 'object' && !Array.isArray(emergencyContact)) {
+        for (const key of ['phone', 'name', 'relationship']) {
+          if (typeof emergencyContact[key] === 'string') allowedUpdates['emergencyContact.' + key] = emergencyContact[key].trim();
+        }
+      } else allowedUpdates.emergencyContact = emergencyContact;
+    }
     if (termsAccepted === true) {
       allowedUpdates.termsAccepted = true;
       allowedUpdates.termsAcceptedAt = new Date();

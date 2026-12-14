@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { palette } from '../../theme/palette';
 
 
@@ -42,17 +43,30 @@ const MedicalTimelineScreen = ({ navigation })=>{
     { id: 'vitals', label: 'Vitals' },
   ];
 
+  const patientId = user?.id || user?._id;
+  const request = React.useRef(0);
+  const [failed, setFailed] = useState(false);
   const fetchTimeline = useCallback(async (pageNum = 1, filter = activeFilter) => {
-   if (!user?._id) return;
+   const seq = ++request.current;
+    setFailed(false);
+    if (!patientId) {
+      setLoading(false);
+      setFailed(true);
+      setRefreshing(false);
+      setLoadingMore(false);
+      return;
+    }
 
 
    try {
-      const response = await apiClient.get(`/health/timeline/${user._id}`, {
+      const response = await apiClient.get(`/health/timeline/${patientId}`, {
         params: { filter, page: pageNum, limit: 20 }
       });
 
       const {  events: newEvents, pagination } = response.data;
 
+      if (request.current !== seq) return;
+      if (!Array.isArray(newEvents)) throw new Error('Invalid history');
       if (pageNum === 1) {
         setEvents(newEvents || []);
      } else {
@@ -61,21 +75,24 @@ const MedicalTimelineScreen = ({ navigation })=>{
 
       setHasMore(pagination?.page < pagination?.pages);
       setPage(pageNum);
-    } catch (err) {
-    // Temporary workaround until backend is fixed
-      console.error('Error fetching timeline:', err);
+    } catch {
+      if (request.current === seq) setFailed(true);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+      if (request.current === seq) {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
     }
-  }, [user?._id, activeFilter]);
+  }, [patientId, activeFilter]);
 
   useEffect(() => {
+    setEvents([]);
     setLoading(true);
     setPage(1);
     fetchTimeline(1, activeFilter);
-  }, [activeFilter, user?._id]);
+    return () => { request.current += 1; };
+  }, [activeFilter, fetchTimeline]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -84,7 +101,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
   };
 
   const loadMore = () => {
-    if (!loadingMore && hasMore) {
+    if (!loadingMore && !failed && !refreshing && hasMore) {
       setLoadingMore(true);
       fetchTimeline(page + 1, activeFilter);
     }
@@ -92,24 +109,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
 
   const formatDate = (dateStr) => {
     const d = new Date(dateStr);
-    const today = new Date();
-    const diff = Math.floor((today - d) / (1000 * 60 * 60 * 24));
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Yesterday';
-    if (diff < 7) return `${diff} days ago`;
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
-  };
-
-  const getTypeIcon = (type) => {
-    const icons = {
-      appointment: '👨‍⚕️',
-     prescription: '💊',
-      report: '🔬',
-      vitals: '❤️',
-      lab: '🧪',
-     imaging: '📷',
-   };
-    return icons[type] || '📋';
+    return Number.isFinite(+d) ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date unavailable';
   };
 
   const handleEventPress = (event) => {
@@ -161,7 +161,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
       >
         <Card variant="default" style={styles.eventCard}>
           <View style={styles.eventHeader}>
-            <Text style={styles.eventIcon}>{item.icon || getTypeIcon(item.type)}</Text>
+            <Feather name={{ appointment: 'calendar', prescription: 'file-text', report: 'clipboard', vitals: 'activity' }[item.type] || 'bookmark'} size={19} color={colors.primary} style={{ marginRight: 10 }} />
             <View style={styles.eventInfo}>
               <Text style={styles.eventTitle} numberOfLines={2}>{item.title}</Text>
               <Text style={styles.eventSubtitle} numberOfLines={1}>{item.subtitle}</Text>
@@ -218,7 +218,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
 
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Medical Timeline</Text>
+        <Text style={styles.headerTitle}>Medical history</Text>
         <TouchableOpacity onPress={() => navigation.navigate('UploadReport')}>
           <Text style={styles.addIcon}>+</Text>
         </TouchableOpacity>
@@ -236,10 +236,13 @@ const MedicalTimelineScreen = ({ navigation })=>{
         ))}
       </View>
 
+      {failed && <TouchableOpacity onPress={onRefresh} style={{ padding: 16 }}>
+        <Text style={{ color: colors.primary }}>Couldn’t load history · Retry</Text>
+      </TouchableOpacity>}
       <FlatList
         data={events}
         renderItem={renderEvent}
-        keyExtractor={(item, index) => item._id || item.referenceId || `event-${index}`}
+        keyExtractor={(item, index) => item.type + String(item._id || item.referenceId || index)}
         contentContainerStyle={styles.listContent}
         refreshControl={
          <RefreshControl
@@ -252,7 +255,7 @@ const MedicalTimelineScreen = ({ navigation })=>{
        onEndReached={loadMore}
        onEndReachedThreshold={0.3}
         ListFooterComponent={renderFooter}
-        ListEmptyComponent={
+        ListEmptyComponent={failed ? null :
           <View style={styles.empty}>
             <Text style={styles.emptyIcon}>📋</Text>
             <Text style={styles.emptyText}>No records found</Text>
@@ -273,7 +276,7 @@ const makeStyles = (colors) => StyleSheet.create({
   headerTitle: { ...typography.headlineMedium, color: colors.textPrimary },
   addIcon: {  fontSize: 28, color: colors.primary },
 
-  filtersContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
+  filtersContainer: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.xl, marginBottom: spacing.lg, gap: spacing.sm },
   filterChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceBorder },
   filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterText: { ...typography.labelMedium, color: colors.textPrimary },
@@ -290,7 +293,7 @@ const makeStyles = (colors) => StyleSheet.create({
   eventInfo: {  flex: 1 },
   eventTitle: { ...typography.bodyLarge, color: colors.textPrimary, fontWeight: '600' },
   eventSubtitle: { ...typography.bodySmall, color: colors.textSecondary, marginTop: 4 },
-  eventRight: {  alignItems: 'flex-end' },
+  eventRight: { maxWidth: '36%',  alignItems: 'flex-end' },
   eventDate: { ...typography.labelMedium, color: colors.primary, fontWeight: '500' },
   statusBadge: { marginTop: 6, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: borderRadius.sm },
   statusText: { ...typography.labelSmall, fontSize: 11, textTransform: 'capitalize', fontWeight: '600' },

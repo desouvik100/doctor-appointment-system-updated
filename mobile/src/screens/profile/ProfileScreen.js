@@ -1,6 +1,6 @@
 import { palette } from '../../theme/palette';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
   // let debugMode = false; // set to true for verbose logging
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import shadows from '../../theme/shadows';
 import Avatar from '../../components/common/Avatar';
-import { QuickActionsGrid } from '../../components/common';
+import { Feather } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useUser } from '../../context/UserContext';
 import { resetToRoute } from '../../navigation/navigationRef';
 import { useTheme } from '../../context/ThemeContext';
@@ -21,25 +22,27 @@ import { getAppointmentStats } from '../../services/api/profileService';
 import apiClient from '../../services/api/apiClient';
 
 const MENU_ICONS = {
-  personal:      { emoji: '👤', bg: '#E8F5E9' },
-  medical:       { emoji: '📋', bg: '#E3F2FD' },
-  insurance:     { emoji: '🛡️', bg: '#F3E5F5' },
-  family:        { emoji: '👨‍👩‍👧', bg: '#FFF3E0' },
-  prescriptions: { emoji: '💊', bg: '#FCE4EC' },
-  reports:       { emoji: '🧪', bg: '#E0F7FA' },
-  wallet:        { emoji: '💰', bg: '#EDE7F6' },
-  transactions:  { emoji: '🧾', bg: '#FFF8E1' },
-  notifications: { emoji: '🔔', bg: '#FFF3E0' },
-  darkMode:      { emoji: '🌙', bg: '#EDE7F6' },
-  whatsapp:      { emoji: '💬', bg: '#E8F5E9' },
-  feedback:      { emoji: '📝', bg: '#E3F2FD' },
+  offers: { icon: 'gift', bg: '#E6F7F3' },
+  personal:      { icon: 'user', bg: '#E8F5E9' },
+  medical:       { icon: 'activity', bg: '#E3F2FD' },
+  insurance:     { icon: 'shield', bg: '#F3E5F5' },
+  family:        { icon: 'users', bg: '#FFF3E0' },
+  prescriptions: { icon: 'file-text', bg: '#FCE4EC' },
+  reports:       { icon: 'clipboard', bg: '#E0F7FA' },
+  wallet:        { icon: 'credit-card', bg: '#EDE7F6' },
+  transactions:  { icon: 'list', bg: '#FFF8E1' },
+  notifications: { icon: 'bell', bg: '#FFF3E0' },
+  darkMode:      { icon: 'moon', bg: '#EDE7F6' },
+  whatsapp:      { icon: 'message-circle', bg: '#E8F5E9' },
+  feedback:      { icon: 'edit', bg: '#E3F2FD' },
 };
 
-const PROFILE_ACTIONS = [
-  { id: 'reports', icon: 'analytics-outline', label: 'Health Reports', screen: 'HealthReports', color: palette.mint },
-  { id: 'prescriptions', icon: 'clipboard-outline', label: 'Prescriptions', screen: 'Prescriptions', color: palette.iris },
-  { id: 'wallet', icon: 'wallet-outline', label: 'Wallet', screen: 'Wallet', color: '#FF8A00' },
-  { id: 'offers', icon: 'gift-outline', label: 'Offers', screen: 'Rewards', color: palette.coral },
+const recordTabs = { prescriptions: 'prescriptions', reports: 'reports', transactions: 'bills' };
+const shortcuts = [
+  ['prescriptions', 'file-text', 'Prescriptions', 'Medicines & advice'],
+  ['reports', 'activity', 'Lab reports', 'Tests & results'],
+  ['medical', 'clock', 'Medical history', 'Your timeline'],
+  ['personal', 'user', 'Personal info', 'Edit details'],
 ];
 
 const ProfileScreen = ({ navigation }) => {
@@ -47,19 +50,35 @@ const ProfileScreen = ({ navigation }) => {
   const { isDarkMode, toggleTheme, colors } = useTheme();
   const insets = useSafeAreaInsets();
 
+  const patientId = user?.id || user?._id;
+  const [summary, setSummary] = useState(null);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setSummary(null);
+    if (patientId) apiClient.get('/users/me?view=personal').then(({ data }) => {
+      if (active && String(data?.id) === String(patientId)) setSummary(data);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [patientId]));
+  const blood = summary?.bloodGroup || user?.bloodGroup || user?.bloodType;
   const [appointmentCount, setAppointmentCount] = useState(0);
   const [nextAppointment, setNextAppointment] = useState(null);
   const [walletBalance, setWalletBalance] = useState(0);
 
-  useEffect(() => {
-    if (!user?.id) return;
-    getAppointmentStats(user.id).then(s => setAppointmentCount(s.total || 0)).catch(() => {});
-    apiClient.get('/wallet/balance').then(r => setWalletBalance(r.data?.balance || 0)).catch(() => {});
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setAppointmentCount(0);
+    setNextAppointment(null);
+    setWalletBalance(0);
+    if (!patientId) return;
+    getAppointmentStats(patientId).then(s => active && setAppointmentCount(s.total || 0)).catch(() => {});
+    apiClient.get('/wallet/balance').then(r => active && setWalletBalance(r.data?.balance || 0)).catch(() => {});
     apiClient.get('/appointments/my', { params: { status: 'upcoming', limit: 1 } }).then(r => {
       const list = r.data?.data || r.data?.appointments || r.data || [];
-      if (list.length > 0) setNextAppointment(list[0]);
+      if (active && list.length > 0) setNextAppointment(list[0]);
     }).catch(() => {});
-  }, [user]);
+    return () => { active = false; };
+  }, [patientId]));
 
   const handleLogout = useCallback(() => {
     Alert.alert('Log Out', 'Are you sure you want to log out?', [
@@ -78,7 +97,7 @@ const ProfileScreen = ({ navigation }) => {
 
   const memberYear = user?.createdAt
     ? new Date(user.createdAt).getFullYear()
-    : (user?.memberSince || '2025');
+    : (user?.memberSince || '—');
 
   if (loading) {
     return <View style={[styles.center, { backgroundColor: colors.background }]}><ActivityIndicator color={colors.primary} /></View>;
@@ -97,14 +116,15 @@ const ProfileScreen = ({ navigation }) => {
 
   const handleItemPress = (item) => {
     if (item.isWhatsApp) { whatsappService.contactSupport('Hi! I need help with HealthSync app.'); }
-    else if (item.isFeedback) { whatsappService.sendFeedback(5, 'Great app!'); }
-    else if (item.route) { navigation.navigate(item.route); }
+    else if (item.isFeedback) { whatsappService.contactSupport('I would like to share feedback about HealthSync.'); }
+    else if (item.route) { navigation.navigate(item.route, recordTabs[item.id] ? { tab: recordTabs[item.id] } : undefined); }
   };
 
   const menuSections = [
     {
       title: 'Account',
       items: [
+        { id: 'offers', label: 'Rewards', desc: 'Points and offers', arrow: true, route: 'Rewards' },
         { id: 'personal',  label: 'Personal Information', desc: 'Update your details',          arrow: true, route: 'EditProfile' },
         { id: 'medical',   label: 'Medical History',      desc: 'Past conditions & reports',    arrow: true, route: 'MedicalTimeline' },
        { id: 'insurance', label: 'Insurance Details',    desc: 'Manage your coverage',         arrow: true, route: 'Insurance' },
@@ -114,11 +134,11 @@ const ProfileScreen = ({ navigation }) => {
     {
       title: 'Health Records',
      items: [
-        { id: 'prescriptions', label: 'Prescriptions',       desc: 'View all prescriptions',                                   arrow: true, route: 'Prescriptions' },
+        { id: 'prescriptions', label: 'Prescriptions',       desc: 'View all prescriptions',                                   arrow: true, route: 'Records' },
 
-        { id: 'reports',       label: 'Lab Reports',         desc: 'Test results & uploads',                                   arrow: true, route: 'HealthReports' },
+        { id: 'reports',       label: 'Lab Reports',         desc: 'Test results and details',                                   arrow: true, route: 'Records' },
         { id: 'wallet',        label: 'Health Wallet',       desc: `Balance \u20B9${walletBalance.toLocaleString('en-IN')}`,   arrow: true, route: 'Wallet' },
-        { id: 'transactions',  label: 'Transaction History', desc: 'Past payments & receipts',                                 arrow: true, route: 'TransactionHistory' },
+        { id: 'transactions',  label: 'Transaction History', desc: 'Past payments & receipts',                                 arrow: true, route: 'Records' },
       ],
     },
     {
@@ -138,7 +158,7 @@ const ProfileScreen = ({ navigation }) => {
   ];
 
   const renderMenuItem = (item) => {
-    const ic = MENU_ICONS[item.id] || { emoji: '•', bg: '#F0F4F8' };
+    const ic = MENU_ICONS[item.id] || { icon: 'circle', bg: '#F0F4F8' };
     return (
       <TouchableOpacity
         key={item.id}
@@ -148,7 +168,7 @@ const ProfileScreen = ({ navigation }) => {
         activeOpacity={0.7}
       >
         <View style={[styles.menuIconBox, { backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : ic.bg }]}>
-          <Text style={styles.menuIconText}>{ic.emoji}</Text>
+          <Feather name={ic.icon} color={colors.primary} size={20} />
         </View>
         <View style={styles.menuItemCenter}>
           <Text style={[styles.menuLabel, { color: colors.textPrimary }]}>{item.label}</Text>
@@ -200,10 +220,10 @@ const ProfileScreen = ({ navigation }) => {
             <Text style={styles.heroScreenTitle}>My Health Space</Text>
             <View style={styles.heroActions}>
               <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigation.navigate('Notifications')}>
-                <Text style={styles.heroIconEmoji}>🔔</Text>
+                <Feather name="bell" size={19} color={'#fff'} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigation.navigate('NotificationSettings')}>
-                <Text style={styles.heroIconEmoji}>⚙️</Text>
+                <Feather name="settings" size={19} color={'#fff'} />
              </TouchableOpacity>
 
            </View>
@@ -217,13 +237,13 @@ const ProfileScreen = ({ navigation }) => {
                source={user.profilePhoto ? { uri: user.profilePhoto } : null}
               />
               <TouchableOpacity style={styles.editAvatarBtn} onPress={() => navigation.navigate('EditProfile')}>
-                <Text style={styles.editAvatarEmoji}>✏️</Text>
+                <Feather name="edit-2" size={19} color={'#fff'} />
               </TouchableOpacity>
             </View>
             <View style={styles.profileMeta}>
               <Text style={styles.heroName}>{user.name}</Text>
               <Text style={styles.heroEmail}>{user.email}</Text>
-              <Text style={styles.verifiedBadge}>✔ Verified Account</Text>
+              <Text style={styles.verifiedBadge}>Patient profile</Text>
               <TouchableOpacity style={styles.editProfileBtn} onPress={() => navigation.navigate('EditProfile')} activeOpacity={0.85}>
                 <Text style={styles.editProfileText}>Edit Profile</Text>
               </TouchableOpacity>
@@ -232,19 +252,19 @@ const ProfileScreen = ({ navigation }) => {
          <View style={[styles.statsRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.15)' : 'rgba(0, 0, 0, 0.05)' }]}>
 
             <TouchableOpacity style={styles.statBox} onPress={() => navigation.navigate('EditProfile')} activeOpacity={0.8}>
-              <Text style={styles.statIcon}>🩸</Text>
-              <Text style={styles.statValue}>{user.bloodType || 'Add'}</Text>
+              <Feather name="droplet" size={19} color={'#fff'} />
+              <Text style={styles.statValue}>{blood || 'Add'}</Text>
               <Text style={styles.statLabel}>Blood Type</Text>
             </TouchableOpacity>
             <View style={styles.statDivider} />
             <TouchableOpacity style={styles.statBox} onPress={() => navigation.navigate('Appointments')} activeOpacity={0.8}>
-              <Text style={styles.statIcon}>📅</Text>
+              <Feather name="calendar" size={19} color={'#fff'} />
              <Text style={styles.statValue}>{appointmentCount}</Text>
               <Text style={styles.statLabel}>Appointments</Text>
             </TouchableOpacity>
             <View style={styles.statDivider} />
             <View style={styles.statBox}>
-              <Text style={styles.statIcon}>🗓</Text>
+              <Feather name="clock" size={19} color={'#fff'} />
               <Text style={styles.statValue}>{memberYear}</Text>
               <Text style={styles.statLabel}>Member Since</Text>
            </View>
@@ -261,7 +281,7 @@ const ProfileScreen = ({ navigation }) => {
               }
             ]}>
              <View style={styles.nextApptLeft}>
-                <Text style={styles.nextApptIcon}>📆</Text>
+                <Feather name="calendar" size={19} color={colors.primary} />
                 <View>
                   <Text style={[styles.nextApptTitle, { color: colors.primary }]}>Upcoming Appointment</Text>
                  <Text style={[styles.nextApptSub, { color: colors.textSecondary }]}>
@@ -277,12 +297,21 @@ const ProfileScreen = ({ navigation }) => {
         ) : null}
         <View style={{ paddingHorizontal: spacing.xl, marginTop: spacing.lg }}>
 
-          <QuickActionsGrid
-            actions={PROFILE_ACTIONS}
-            variant="grid"
-            cols={4}
-            showTitle={false}
-          />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {shortcuts.map(([id, icon, title, subtitle]) => (
+              <TouchableOpacity key={id} accessibilityRole="button"
+                onPress={() => handleItemPress(menuSections.flatMap(section => section.items).find(item => item.id === id))}
+                style={{ flexGrow: 1, flexBasis: '45%', minWidth: 128, padding: 14, borderRadius: 18,
+                  backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceBorder }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <Feather name={icon} size={22} color={colors.primary} />
+                  <Feather name="arrow-up-right" size={16} color={colors.textSecondary} />
+                </View>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary }}>{title}</Text>
+                <Text style={{ fontSize: 13, marginTop: 4, color: colors.textSecondary }}>{subtitle}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
         <TouchableOpacity style={[
           styles.emergencyCard,
@@ -293,11 +322,11 @@ const ProfileScreen = ({ navigation }) => {
           }
         ]} onPress={() => navigation.navigate('EditProfile')} activeOpacity={0.85}>
           <View style={styles.emergencyLeft}>
-            <Text style={styles.emergencyEmoji}>🚨</Text>
+            <Feather name="alert-circle" size={19} color={colors.error} />
             <View>
               <Text style={[styles.emergencyTitle, { color: colors.error }]}>Emergency Info</Text>
               <Text style={[styles.emergencySub, { color: colors.textSecondary }]}>
-                {user.bloodType ? `Blood: ${user.bloodType} \u00B7 Tap to add emergency contact` : 'Add blood group & emergency contact'}
+                {summary?.emergencyContact?.phone ? 'Emergency contact saved · Review details' : 'Review blood group and emergency contact'}
               </Text>
            </View>
           </View>
@@ -328,7 +357,7 @@ const ProfileScreen = ({ navigation }) => {
           </View>
         ))}
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
-          <Text style={styles.logoutIcon}>🚪</Text>
+          <Feather name="log-out" size={19} color={colors.error} />
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
 
@@ -370,9 +399,9 @@ const styles = StyleSheet.create({
 
   heroGradient: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
   heroTopBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: spacing.lg, marginBottom: spacing.xl },
-  heroScreenTitle: { fontSize: 20, fontWeight: '800', color: '#fff', letterSpacing: 0.3 },
+  heroScreenTitle: { flex: 1, fontSize: 20, fontWeight: '800', color: '#fff', letterSpacing: 0.3 },
   heroActions: { flexDirection: 'row', gap: spacing.sm },
-  heroIconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  heroIconBtn: { width: 48, height: 48, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   heroIconEmoji: { fontSize: 18 },
 
   profileRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: spacing.xl, gap: spacing.lg },

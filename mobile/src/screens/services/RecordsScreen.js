@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 
 
@@ -23,11 +24,15 @@ import Card from '../../components/common/Card';
 import { useUser } from '../../context/UserContext';
 import apiClient from '../../services/api/apiClient';
 
-const RecordsScreen = ({ navigation })=>{
+const RecordsScreen = ({ navigation, route })=>{
   const { colors } = useTheme();
   const { user } = useUser();
+  const [documents, setDocuments] = useState([]);
   const [unavailable, setUnavailable] = useState([]);
-  const [activeTab, setActiveTab] = useState('all');
+  const selected = route?.params?.tab;
+  const [activeTab, setActiveTab] = useState(selected || 'all');
+  useEffect(() => { setActiveTab(selected || 'all'); }, [selected]);
+  const request = React.useRef(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [prescriptions, setPrescriptions] = useState([]);
@@ -45,17 +50,24 @@ const RecordsScreen = ({ navigation })=>{
   ];
 
   const fetchData = useCallback(async () => {
-    if (!userId) { setLoading(false); return; }
+    const seq = ++request.current;
+    if (!userId) { setLoading(false); setRefreshing(false); return; }
     try {
-     const [rxRes, labRes, billRes, labBillRes] = await Promise.allSettled([
+     const [rxRes, labRes, billRes, labBillRes, docs] = await Promise.allSettled([
         apiClient.get(`/prescriptions/patient/${userId}`),
         apiClient.get(`/lab-reports/patient/${userId}`),
         apiClient.get('/payments/history'),
         apiClient.get('/patient-checkout/lab-history'),
+        apiClient.get('/health/documents'),
       ]);
 
-      if (labBillRes.status === 'fulfilled') setLabBills(labBillRes.value.data);
-      setUnavailable(['Prescriptions', 'Lab reports', 'Bills', 'Lab bookings'].filter((_, i) => [rxRes, labRes, billRes, labBillRes][i].status === 'rejected'));
+      if (request.current !== seq) return;
+      if (docs.status === 'fulfilled' && Array.isArray(docs.value.data)) setDocuments(docs.value.data);
+      if (labBillRes.status === 'fulfilled') {
+        const raw = labBillRes.value.data;
+        setLabBills(Array.isArray(raw) ? raw : Array.isArray(raw?.bookings) ? raw.bookings : []);
+      }
+      setUnavailable(['Prescriptions', 'Lab reports', 'Bills', 'Lab bookings', 'Uploaded photos'].filter((_, i) => [rxRes, labRes, billRes, labBillRes, docs][i].status === 'rejected'));
       if (rxRes.status === 'fulfilled') {
         const data = rxRes.value?.data;
         setPrescriptions(Array.isArray(data) ? data : (data?.prescriptions || []));
@@ -72,12 +84,23 @@ const RecordsScreen = ({ navigation })=>{
     } catch (e) {
       console.error('Records fetch error:', e);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request.current === seq) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [userId]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useFocusEffect(useCallback(() => {
+    setLoading(true);
+    setDocuments([]);
+    setPrescriptions([]);
+    setLabReports([]);
+    setBills([]);
+    setLabBills([]);
+    fetchData();
+    return () => { request.current += 1; };
+  }, [fetchData]));
 
   const onRefresh = () => { setRefreshing(true); fetchData(); };
 
@@ -87,10 +110,15 @@ const RecordsScreen = ({ navigation })=>{
   };
 
   const allRecords = [
+    ...documents.map(doc => ({
+      id: doc._id, type: doc.type === 'prescription' ? 'prescription' : 'report',
+      title: doc.name, doctor: 'Uploaded by you · ' + doc.type, date: formatDate(doc.createdAt),
+      color: colors.primary, uploaded: true, raw: doc,
+    })),
     ...prescriptions.map(p => ({
       id: p._id,
       type: 'prescription',
-      title: p.diagnosis || 'Prescription',
+      title: p.diagnosis || p.prescriptionNumber || 'Prescription',
       doctor: p.doctorName || p.doctorId?.name || 'Doctor',
 
       date: formatDate(p.createdAt || p.date),
@@ -103,7 +131,7 @@ const RecordsScreen = ({ navigation })=>{
       id: r._id,
       type: 'report',
       title: r.testName || r.name || 'Lab Report',
-      doctor: r.labName || r.lab || 'Lab',
+      doctor: [r.reportNumber, r.status?.replace(/_/g, ' ')].filter(Boolean).join(' · ') || 'Lab',
       date: formatDate(r.createdAt || r.date),
       icon: '🧪',
       color: colors.success,
@@ -135,21 +163,19 @@ const RecordsScreen = ({ navigation })=>{
      });
 
   const stats = {
-    prescriptions: prescriptions.length,
-    reports: labReports.length,
+    prescriptions: prescriptions.length + documents.filter(d => d.type === 'prescription').length,
+    reports: labReports.length + documents.filter(d => d.type !== 'prescription').length,
    bills: bills.length + labBills.length,
   };
 
   const handleRecordPress = (record) => {
+    if (record.uploaded) return navigation.navigate('UploadReport', { documentId: record.id });
     if (record.type === 'bill') return Alert.alert(record.title, [record.doctor, record.date, record.amount, record.raw.status].filter(Boolean).join('\n'));
-    if (record.pdfUrl) {
-      Linking.openURL(record.pdfUrl).catch(() =>
-        Alert.alert('Error', 'Could not open the document.')
-      );
-    } else if (record.type === 'prescription') {
+    if (!record.id) return Alert.alert('Record unavailable', 'Refresh your records and try again.');
+    if (record.type === 'prescription') {
       navigation.navigate('PrescriptionView', { prescriptionId: record.id });
     } else if (record.type === 'report') {
-      navigation.navigate('ReportDetails', { reportId: record.id, report: record.raw });
+      navigation.navigate('ReportDetails', { reportId: record.id });
     }
   };
 
@@ -220,7 +246,7 @@ const RecordsScreen = ({ navigation })=>{
         {filteredRecords.length === 0 ? (
          <View style={styles.emptyState}>
             <Text style={styles.emptyIcon}>📋</Text>
-            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No records found</Text>
+            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{unavailable.length ? 'Some records are unavailable' : 'No records found'}</Text>
             <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
               {activeTab === 'prescriptions' ? 'Your prescriptions will appear here after consultations.' :
                activeTab === 'reports' ? 'Your lab reports will appear here after tests.' :
@@ -240,14 +266,14 @@ const RecordsScreen = ({ navigation })=>{
           </View>
         ) : (
           filteredRecords.map((record, index) => (
-           <TouchableOpacity key={record.id || index.toString()} onPress={() => handleRecordPress(record)}>
+           <TouchableOpacity key={record.type + String(record.id || index)} onPress={() => handleRecordPress(record)}>
               <Card variant="default" style={styles.recordCard}>
                <View style={styles.recordRow}>
                  <View style={[styles.recordIcon, { backgroundColor: `${record.color}20` }]}>
                     <Feather name={{ prescription: 'file-text', report: 'activity', bill: 'credit-card' }[record.type]} size={20} color={record.color} />
                   </View>
                   <View style={styles.recordInfo}>
-                    <Text style={[styles.recordTitle, { color: colors.textPrimary }]} numberOfLines={1}>{record.title}</Text>
+                    <Text style={[styles.recordTitle, { color: colors.textPrimary }]} numberOfLines={3}>{record.title}</Text>
                     <Text style={[styles.recordDoctor, { color: colors.textSecondary }]}>{record.doctor}</Text>
                    <Text style={[styles.recordDate, { color: colors.textMuted }]}>{record.date}</Text>
                   </View>
@@ -258,7 +284,10 @@ const RecordsScreen = ({ navigation })=>{
                     {record.pdfUrl ? (
                       <TouchableOpacity
                         style={[styles.downloadBtn, { backgroundColor: colors.surfaceLight }]}
-                        onPress={() => Linking.openURL(record.pdfUrl)}
+                        accessibilityLabel="Open document"
+                        onPress={() => /^https:\/\//i.test(record.pdfUrl)
+                          ? Linking.openURL(record.pdfUrl).catch(() => Alert.alert('Unable to open document'))
+                          : Alert.alert('Document unavailable')}
                       >
                         <Feather name="download" size={20} color={colors.textPrimary} />
                       </TouchableOpacity>
@@ -269,29 +298,21 @@ const RecordsScreen = ({ navigation })=>{
             </TouchableOpacity>
           ))
         )}
-        <View style={[styles.uploadSection, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
-          <Text style={[styles.uploadTitle, { color: colors.textPrimary }]}>Add New Record</Text>
-          <View style={styles.uploadOptions}>
-            <TouchableOpacity style={styles.uploadOption} onPress={() => navigation.navigate('UploadReport')}>
-             <View style={[styles.uploadOptionIcon, { backgroundColor: colors.surfaceLight }]}>
-                <Text style={styles.uploadEmoji}>📷</Text>
-
-              </View>
-              <Text style={[styles.uploadOptionLabel, { color: colors.textSecondary }]}>Camera</Text>
+        <View style={{ gap: 10, marginTop: 16 }}>
+          {[
+            ['Upload a photo', 'UploadReport', 'camera'],
+            ['Medical imaging', 'MedicalImaging', 'image'],
+            ['Vitals history', 'VitalsHistory', 'activity'],
+            ['Book a lab test', 'LabTests', 'calendar'],
+          ].map(([label, screen, icon]) => (
+            <TouchableOpacity key={screen} accessibilityRole="button"
+              onPress={() => navigation.navigate(screen, screen === 'UploadReport' ? { type: activeTab === 'prescriptions' ? 'prescription' : 'lab' } : undefined)}
+              style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 16, backgroundColor: colors.surface, borderRadius: 14 }}>
+              <Feather name={icon} size={19} color={colors.primary} />
+              <Text style={{ flex: 1, color: colors.textPrimary, fontWeight: '600' }}>{label}</Text>
+              <Feather name="chevron-right" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.uploadOption} onPress={() => navigation.navigate('UploadReport')}>
-              <View style={[styles.uploadOptionIcon, { backgroundColor: colors.surfaceLight }]}>
-                <Text style={styles.uploadEmoji}>🖼️</Text>
-              </View>
-              <Text style={[styles.uploadOptionLabel, { color: colors.textSecondary }]}>Gallery</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.uploadOption} onPress={() => navigation.navigate('UploadReport')}>
-              <View style={[styles.uploadOptionIcon, { backgroundColor: colors.surfaceLight }]}>
-               <Text style={styles.uploadEmoji}>📄</Text>
-              </View>
-              <Text style={[styles.uploadOptionLabel, { color: colors.textSecondary }]}>Files</Text>
-            </TouchableOpacity>
-          </View>
+          ))}
         </View>
       </ScrollView>
     </View>

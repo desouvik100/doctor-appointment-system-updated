@@ -53,12 +53,13 @@ const VitalsHistoryScreen = ({ navigation }) => {
   const [newVitalValue, setNewVitalValue] = useState('');
   const [newVitalValue2, setNewVitalValue2] = useState('');
 
+  const patientId = user?.id || user?._id;
   const fetchVitals = useCallback(async () => {
-    if (!user?._id) return;
+    if (!patientId) { setLoading(false); setRefreshing(false); return; }
     try {
       const [historyRes, latestRes] = await Promise.all([
-        apiClient.get(`/health/vitals/${user._id}?type=${activeVital}&dateRange=${dateRange}`),
-        apiClient.get(`/health/vitals/${user._id}/latest`),
+        apiClient.get(`/health/vitals/${patientId}?type=${activeVital}&dateRange=${dateRange}`),
+        apiClient.get(`/health/vitals/${patientId}/latest`),
       ]);
       setVitalsData(historyRes.data.vitals || []);
       setLatestVitals(latestRes.data.latestVitals || {});
@@ -68,7 +69,7 @@ const VitalsHistoryScreen = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user?._id, activeVital, dateRange]);
+  }, [patientId, activeVital, dateRange]);
 
   useEffect(() => {
    fetchVitals();
@@ -104,7 +105,7 @@ const VitalsHistoryScreen = ({ navigation }) => {
 
     setAddingVital(true);
     try {
-      await apiClient.post(`/health/vitals/${user._id}`, {
+      await apiClient.post(`/health/vitals/${patientId}`, {
         type: activeVital,
         value,
         unit: vitalConfig?.unit,

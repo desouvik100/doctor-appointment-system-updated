@@ -1,5 +1,8 @@
 
 
+import * as ImagePicker from 'expo-image-picker';
+import { Feather } from '@expo/vector-icons';
+import apiClient from '../../services/api/apiClient';
 import React, { useState } from 'react';
 import {
   View,
@@ -21,15 +24,40 @@ import Card from '../../components/common/Card';
 import Button from '../../components/common/Button';
 
 
-const UploadReportScreen = ({ navigation }) => {
+const UploadReportScreen = ({ navigation, route }) => {
   const [selectedImage, setSelectedImage] = useState(null);
   const { colors, isDarkMode } = useTheme();
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
-  const [reportType, setReportType] = useState('lab');
+  const [reportType, setReportType] = useState(route?.params?.type === 'prescription' ? 'prescription' : 'lab');
   const [reportName, setReportName] = useState('');
   const [notes, setNotes] = useState('');
   const [uploading, setUploading] = useState(false);
+
+  const documentId = route?.params?.documentId;
+  const [preview, setPreview] = useState(null);
+  const busy = React.useRef(false);
+  React.useEffect(() => {
+    let active = true;
+    setPreview(null);
+    if (documentId) apiClient.get('/health/documents/' + documentId).then(({ data }) => {
+      if (active) setPreview(data?.image ? data : { error: true });
+    }).catch(() => { if (active) setPreview({ error: true }); });
+    return () => { active = false; };
+  }, [documentId]);
+  if (documentId) return (
+    <View style={{ flex: 1, padding: 24, paddingTop: 56, backgroundColor: colors.background }}>
+      <TouchableOpacity onPress={() => navigation.goBack()} style={{ minHeight: 48 }}><Text style={{ color: colors.primary }}>Back to records</Text></TouchableOpacity>
+      {!preview ? <ActivityIndicator color={colors.primary} /> : preview.error ?
+        <Text style={{ color: colors.textPrimary }}>Couldn’t open photo. Go back and try again.</Text> :
+        <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
+          <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 18 }}>{preview.name}</Text>
+          <Image style={{ width: '100%', height: 460 }} resizeMode="contain"
+            onError={() => setPreview({ error: true })} source={{ uri: 'data:image/jpeg;base64,' + preview.image }} />
+          <Text style={{ color: colors.textSecondary }}>{preview.notes}</Text>
+        </ScrollView>}
+    </View>
+  );
 
   const reportTypes = [
     {  id: 'lab', label: 'Lab Report', icon: '🔬' },
@@ -39,42 +67,40 @@ const UploadReportScreen = ({ navigation }) => {
     {  id: 'other', label: 'Other', icon: '📄' },
   ];
 
-  const handleCamera = async () => {
-
-
-
-
-    Alert.alert('Camera', 'Camera functionality will open native camera');
-  };
-
-  const handleGallery = async () => {
-
-
-
-
-    Alert.alert('Gallery', 'Gallery picker will open');
+  const choose = async camera => {
+    if (busy.current) return;
+    try {
+      if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        return Alert.alert('Camera permission needed', 'Allow camera access or choose a photo instead.');
+      }
+      const pick = camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+      const result = await pick({ mediaTypes: ['images'], quality: 0.9, base64: true });
+      if (result.canceled) return;
+      const file = result.assets?.[0];
+      if (!file?.base64?.startsWith('/9j/') || file.base64.length > 4194304) {
+        return Alert.alert('Choose a smaller photo', 'Use a JPEG image up to 3 MB.');
+      }
+      setSelectedImage(file);
+    } catch { Alert.alert('Could not open photo', 'Please try again.'); }
   };
 
   const handleUpload = async () => {
-    if (!reportName.trim()) {
-      Alert.alert('Error', 'Please enter a report name');
-      return;
-    }
-
+    if (busy.current) return;
+    if (!selectedImage || !reportName.trim()) return Alert.alert('Choose an image and enter a name.');
+    busy.current = true;
     setUploading(true);
     try {
-
-      await new Promise(r => setTimeout(r, 2000));
-      Alert.alert('Success', 'Report uploaded successfully', [
-        { text: 'OK', onPress: () => navigation.goBack() }
-      ]);
-    } catch (error) {
-      Alert.alert('Error', 'Failed to upload report');
-    } finally {
+      const { data } = await apiClient.post('/health/documents', {
+        name: reportName.trim(), notes: notes.trim(), type: reportType, image: selectedImage.base64,
+      });
+      if (!data?.id) throw new Error('Missing document identifier');
+      navigation.replace('Records', { tab: reportType === 'prescription' ? 'prescriptions' : 'reports' });
+    } catch {
+      Alert.alert('Upload failed', 'Check your records before retrying.');
+      busy.current = false;
       setUploading(false);
-   }
+    }
   };
-
 
   return (
    <View style={styles.container}>
@@ -90,7 +116,7 @@ const UploadReportScreen = ({ navigation }) => {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Select Image</Text>
+          <Text style={styles.sectionTitle}>Select photo · JPEG up to 3 MB</Text>
           {selectedImage ? (
             <View style={styles.imagePreview}>
               <Image source={{  uri: selectedImage.uri }} style={styles.previewImage} />
@@ -100,12 +126,12 @@ const UploadReportScreen = ({ navigation }) => {
             </View>
           ) : (
            <View style={styles.uploadOptions}>
-              <TouchableOpacity style={styles.uploadOption} onPress={handleCamera}>
-                <Text style={styles.uploadIcon}>📷</Text>
+              <TouchableOpacity style={styles.uploadOption} onPress={() => choose(true)}>
+                <Feather name="camera" color={colors.primary} size={24} />
                 <Text style={styles.uploadText}>Camera</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.uploadOption} onPress={handleGallery}>
-                <Text style={styles.uploadIcon}>🖼️</Text>
+              <TouchableOpacity style={styles.uploadOption} onPress={() => choose(false)}>
+                <Feather name="image" color={colors.primary} size={24} />
                 <Text style={styles.uploadText}>Gallery</Text>
               </TouchableOpacity>
             </View>
@@ -134,7 +160,7 @@ const UploadReportScreen = ({ navigation }) => {
               style={styles.input}
               placeholder="e.g., Blood Test Report"
               placeholderTextColor={colors.textMuted}
-              value={reportName}
+              maxLength={120} value={reportName}
               onChangeText={setReportName}
             />
           </Card>
@@ -144,7 +170,7 @@ const UploadReportScreen = ({ navigation }) => {
               style={[styles.input, styles.textArea]}
               placeholder="Add any notes..."
               placeholderTextColor={colors.textMuted}
-              value={notes}
+              maxLength={1000} value={notes}
               onChangeText={setNotes}
               multiline
               numberOfLines={3}

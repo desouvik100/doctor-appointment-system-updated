@@ -1,5 +1,6 @@
 
 
+import { Feather } from '@expo/vector-icons';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -31,26 +32,17 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
 
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    fetchPrescription();
-  }, [prescriptionId]);
-
-  const fetchPrescription = async () => {
-    if (!prescriptionId) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await apiClient.get(`/prescriptions/${prescriptionId}`);
-      setPrescription(response.data);
-    } catch (error) {
-      console.error('Error fetching prescription:', error);
-      Alert.alert('Error', 'Failed to load prescription');
-    } finally {
-      setLoading(false);
-    }
-  };
+    let active = true;
+    setPrescription(null);
+    setLoading(Boolean(prescriptionId));
+    if (prescriptionId) apiClient.get(`/prescriptions/${prescriptionId}`).then(({ data }) => {
+      const rx = data?.prescription || data;
+      if (active && String(rx?._id) === String(prescriptionId)) setPrescription(rx);
+    }).catch(() => {}).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [prescriptionId, retry]);
 
   const handleShare = async () => {
     if (!prescription) return;
@@ -138,7 +130,9 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
   if (!prescription) {
     return (
       <View style={[styles.container, styles.centered]}>
-        <Text style={styles.emptyIcon}>📋</Text>
+        <TouchableOpacity onPress={() => setRetry(value => value + 1)} style={{ padding: 14 }}>
+          <Text style={{ color: colors.primary }}>Retry</Text>
+        </TouchableOpacity>
         <Text style={styles.emptyText}>Prescription not found</Text>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <Text style={styles.backButtonText}>Go Back</Text>
@@ -157,7 +151,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Prescription</Text>
        <TouchableOpacity onPress={handleShare}>
-          <Text style={styles.shareIcon}>📤</Text>
+          <Feather name="share-2" size={19} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -203,7 +197,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
          )}
         </Card>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>💊 Medicines</Text>
+          <Text style={styles.sectionTitle}>Medicines</Text>
           {prescription.medicines?.length > 0 ? (
             prescription.medicines.map((med, index) => (
               <Card key={index} variant="default" style={styles.medicineCard}>
@@ -214,7 +208,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
                   <View style={styles.medicineInfo}>
                     <Text style={styles.medicineName}>{med.name}</Text>
                     <Text style={styles.medicineDosage}>
-                      {med.dosage} • {med.frequency}
+                      {[med.dosage, med.frequency].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                 </View>
@@ -230,7 +224,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
                 </View>
                 {med.instructions && (
                   <View style={styles.instructionsBox}>
-                    <Text style={styles.instructionsText}>📝 {med.instructions}</Text>
+                    <Text style={styles.instructionsText}>{med.instructions}</Text>
                   </View>
                 )}
               </Card>
@@ -256,7 +250,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
         {prescription.followUpDate && (
           <Card variant="default" style={styles.followUpCard}>
             <View style={styles.followUpRow}>
-              <Text style={styles.followUpIcon}>📅</Text>
+              <Feather name="calendar" size={19} color={colors.primary} />
               <View>
                 <Text style={styles.followUpLabel}>Follow-up Date</Text>
                 <Text style={styles.followUpDate}>{formatDate(prescription.followUpDate)}</Text>
@@ -278,7 +272,7 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
               <ActivityIndicator size="small" color={colors.textSecondary} />
            ) : (
               <>
-                <Text style={styles.actionIcon}>📧</Text>
+                <Feather name="mail" size={19} color={colors.primary} />
                 <Text style={styles.actionText}>Email</Text>
               </>
             )}
@@ -293,14 +287,14 @@ const PrescriptionViewScreen = ({ navigation, route })=>{
               <ActivityIndicator size="small" color={colors.textSecondary} />
             ) : (
               <>
-                <Text style={styles.actionIcon}>💬</Text>
+                <Feather name="message-circle" size={19} color={colors.primary} />
                 <Text style={styles.actionText}>WhatsApp</Text>
               </>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity style={[styles.actionBtn, styles.orderBtn]} onPress={handleOrderMedicines}>
-            <Text style={styles.actionIcon}>🛒</Text>
+            <Feather name="shopping-cart" size={19} color={colors.primary} />
             <Text style={styles.orderText}>Order</Text>
           </TouchableOpacity>
         </View>
@@ -341,8 +335,8 @@ const makeStyles = (colors) => StyleSheet.create({
   medicineInfo: {  flex: 1 },
   medicineName: { ...typography.bodyLarge, color: colors.textPrimary, fontWeight: '700', fontSize: 17 },
   medicineDosage: { ...typography.bodyMedium, color: colors.primary, marginTop: 2 },
-  medicineDetails: { flexDirection: 'row', gap: spacing.xl, marginBottom: spacing.md, backgroundColor: colors.backgroundCard, padding: spacing.md, borderRadius: borderRadius.md },
-  detailItem: { flex: 1 },
+  medicineDetails: { flexWrap: 'wrap', flexDirection: 'row', gap: spacing.xl, marginBottom: spacing.md, backgroundColor: colors.backgroundCard, padding: spacing.md, borderRadius: borderRadius.md },
+  detailItem: { flexGrow: 1, flexBasis: 110 },
   detailLabel: { ...typography.labelSmall, color: colors.textMuted, marginBottom: 2 },
   detailValue: { ...typography.bodyMedium, color: colors.textPrimary, fontWeight: '600' },
   instructionsBox: { backgroundColor: colors.primaryLight + '20', padding: spacing.md, borderRadius: borderRadius.md, borderLeftWidth: 3, borderLeftColor: colors.primary },

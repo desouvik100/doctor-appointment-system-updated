@@ -23,11 +23,12 @@ import Card from '../../components/common/Card';
 import Avatar from '../../components/common/Avatar'
 import { useUser } from '../../context/UserContext'
 import { useTheme } from '../../context/ThemeContext';
-import { updateProfile, updateProfilePhoto } from '../../services/api/profileService';
+import apiClient from '../../services/api/apiClient';
+import { updateProfilePhoto } from '../../services/api/profileService';
 import { shadows } from '../../theme/shadows';
 
 const EditProfileScreen = ({ navigation }) => {
-  const { user, refreshUser, updateUser } = useUser();
+  const { user, updateUser } = useUser();
   const { colors, isDarkMode } = useTheme();
 
   const [name, setName] = useState('');
@@ -57,23 +58,41 @@ const EditProfileScreen = ({ navigation }) => {
 
   const styles = makeStyles(colors, isDarkMode);
 
+  const patientId = user?.id || user?._id;
+  const [status, setStatus] = useState('loading');
+  const [retry, setRetry] = useState(0);
+  const original = React.useRef({});
   useEffect(() => {
-    if (user) {
-      setName(user.name || '');
-      setEmail(user.email || '');
-      setPhone(user.phone || '');
-      setBloodType(user.bloodType || '');
-      setDateOfBirth(user.dateOfBirth || '');
-      setGender(user.gender || '');
-      setAddress(user.address || '');
-      setEmergencyContact(user.emergencyContact || '')
-      setAllergies(user.allergies || '');
-      setPhotoUri(user.profilePhoto || null);
-      if (user.cropConfig) {
-        setAppliedCrop(user.cropConfig);
-     }
-    }
-  }, [user]);
+    let active = true;
+    setStatus('loading');
+    apiClient.get('/users/me?view=personal').then(({ data }) => {
+      if (!active) return;
+      if (!patientId || String(data?.id) !== String(patientId) || !Array.isArray(data.allergies)) {
+        throw new Error('Incomplete profile response');
+      }
+      const fields = {
+        name: data.name || '', phone: data.phone || '',
+        bloodGroup: data.bloodGroup || '',
+        dateOfBirth: data.dateOfBirth?.slice(0, 10) || '',
+        gender: data.gender || '', street: data.address?.street || '',
+        emergency: data.emergencyContact?.phone || '',
+        allergies: data.allergies.join(', '),
+      };
+      original.current = fields;
+      setName(fields.name);
+      setEmail(data.email || '');
+      setPhone(fields.phone);
+      setBloodType(fields.bloodGroup);
+      setDateOfBirth(fields.dateOfBirth.split('-').reverse().join('/'));
+      setGender(fields.gender.charAt(0).toUpperCase() + fields.gender.slice(1));
+      setAddress(fields.street);
+      setEmergencyContact(fields.emergency);
+      setAllergies(fields.allergies);
+      setPhotoUri(data.profilePhoto || null);
+      setStatus('ready');
+    }).catch(() => { if (active) setStatus('failed'); });
+    return () => { active = false; };
+  }, [patientId, retry]);
 
   const validateField = (field, val) => {
     let err = '';
@@ -88,16 +107,19 @@ const EditProfileScreen = ({ navigation }) => {
         err = 'Name must be at least 2 characters';
       }
     } else if (field === 'phone') {
-      if (val && !phoneRegex.test(val.trim())) {
-        err = 'Enter a valid phone number (10-14 digits)';
+      if (val !== original.current.phone && !/^[6-9]\d{9}$/.test(val.trim())) {
+        err = 'Enter a valid 10-digit mobile number';
       }
    } else if (field === 'emergencyContact') {
       if (val && !phoneRegex.test(val.trim())) {
         err = 'Enter a valid emergency contact number'
       }
     } else if (field === 'dateOfBirth') {
-      if (val && !dobRegex.test(val.trim())) {
-        err = 'Use birthdate format DD/MM/YYYY';
+      const iso = val.trim().split('/').reverse().join('-');
+      const date = new Date(iso);
+      if (val && (!dobRegex.test(val.trim()) || !Number.isFinite(+date) ||
+        date.toISOString().slice(0, 10) !== iso || date > new Date())) {
+        err = 'Enter a valid birth date (DD/MM/YYYY)';
       }
     }
 
@@ -222,23 +244,22 @@ const EditProfileScreen = ({ navigation }) => {
 
     setSaving(true);
     try {
-      const profileData = {
-        name: name.trim(),
-       phone: phone.trim(),
-        bloodType: bloodType.trim(),
-        dateOfBirth: dateOfBirth.trim(),
-        gender: gender.trim(),
-        address: address.trim(),
-        emergencyContact: emergencyContact.trim(),
-        allergies: allergies.trim(),
-        cropConfig: appliedCrop,
-      };
-
-      const response = await updateProfile(user.id || user._id, profileData);
+      const before = original.current;
+      const profileData = {};
+      const fields = { name: name.trim(), phone: phone.trim(), bloodGroup: bloodType,
+        gender: gender.toLowerCase(), dateOfBirth: dateOfBirth.trim().split('/').reverse().join('-') };
+      for (const [key, value] of Object.entries(fields)) {
+        if (value !== before[key]) profileData[key] = value || null;
+      }
+      if (address !== before.street) profileData.address = { street: address.trim() };
+      if (emergencyContact !== before.emergency) profileData.emergencyContact = { phone: emergencyContact.trim() };
+      if (allergies !== before.allergies) profileData.allergies = allergies.split(',').map(v => v.trim()).filter(Boolean);
+      if (!Object.keys(profileData).length) return navigation.goBack();
+      const { data: response } = await apiClient.put('/users/profile', profileData);
 
       if (response.success && response.user) {
 
-        await updateUser(response.user);
+        await updateUser({ name: response.user.name, phone: response.user.phone });
 
         Alert.alert('Success', 'Profile updated successfully', [
           { text: 'OK', onPress: () => navigation.goBack() }
@@ -255,7 +276,7 @@ const EditProfileScreen = ({ navigation }) => {
   };
 
   const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
-  const genders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+  const genders = ['Male', 'Female', 'Other'];
 
   const renderPicker = (label, value, options, onSelect) => (
     <View style={styles.inputGroup}>
@@ -292,8 +313,8 @@ const EditProfileScreen = ({ navigation }) => {
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, {  backgroundColor: colors.surface }]}>
           <Icon name="arrow-back" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, {  color: colors.textPrimary }]}>Edit Profile</Text>
-        <TouchableOpacity onPress={handleSave} disabled={saving} style={[styles.saveBtnFrame, {  backgroundColor: colors.primary + '15' }]}>
+        <Text style={[styles.headerTitle, {  color: colors.textPrimary }]}>Personal info</Text>
+        <TouchableOpacity onPress={handleSave} disabled={saving || status !== 'ready'} style={[styles.saveBtnFrame, {  backgroundColor: colors.primary + '15' }]}>
           {saving ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : (
@@ -302,7 +323,12 @@ const EditProfileScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      {status !== 'ready' ? (
+        <View style={{ padding: 24 }}>
+          {status === 'loading' ? <ActivityIndicator color={colors.primary} /> :
+            <TouchableOpacity onPress={() => setRetry(n => n + 1)}><Text style={{ color: colors.primary, padding: 12 }}>Couldn’t load profile · Retry</Text></TouchableOpacity>}
+        </View>
+      ) : <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
 
        <View style={styles.avatarSection}>
           <View style={[styles.avatarContainer, { borderColor: colors.primary }]}>
@@ -513,7 +539,7 @@ const EditProfileScreen = ({ navigation }) => {
             />
           </View>
        </Card>
-      </ScrollView>
+      </ScrollView>}
 
 
       <Modal

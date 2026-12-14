@@ -4,7 +4,11 @@ const User = require('../models/User');
 const Appointment = require('../models/Appointment');
 const Prescription = require('../models/Prescription');
 const LabReport = require('../models/LabReport');
-router.get('/vitals/:userId', async (req, res) => {
+const { verifyTokenWithRole } = require('../middleware/auth');
+const patientOnly = verifyTokenWithRole(['patient']);
+const ownVitals = (req, res, next) => String(req.user.id) === req.params.userId ? next() : res.sendStatus(403);
+
+router.get('/vitals/:userId', patientOnly, ownVitals, async (req, res) => {
   try {
     const { type, dateRange } = req.query;
     const user = await User.findById(req.params.userId).select('vitalsHistory');
@@ -46,7 +50,7 @@ router.get('/vitals/:userId', async (req, res) => {
     res.status(500).json({ message: 'Error fetching vitals', error: error.message });
   }
 });
-router.post('/vitals/:userId', async (req, res) => {
+router.post('/vitals/:userId', patientOnly, ownVitals, async (req, res) => {
   try {
     const { type, value, unit, systolic, diastolic, numericValue, notes, source } = req.body;
 
@@ -112,7 +116,7 @@ router.post('/vitals/:userId', async (req, res) => {
     res.status(500).json({ message: 'Error recording vital', error: error.message });
   }
 });
-router.get('/vitals/:userId/latest', async (req, res) => {
+router.get('/vitals/:userId/latest', patientOnly, ownVitals, async (req, res) => {
   try {
     const user = await User.findById(req.params.userId).select('vitalsHistory');
     
@@ -165,94 +169,97 @@ function getVitalIcon(type) {
   };
   return icons[type] || '📋';
 }
-router.get('/timeline/:userId', async (req, res) => {
-  try {
-    const { filter, page = 1, limit = 20 } = req.query;
-    const user = await User.findById(req.params.userId).select('medicalTimeline');
-    
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
+const mongoose = require('mongoose');
+const documentSchema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, required: true },
+  name: String, type: String, notes: String,
+  image: { type: Buffer, select: false, required: true },
+}, { timestamps: true });
+documentSchema.index({ owner: 1, createdAt: -1 });
+const PatientDocument = mongoose.models.PatientDocument || mongoose.model('PatientDocument', documentSchema);
 
-    let events = user.medicalTimeline || [];
-    const [appointments, prescriptions, labReports] = await Promise.all([
-      Appointment.find({ patientId: req.params.userId })
-        .populate('doctorId', 'name specialization')
-        .sort({ date: -1 })
-        .limit(50)
-        .lean(),
-      Prescription.find({ patientId: req.params.userId })
-        .sort({ createdAt: -1 })
-        .limit(50)
-        .lean(),
-      LabReport.find({ patientId: req.params.userId })
-        .sort({ createdAt: -1 })
-        .limit(50)
-        .lean()
-        .catch(() => []) 
-    ]);
-    appointments.forEach(apt => {
-      events.push({
-       type: 'appointment',
-        title: `Consultation with Dr. ${apt.doctorId?.name || 'Unknown'}`,
-        subtitle: apt.doctorId?.specialization || apt.reason || '',
-        date: apt.date,
-        referenceId: apt._id,
-        referenceModel: 'Appointment',
-       icon: '👨‍⚕️',
-        metadata: { status: apt.status }
-      });
-    });
-    prescriptions.forEach(rx => {
-      const meds = rx.medications?.slice(0, 2).map(m => m.name).join(', ') || 'Medications';
-      events.push({
-        type: 'prescription',
-       title: 'Prescription Added',
-        subtitle: meds + (rx.medications?.length > 2 ? '...' : ''),
-       date: rx.createdAt,
-        referenceId: rx._id,
-        referenceModel: 'Prescription',
-        icon: '💊'
-      });
-    });
-    labReports.forEach(report => {
-     events.push({
-        type: 'report',
-        title: report.testName || 'Lab Report',
-        subtitle: report.labName || 'Test Results',
-        date: report.createdAt,
-        referenceId: report._id,
-        referenceModel: 'LabReport',
-        icon: '🔬' 
-      });
-    });
-    if (filter && filter !== 'all') {
-      const typeMap = {
-        appointments: 'appointment',
-        prescriptions: 'prescription',
-        reports: 'report',
-        vitals: 'vitals'
-      };
-      events = events.filter(e => e.type === typeMap[filter] || e.type === filter);
-    }
-    events.sort((a, b) => new Date(b.date) - new Date(a.date));
-    const total = events.length;
-    const startIndex = (page - 1) * limit;
-    events = events.slice(startIndex, startIndex + parseInt(limit));
-
-    res.json({ 
-      events,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total,
-       pages: Math.ceil(total / limit)
-      }
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Error fetching timeline', error: error.message });
+router.post('/documents', patientOnly, async (req, res) => {
+  const { name, type, notes = '', image } = req.body || {};
+  if (typeof name !== 'string' || !name.trim() || name.length > 120 ||
+      !['lab', 'prescription', 'xray', 'scan', 'other'].includes(type) ||
+      typeof notes !== 'string' || notes.length > 1000 ||
+      typeof image !== 'string' || image.length > 4194304 || !image.startsWith('/9j/')) {
+    return res.status(400).json({ message: 'Choose a JPEG up to 3 MB and provide a title.' });
   }
-});
+  const bytes = Buffer.from(image, 'base64');
+  if (bytes.length < 16 || bytes[bytes.length - 2] !== 255 || bytes[bytes.length - 1] !== 217) return res.sendStatus(400);
+  try {
+    const doc = await PatientDocument.create({ owner: req.user.id, name: name.trim(), type, notes: notes.trim(), image: bytes });
+    return res.status(201).json({ id: doc._id });
+  } catch { return res.sendStatus(500); }
+});
+
+router.get('/documents', patientOnly, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const docs = await PatientDocument.find({ owner: req.user.id }).select('name type createdAt').sort({ createdAt: -1 }).lean();
+    res.json(docs);
+  } catch { res.sendStatus(500); }
+});
+
+router.get('/documents/:id', patientOnly, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (!mongoose.isValidObjectId(req.params.id)) return res.sendStatus(400);
+  try {
+    const doc = await PatientDocument.findOne({ owner: req.user.id, _id: req.params.id }).select('+image');
+    if (!doc) return res.sendStatus(404);
+    res.json({ name: doc.name, notes: doc.notes, image: doc.image.toString('base64') });
+  } catch { res.sendStatus(500); }
+});
+
+
+router.get('/timeline/:userId', patientOnly, async (req, res) => {
+  const userId = req.user.id;
+  if (String(userId) !== req.params.userId) return res.sendStatus(403);
+  const page = Number(req.query.page ?? 1);
+  const limit = Number(req.query.limit ?? 20);
+  const filter = req.query.filter || 'all';
+  const types = { appointments: 'appointment', prescriptions: 'prescription', reports: 'report', vitals: 'vitals' };
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
+      !['all', ...Object.keys(types)].includes(filter)) {
+    return res.status(400).json({ message: 'Invalid history request' });
+  }
+  try {
+    const user = await User.findById(userId).select('medicalTimeline').lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    const include = type => filter === 'all' || types[filter] === type;
+    const events = (user.medicalTimeline || []).filter(e => include(e.type));
+    const sources = [
+      ['appointment', Appointment, { userId }, 'date', 'doctorId date status reason', a => ({
+        title: a.doctorId?.name ? 'Visit with Dr. ' + a.doctorId.name : 'Appointment',
+        subtitle: a.doctorId?.specialization || a.reason || '', metadata: { status: a.status },
+      })],
+      ['prescription', Prescription, { patientId: userId }, 'createdAt', 'medicines.name createdAt', p => ({
+        title: 'Prescription', subtitle: (p.medicines || []).map(m => m.name).filter(Boolean).join(', '),
+      })],
+      ['report', LabReport, { patientId: userId }, 'createdAt', 'testName reportNumber status createdAt', lab => ({
+        title: lab.testName || 'Lab report', subtitle: lab.reportNumber, metadata: { status: lab.status },
+      })],
+    ];
+    // Keep only the prefix needed to merge this page across collections.
+    const end = page * limit;
+    if (!Number.isSafeInteger(end) || end > 2147483647) return res.sendStatus(400);
+    const parts = await Promise.all(sources.filter(([type]) => include(type)).map(async ([type, model, query, date, fields, describe]) => {
+      const cursor = model.find(query).select(fields).sort({ [date]: -1, _id: -1 }).limit(end);
+      if (type === 'appointment') cursor.populate('doctorId', 'name specialization');
+      const [rows, count] = await Promise.all([cursor.lean(), model.countDocuments(query)]);
+      return { count, rows: rows.map(row => ({ type, date: row[date], referenceId: row._id, ...describe(row) })) };
+    }));
+    const total = parts.reduce((n, part) => n + part.count, events.length);
+    for (const part of parts) events.push(...part.rows);
+    events.sort((a, b) => new Date(b.date) - new Date(a.date) ||
+      String(b.referenceId || b._id).localeCompare(String(a.referenceId || a._id)));
+    res.json({ events: events.slice(end - limit, end), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch {
+    res.status(500).json({ message: 'Could not load medical history' });
+  }
+});
+
 router.get('/insurance/patient/:userId', async (req, res) => {
   try {
     const user = await User.findById(req.params.userId).select('insurancePolicies');
