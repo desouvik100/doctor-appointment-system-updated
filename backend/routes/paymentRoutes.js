@@ -37,7 +37,15 @@ function handleRouteError(res, error, fallbackMessage) {
 }
 
 async function dispatchPostVerificationComms(appointmentId, result) {
-  if (!result?.success || result?.alreadyCompleted || result?.slotExpiredNeedsResolution) return;
+  if (
+    !result?.success ||
+    result?.alreadyCompleted ||
+    result?.duplicatePaymentDetected ||
+    result?.slotExpiredNeedsResolution ||
+    mongoose.connection.readyState !== 1
+  ) {
+    return;
+  }
   try {
     const { generateAndSendInvoice } = require('../services/invoiceService');
     const populatedAppointment = await Appointment.findById(appointmentId)

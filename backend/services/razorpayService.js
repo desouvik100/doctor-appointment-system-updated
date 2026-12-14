@@ -853,10 +853,45 @@ class RazorpayService {
         appointment.paymentStatus === 'completed' ||
         (transaction && TERMINAL_PAID_STATES.has(transaction.status))
       ) {
-        if (
-          appointment.razorpayPaymentId &&
-          appointment.razorpayPaymentId !== razorpay_payment_id
-        ) {
+        const existingPaidId =
+          appointment.razorpayPaymentId ||
+          transaction?.razorpayPaymentId ||
+          null;
+        if (existingPaidId && existingPaidId !== razorpay_payment_id) {
+          const extraPayment = await client.payments.fetch(razorpay_payment_id);
+          if (
+            extraPayment &&
+            extraPayment.id === razorpay_payment_id &&
+            (!extraPayment.order_id || extraPayment.order_id === razorpay_order_id) &&
+            String(extraPayment.currency || '').toUpperCase() === this.currency &&
+            extraPayment.status === 'captured'
+          ) {
+            const flagRes = await this.flagAdditionalCapturedPayment({
+              appointment,
+              primaryTransaction: transaction,
+              extraTransaction:
+                transaction?.razorpayOrderId === razorpay_order_id ? null : transaction,
+              extraPayment,
+              channel: transaction?.channel || 'native_sdk',
+            });
+            return {
+              success: true,
+              verified: true,
+              alreadyCompleted: true,
+              duplicatePaymentDetected: true,
+              requiresManualResolution: true,
+              duplicatePaymentIds: flagRes.duplicatePaymentIds,
+              canonicalStatus: appointment.canonicalPaymentStatus || PAYMENT_STATES.CAPTURED,
+              appointment,
+              paymentDetails: appointment.paymentDetails || {
+                orderId: appointment.razorpayOrderId,
+                paymentId: existingPaidId,
+                amount: appointment.payment?.totalAmount || transaction?.amount || 0,
+                currency: 'INR',
+                method: appointment.paymentDetails?.method || transaction?.method || 'Razorpay',
+              },
+            };
+          }
           throw buildError('Appointment already settled by another payment', 409, 'ALREADY_PAID');
         }
         return {
@@ -1032,6 +1067,35 @@ class RazorpayService {
       );
       if (!updatedTx) {
         const latestTx = await PaymentTransaction.findById(transaction._id);
+        const settledPaymentId =
+          latestTx?.razorpayPaymentId || resolvedAppointment.razorpayPaymentId || null;
+        if (settledPaymentId && payment.id !== settledPaymentId) {
+          const flagRes = await this.flagAdditionalCapturedPayment({
+            appointment: resolvedAppointment,
+            primaryTransaction: latestTx,
+            extraPayment: payment,
+            channel,
+          });
+          return {
+            success: true,
+            verified: true,
+            alreadyCompleted: true,
+            duplicatePaymentDetected: true,
+            requiresManualResolution: true,
+            duplicatePaymentIds: flagRes.duplicatePaymentIds,
+            canonicalStatus: latestTx?.status || PAYMENT_STATES.CAPTURED,
+            slotExpiredNeedsResolution: Boolean(latestTx?.slotExpiredDuringPayment),
+            appointment: resolvedAppointment,
+            paymentDetails: {
+              orderId: resolvedAppointment.razorpayOrderId,
+              paymentId: settledPaymentId,
+              amount: Number(payment.amount) / 100,
+              currency: payment.currency,
+              method: payment.method,
+              paidAt,
+            },
+          };
+        }
         return {
           success: true,
           verified: true,
@@ -1086,19 +1150,39 @@ class RazorpayService {
 
     if (!updatedAppointment) {
       const currentAppt = await Appointment.findById(resolvedAppointment._id);
+      const settledPaymentId = currentAppt?.razorpayPaymentId || null;
+      let duplicateResult = null;
+      if (settledPaymentId && payment.id !== settledPaymentId) {
+        const primaryTx = await PaymentTransaction.findOne({
+          appointmentId: resolvedAppointment._id,
+          razorpayPaymentId: settledPaymentId,
+        });
+        duplicateResult = await this.flagAdditionalCapturedPayment({
+          appointment: currentAppt || resolvedAppointment,
+          primaryTransaction: primaryTx,
+          extraTransaction: updatedTx && String(updatedTx._id) !== String(primaryTx?._id) ? updatedTx : null,
+          extraPayment: payment,
+          channel,
+        });
+      }
       return {
         success: true,
         verified: true,
         alreadyCompleted: true,
+        duplicatePaymentDetected: Boolean(duplicateResult),
+        requiresManualResolution: Boolean(
+          duplicateResult || currentAppt?.latePaymentNeedsResolution
+        ),
+        duplicatePaymentIds: duplicateResult?.duplicatePaymentIds || [],
         canonicalStatus: currentAppt?.canonicalPaymentStatus || PAYMENT_STATES.CAPTURED,
         slotExpiredNeedsResolution: Boolean(currentAppt?.latePaymentNeedsResolution),
         appointment: currentAppt || resolvedAppointment,
         paymentDetails: {
-          orderId: payment.order_id || resolvedAppointment.razorpayOrderId,
-          paymentId: payment.id,
-          amount: Number(payment.amount) / 100,
+          orderId: currentAppt?.razorpayOrderId || payment.order_id || resolvedAppointment.razorpayOrderId,
+          paymentId: settledPaymentId || payment.id,
+          amount: currentAppt?.paymentDetails?.amount ?? Number(payment.amount) / 100,
           currency: payment.currency,
-          method: payment.method,
+          method: currentAppt?.paymentDetails?.method || payment.method,
         },
       };
     }
@@ -1228,6 +1312,108 @@ class RazorpayService {
     };
   }
 
+  async flagAdditionalCapturedPayment({
+    appointment,
+    primaryTransaction = null,
+    extraTransaction = null,
+    extraPayment,
+    channel = 'native_sdk',
+  }) {
+    const apptId = appointment?._id || primaryTransaction?.appointmentId;
+    const tag = `DUPLICATE_CAPTURED_PAYMENT:${extraPayment.id}`;
+
+    if (
+      extraTransaction &&
+      extraTransaction._id &&
+      String(extraTransaction._id) !== String(primaryTransaction?._id)
+    ) {
+      await PaymentTransaction.findOneAndUpdate(
+        { _id: extraTransaction._id },
+        {
+          $set: {
+            status: PAYMENT_STATES.CAPTURED,
+            razorpayPaymentId: extraPayment.id,
+            razorpaySignatureVerified: Boolean(extraTransaction.razorpaySignatureVerified),
+            channel: extraTransaction.channel || channel,
+            method: extraPayment.method || extraTransaction.method || null,
+            capturedAt: extraTransaction.capturedAt || new Date(),
+            requiresManualResolution: true,
+            failureReason: tag,
+          },
+        }
+      );
+    }
+
+    const primaryDoc =
+      primaryTransaction ||
+      (apptId
+        ? await PaymentTransaction.findOne({ appointmentId: apptId, purpose: 'appointment' }).sort({
+            createdAt: 1,
+          })
+        : null);
+
+    const existingReason = String(primaryDoc?.failureReason || '');
+    const mergedReason = existingReason.includes(tag)
+      ? existingReason
+      : [existingReason, tag].filter(Boolean).join('; ');
+
+    if (primaryDoc?._id) {
+      await PaymentTransaction.updateOne(
+        { _id: primaryDoc._id },
+        {
+          $set: {
+            requiresManualResolution: true,
+            failureReason: mergedReason,
+          },
+        }
+      );
+    }
+
+    if (apptId) {
+      await Appointment.updateOne(
+        { _id: apptId },
+        {
+          $set: {
+            latePaymentNeedsResolution: true,
+          },
+        }
+      );
+    }
+
+    if (apptId && !existingReason.includes(tag)) {
+      try {
+        const Notification = require('../models/Notification');
+        await Notification.create({
+          userId: appointment?.userId?._id || appointment?.userId,
+          userType: 'patient',
+          title: 'Additional Payment Flagged For Review',
+          message:
+            'We detected more than one captured payment for the same appointment. Your booking remains single and confirmed; the extra payment is flagged for manual resolution.',
+          type: 'payment_received',
+          priority: 'high',
+          data: {
+            appointmentId: apptId,
+            paymentId: extraPayment.id,
+          },
+        });
+      } catch {
+        // Non-fatal alert failure
+      }
+    }
+
+    const allFlaggedTxs = apptId
+      ? await PaymentTransaction.find({ appointmentId: apptId, requiresManualResolution: true }).lean()
+      : [];
+    const ids = new Set([extraPayment.id]);
+    for (const row of allFlaggedTxs) {
+      const matches = String(row.failureReason || '').match(/DUPLICATE_CAPTURED_PAYMENT:([A-Za-z0-9_]+)/g) || [];
+      for (const m of matches) {
+        ids.add(m.replace('DUPLICATE_CAPTURED_PAYMENT:', ''));
+      }
+    }
+    return { duplicatePaymentIds: Array.from(ids) };
+  }
+
   async reconcileAppointmentPayment(identifier, requester = null) {
     const cfg = getRuntimeConfig();
     let appointmentId = null;
@@ -1269,31 +1455,9 @@ class RazorpayService {
       purpose: 'appointment',
     }).sort({ createdAt: -1 });
     const latestTx = initialTx || transactions[0] || null;
-
-    if (
-      appointment.paymentStatus === 'completed' ||
-      transactions.some((row) => TERMINAL_PAID_STATES.has(row.status))
-    ) {
-      const paidTx = transactions.find((row) => TERMINAL_PAID_STATES.has(row.status)) || latestTx;
-      return {
-        success: true,
-        verified: true,
-        pending: false,
-        terminalFailure: false,
-        canonicalStatus: paidTx?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.CAPTURED,
-        paymentStatus: appointment.paymentStatus,
-        status: appointment.status,
-        slotExpiredNeedsResolution: Boolean(
-          appointment.latePaymentNeedsResolution || paidTx?.slotExpiredDuringPayment
-        ),
-        appointment,
-        paymentDetails: appointment.paymentDetails || null,
-      };
-    }
-
     const client = getReconciliationClient(cfg);
 
-    // Check EVERY stored order for this appointment (handles retry-order overwrite safely without creating a new order)
+    // Check EVERY stored order for this appointment (handles retry-order overwrite and multiple captures safely)
     const candidateOrders = [];
     const seenOrderIds = new Set();
     for (const row of transactions) {
@@ -1307,6 +1471,7 @@ class RazorpayService {
       candidateOrders.push({ orderId: appointment.razorpayOrderId, tx: latestTx });
     }
 
+    const capturedMatches = [];
     let authorizedMatch = null;
     let sawExplicitFailure = false;
     let sawUnknownOrOpenOrder = false;
@@ -1314,25 +1479,112 @@ class RazorpayService {
     for (const candidate of candidateOrders) {
       const paymentsResp = await client.orders.fetchPayments(candidate.orderId);
       const items = Array.isArray(paymentsResp?.items) ? paymentsResp.items : [];
-      const capturedPayment = items.find((p) => p.status === 'captured');
-      if (capturedPayment) {
-        return this.settleCapturedAppointmentPayment({
-          transaction: candidate.tx,
+      const validCaptured = items.filter((p) => p.status === 'captured');
+      for (const cap of validCaptured) {
+        capturedMatches.push({ payment: cap, tx: candidate.tx });
+      }
+      if (validCaptured.length === 0) {
+        const authorizedPayment = items.find((p) => p.status === 'authorized');
+        if (authorizedPayment) {
+          authorizedMatch = { authorizedPayment, tx: candidate.tx };
+        } else if (items.length > 0 && items.every((p) => p.status === 'failed')) {
+          sawExplicitFailure = true;
+        } else {
+          sawUnknownOrOpenOrder = true;
+        }
+      }
+    }
+
+    const alreadyPaidTx = transactions.find((row) => TERMINAL_PAID_STATES.has(row.status)) || null;
+    const isAlreadySettled = appointment.paymentStatus === 'completed' || Boolean(alreadyPaidTx);
+    const settledPaymentId =
+      appointment.razorpayPaymentId || alreadyPaidTx?.razorpayPaymentId || null;
+
+    if (capturedMatches.length > 0) {
+      let settlementResult = null;
+      const primaryMatch =
+        capturedMatches.find((m) => settledPaymentId && m.payment.id === settledPaymentId) ||
+        capturedMatches[0];
+
+      if (!isAlreadySettled) {
+        settlementResult = await this.settleCapturedAppointmentPayment({
+          transaction: primaryMatch.tx,
           appointment,
-          payment: capturedPayment,
-          channel: candidate.tx?.channel || 'native_sdk',
+          payment: primaryMatch.payment,
+          channel: primaryMatch.tx?.channel || 'native_sdk',
           client,
         });
       }
 
-      const authorizedPayment = items.find((p) => p.status === 'authorized');
-      if (authorizedPayment) {
-        authorizedMatch = { authorizedPayment, tx: candidate.tx };
-      } else if (items.length > 0 && items.every((p) => p.status === 'failed')) {
-        sawExplicitFailure = true;
-      } else {
-        sawUnknownOrOpenOrder = true;
+      const activePaymentId = settledPaymentId || primaryMatch.payment.id;
+      const primaryTxDoc = alreadyPaidTx || primaryMatch.tx || latestTx;
+      const extraCaptures = capturedMatches.filter((m) => m.payment.id !== activePaymentId);
+
+      let duplicateFlagInfo = null;
+      for (const extra of extraCaptures) {
+        duplicateFlagInfo = await this.flagAdditionalCapturedPayment({
+          appointment,
+          primaryTransaction: primaryTxDoc,
+          extraTransaction:
+            extra.tx && String(extra.tx._id) !== String(primaryTxDoc?._id) ? extra.tx : null,
+          extraPayment: extra.payment,
+          channel: extra.tx?.channel || 'native_sdk',
+        });
       }
+
+      if (settlementResult) {
+        return {
+          ...settlementResult,
+          duplicatePaymentDetected: Boolean(extraCaptures.length || settlementResult.duplicatePaymentDetected),
+          requiresManualResolution: Boolean(
+            extraCaptures.length || settlementResult.requiresManualResolution || settlementResult.slotExpiredNeedsResolution
+          ),
+          duplicatePaymentIds: duplicateFlagInfo?.duplicatePaymentIds || settlementResult.duplicatePaymentIds || [],
+        };
+      }
+
+      const refreshedAppt = await Appointment.findById(appointment._id).lean();
+      return {
+        success: true,
+        verified: true,
+        alreadyCompleted: true,
+        pending: false,
+        terminalFailure: false,
+        duplicatePaymentDetected: Boolean(extraCaptures.length),
+        requiresManualResolution: Boolean(
+          extraCaptures.length || refreshedAppt?.latePaymentNeedsResolution || primaryTxDoc?.requiresManualResolution
+        ),
+        duplicatePaymentIds: duplicateFlagInfo?.duplicatePaymentIds || [],
+        canonicalStatus: primaryTxDoc?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.CAPTURED,
+        paymentStatus: refreshedAppt?.paymentStatus || appointment.paymentStatus,
+        status: refreshedAppt?.status || appointment.status,
+        slotExpiredNeedsResolution: Boolean(
+          refreshedAppt?.latePaymentNeedsResolution || primaryTxDoc?.slotExpiredDuringPayment
+        ),
+        appointment: refreshedAppt || appointment,
+        paymentDetails: refreshedAppt?.paymentDetails || appointment.paymentDetails || null,
+      };
+    }
+
+    if (isAlreadySettled) {
+      return {
+        success: true,
+        verified: true,
+        alreadyCompleted: true,
+        pending: false,
+        terminalFailure: false,
+        requiresManualResolution: Boolean(
+          appointment.latePaymentNeedsResolution || alreadyPaidTx?.requiresManualResolution
+        ),
+        canonicalStatus: alreadyPaidTx?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.CAPTURED,
+        paymentStatus: appointment.paymentStatus,
+        status: appointment.status,
+        slotExpiredNeedsResolution: Boolean(
+          appointment.latePaymentNeedsResolution || alreadyPaidTx?.slotExpiredDuringPayment
+        ),
+        appointment,
+        paymentDetails: appointment.paymentDetails || null,
+      };
     }
 
     if (authorizedMatch) {
@@ -1422,7 +1674,16 @@ class RazorpayService {
       throw buildError('Payment identifier is required', 400, 'INVALID_IDENTIFIER');
     }
 
-    const isPrivileged = ['admin', 'superadmin', 'receptionist'].includes(requester?.role);
+    const requesterId = requester ? String(requester.id || requester.userId || requester._id || '') : '';
+    const role = requester?.role || '';
+    const isAdmin = ['admin', 'superadmin'].includes(role);
+    const isReceptionist = ['receptionist', 'clinic_staff'].includes(role);
+    const isPatient = role === 'patient';
+
+    if (!requester || (!isAdmin && !isReceptionist && !isPatient)) {
+      throw buildError('Access denied', 403, 'FORBIDDEN');
+    }
+
     const orQuery = [
       { razorpayOrderId: cleanId },
       { razorpayPaymentId: cleanId },
@@ -1436,11 +1697,11 @@ class RazorpayService {
     let appointment = null;
     if (transactions[0]?.appointmentId) {
       appointment = await Appointment.findById(transactions[0].appointmentId)
-        .select('userId doctorId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId razorpayPaymentLinkId payment paymentDetails latePaymentNeedsResolution')
+        .select('userId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId payment.totalAmount latePaymentNeedsResolution')
         .lean();
     } else if (/^[0-9a-fA-F]{24}$/.test(cleanId)) {
       appointment = await Appointment.findById(cleanId)
-        .select('userId doctorId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId razorpayPaymentLinkId payment paymentDetails latePaymentNeedsResolution')
+        .select('userId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId payment.totalAmount latePaymentNeedsResolution')
         .lean();
     } else {
       appointment = await Appointment.findOne({
@@ -1450,7 +1711,7 @@ class RazorpayService {
           { razorpayPaymentLinkId: cleanId },
         ],
       })
-        .select('userId doctorId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId razorpayPaymentLinkId payment paymentDetails latePaymentNeedsResolution')
+        .select('userId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId payment.totalAmount latePaymentNeedsResolution')
         .lean();
     }
 
@@ -1458,7 +1719,7 @@ class RazorpayService {
     const checkout = PatientCheckoutModel
       ? await PatientCheckoutModel.findOne({
           $or: [
-            ...(mongoose.Types.ObjectId.isValid(cleanId) ? [{ _id: cleanId }] : []),
+            ...(/^[0-9a-fA-F]{24}$/.test(cleanId) ? [{ _id: cleanId }] : []),
             { linkId: cleanId },
           ],
         }).lean()
@@ -1470,8 +1731,25 @@ class RazorpayService {
 
     const ownerId =
       appointment?.userId || transactions[0]?.userId || checkout?.userId || null;
-    if (!isPrivileged && (!requester || String(ownerId) !== String(requester.id || requester.userId))) {
-      throw buildError('Access denied', 403, 'FORBIDDEN');
+
+    if (isPatient) {
+      if (!ownerId || String(ownerId) !== requesterId) {
+        throw buildError('Access denied - you do not own this payment record', 403, 'FORBIDDEN');
+      }
+    } else if (isReceptionist) {
+      let staffClinicId = requester?.clinicId ? String(requester.clinicId) : null;
+      if (!staffClinicId && requesterId) {
+        const staffDoc = await User.findById(requesterId).select('clinicId').lean();
+        staffClinicId = staffDoc?.clinicId ? String(staffDoc.clinicId) : null;
+      }
+      const targetClinicId = appointment?.clinicId
+        ? String(appointment.clinicId)
+        : transactions[0]?.clinicId
+          ? String(transactions[0].clinicId)
+          : null;
+      if (!staffClinicId || !targetClinicId || staffClinicId !== targetClinicId) {
+        throw buildError('Access denied - clinic mismatch', 403, 'FORBIDDEN');
+      }
     }
 
     const relatedOrders = Array.from(
@@ -1489,6 +1767,7 @@ class RazorpayService {
         ...(relatedOrders.length ? [{ orderId: { $in: relatedOrders } }] : []),
       ],
     })
+      .select('eventKey eventName entityId orderId paymentId status processedAt')
       .sort({ createdAt: -1 })
       .limit(20)
       .lean();
@@ -1508,6 +1787,7 @@ class RazorpayService {
               status: orderInfo?.status || null,
               amount: orderInfo?.amount ?? null,
               amountPaid: orderInfo?.amount_paid ?? null,
+              currency: orderInfo?.currency || 'INR',
               payments: (orderPayments?.items || []).map((p) => ({
                 id: p.id,
                 status: p.status,
@@ -1540,14 +1820,65 @@ class RazorpayService {
       }
     }
 
+    // Strict PII-safe projection: never expose email, phone, VPA, bank, notes, or credentials
     return {
       success: true,
       readOnly: true,
       identifier: cleanId,
-      appointment,
-      transactions,
-      checkout,
-      webhookEvents,
+      appointment: appointment
+        ? {
+            id: String(appointment._id),
+            status: appointment.status,
+            paymentStatus: appointment.paymentStatus,
+            canonicalPaymentStatus: appointment.canonicalPaymentStatus || null,
+            date: appointment.date,
+            time: appointment.time,
+            queueNumber: appointment.queueNumber || appointment.tokenNumber || null,
+            clinicId: appointment.clinicId ? String(appointment.clinicId) : null,
+            amount: appointment.payment?.totalAmount ?? null,
+            latePaymentNeedsResolution: Boolean(appointment.latePaymentNeedsResolution),
+            razorpayOrderId: appointment.razorpayOrderId || null,
+            razorpayPaymentId: appointment.razorpayPaymentId || null,
+          }
+        : null,
+      transactions: transactions.map((tx) => ({
+        id: String(tx._id),
+        purpose: tx.purpose,
+        status: tx.status,
+        amount: tx.amount,
+        amountInPaise: tx.amountInPaise,
+        currency: tx.currency,
+        razorpayOrderId: tx.razorpayOrderId || null,
+        razorpayPaymentId: tx.razorpayPaymentId || null,
+        razorpayPaymentLinkId: tx.razorpayPaymentLinkId || null,
+        method: tx.method || null,
+        channel: tx.channel || null,
+        requiresManualResolution: Boolean(tx.requiresManualResolution),
+        slotExpiredDuringPayment: Boolean(tx.slotExpiredDuringPayment),
+        failureReason: tx.failureReason || null,
+        createdAt: tx.createdAt,
+        capturedAt: tx.capturedAt || null,
+      })),
+      checkout: checkout
+        ? {
+            id: String(checkout._id),
+            purpose: checkout.purpose,
+            method: checkout.method,
+            amount: checkout.amount,
+            status: checkout.status,
+            linkId: checkout.linkId || null,
+            createdAt: checkout.createdAt,
+          }
+        : null,
+      webhookEvents: webhookEvents.map((ev) => ({
+        eventKey: ev.eventKey,
+        eventName: ev.eventName,
+        entityId: ev.entityId || null,
+        orderId: ev.orderId || null,
+        paymentId: ev.paymentId || null,
+        status: ev.status,
+        processedAt: ev.processedAt || null,
+      })),
       gatewaySnapshot,
       canReconcileAppointment: Boolean(appointment?._id),
     };

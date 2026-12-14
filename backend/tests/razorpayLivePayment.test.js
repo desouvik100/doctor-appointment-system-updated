@@ -1111,4 +1111,140 @@ describe('Phase 3, 4, 7, 8 & 9: Server orders, verify, webhooks, refunds & recov
     expect(rec1Replay.status).toBe(200);
     expect(rec1Replay.data.appointment.queueNumber).toBe(queueBefore);
   });
+
+  test('flags duplicate captured payments on one appointment for manual resolution without auto-refunds or duplicate rewards, and enforces RBAC + PII scrubbing on investigate', async () => {
+    const LoyaltyPoints = require('../models/LoyaltyPoints');
+    const invoiceService = require('../services/invoiceService');
+    const emailSpy = jest
+      .spyOn(invoiceService, 'generateAndSendInvoice')
+      .mockRejectedValue(new Error('SMTP_UNREACHABLE'));
+
+    try {
+      const { clinic, doctor, patient, otherPatient, appointment } = await seedBookingFixture({ fee: 1 });
+      await Doctor.updateOne({ _id: doctor._id }, { $set: { approvalStatus: 'approved', isActive: true } });
+      const otherClinic = await Clinic.create({
+        name: 'Other Clinic',
+        address: '999 Side St',
+        city: 'Mumbai',
+        phone: '9999999998',
+      });
+      const [sameClinicReceptionist, otherClinicReceptionist, adminUser] = await Promise.all([
+        User.create({ name: 'Rec1', email: 'rec1_same@test.com', password: 'pw', role: 'receptionist', approvalStatus: 'approved', clinicId: clinic._id }),
+        User.create({ name: 'Rec2', email: 'rec2_other@test.com', password: 'pw', role: 'receptionist', approvalStatus: 'approved', clinicId: otherClinic._id }),
+        User.create({ name: 'AdminUser', email: 'adm_rbac@test.com', password: 'pw', role: 'admin' }),
+      ]);
+
+      const [patToken, sameRecToken, otherRecToken, docSession, adminToken] = await Promise.all([
+        makeToken(patient),
+        makeToken(sameClinicReceptionist),
+        makeToken(otherClinicReceptionist),
+        sessions.createSession({ doctorId: String(doctor._id), role: 'doctor' }, new Date()),
+        makeToken(adminUser),
+      ]);
+      const docToken = docSession.token;
+      void otherPatient;
+
+      const ord1 = await api('/api/payments/create-order', {
+        method: 'POST',
+        token: patToken,
+        body: { appointmentId: String(appointment._id), idempotencyKey: 'dup-cap-ord-1' },
+      });
+      expect(ord1.status).toBe(200);
+
+      // Two captured ₹1 payments arrive for the same appointment (one on ord1, one on retry order_2)
+      const secondTx = await PaymentTransaction.create({
+        purpose: 'appointment',
+        userId: patient._id,
+        appointmentId: appointment._id,
+        doctorId: appointment.doctorId,
+        clinicId: clinic._id,
+        receipt: 'dup_cap_rcpt_2',
+        razorpayOrderId: 'order_dup_cap_2',
+        amountInPaise: 100,
+        amount: 1,
+        currency: 'INR',
+        status: PAYMENT_STATES.CREATED,
+      });
+      void secondTx;
+
+      mockGatewayState.orderPayments.set(ord1.data.orderId, [
+        {
+          id: 'pay_first_100',
+          order_id: ord1.data.orderId,
+          amount: 100,
+          currency: 'INR',
+          status: 'captured',
+          method: 'upi',
+          vpa: 'patient@okicici',
+        },
+      ]);
+      mockGatewayState.orderPayments.set('order_dup_cap_2', [
+        {
+          id: 'pay_second_100',
+          order_id: 'order_dup_cap_2',
+          amount: 100,
+          currency: 'INR',
+          status: 'captured',
+          method: 'upi',
+          vpa: 'patient@okicici',
+        },
+      ]);
+
+      // Email failure must NOT interrupt reconciliation
+      const recRes = await api(`/api/payments/${appointment._id}/reconcile`, {
+        method: 'POST',
+        token: patToken,
+      });
+      expect(recRes.status).toBe(200);
+      expect(recRes.data.verified).toBe(true);
+      expect(recRes.data.duplicatePaymentDetected).toBe(true);
+      expect(recRes.data.requiresManualResolution).toBe(true);
+
+      // No auto-refund was issued; queue & appointment stay single and rewards awarded once (50 pts)
+      expect(mockGatewayState.refundSeq).toBe(0);
+      const apptCount = await Appointment.countDocuments({ _id: appointment._id });
+      expect(apptCount).toBe(1);
+      const savedAppt = await Appointment.findById(appointment._id).lean();
+      expect(savedAppt.latePaymentNeedsResolution).toBe(true);
+      expect(savedAppt.queueNumber).toBe(appointment.queueNumber);
+
+      const flaggedTxs = await PaymentTransaction.find({
+        appointmentId: appointment._id,
+        requiresManualResolution: true,
+      }).lean();
+      expect(flaggedTxs.length).toBeGreaterThanOrEqual(2);
+
+      const loyalty = await LoyaltyPoints.findOne({ userId: patient._id }).lean();
+      const apptRewards = (loyalty?.transactions || []).filter(
+        (t) => String(t.appointmentId) === String(appointment._id)
+      );
+      expect(apptRewards.length).toBe(1);
+
+      // Re-running reconcile on an already duplicate-flagged appointment must not add another reward
+      await api(`/api/payments/${appointment._id}/reconcile`, { method: 'POST', token: patToken });
+      const loyaltyAfterReplay = await LoyaltyPoints.findOne({ userId: patient._id }).lean();
+      expect(loyaltyAfterReplay?.totalPoints).toBe(loyalty?.totalPoints);
+
+      // Investigation RBAC: clinic-matched receptionist & admin allowed; other-clinic receptionist & doctor blocked (403)
+      const [okRec, blockedRec, blockedDoc, okAdmin] = await Promise.all([
+        api(`/api/payments/investigate/${appointment._id}`, { method: 'GET', token: sameRecToken }),
+        api(`/api/payments/investigate/${appointment._id}`, { method: 'GET', token: otherRecToken }),
+        api(`/api/payments/investigate/${appointment._id}`, { method: 'GET', token: docToken }),
+        api(`/api/payments/investigate/${appointment._id}`, { method: 'GET', token: adminToken }),
+      ]);
+      expect(okRec.status).toBe(200);
+      expect(blockedRec.status).toBe(403);
+      expect(blockedDoc.status).toBe(403);
+      expect(okAdmin.status).toBe(200);
+
+      // Strictly zero PII (email/phone/vpa) or gateway secrets leaked in investigate payload
+      const serialized = JSON.stringify(okAdmin.data);
+      expect(serialized).not.toContain('patient@okicici');
+      expect(serialized).not.toContain(process.env.RAZORPAY_KEY_SECRET);
+      expect(serialized).not.toContain(process.env.RAZORPAY_WEBHOOK_SECRET);
+      expect(serialized).not.toContain('@test.com');
+    } finally {
+      emailSpy.mockRestore();
+    }
+  });
 });
