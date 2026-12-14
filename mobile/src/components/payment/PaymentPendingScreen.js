@@ -22,7 +22,7 @@ export default function PaymentPendingScreen({
         <View style={[styles.iconBox, { backgroundColor: t.warningBg }]}>
           <Ionicons name="time-outline" size={44} color={t.warning} />
         </View>
-        <Text style={[styles.title, { color: t.heading }]}>Confirmation Pending</Text>
+        <Text style={[styles.title, { color: t.heading }]}>Payment Verification Pending</Text>
         <Text style={[styles.message, { color: t.secondaryText }]}>
           We're confirming your payment. Please don't pay again.
         </Text>

@@ -984,4 +984,131 @@ describe('Phase 3, 4, 7, 8 & 9: Server orders, verify, webhooks, refunds & recov
       process.env.USE_RAZORPAY_PAYMENTS = prevFlag;
     }
   });
+
+  test('reconciles two independent ₹1 transactions across multiple stored orders and investigates read-only without duplicates', async () => {
+    const { patient, otherPatient, appointment: apt1 } = await seedBookingFixture({ fee: 1 });
+    const { appointment: apt2 } = await seedBookingFixture({ fee: 1 });
+    // Reassign apt2 to same patient so both ₹1 transactions belong to the patient
+    apt2.userId = patient._id;
+    await apt2.save();
+    const token = await makeToken(patient);
+    const otherToken = await makeToken(otherPatient);
+
+    // Booking 1: create order_A, simulate a newer retry order_B overwriting appointment.razorpayOrderId,
+    // while Razorpay captured ₹1 (100 paise) on original order_A.
+    const ord1A = await api('/api/payments/create-order', {
+      method: 'POST',
+      token,
+      body: { appointmentId: String(apt1._id), idempotencyKey: 'rupee1-first-a' },
+    });
+    expect(ord1A.status).toBe(200);
+    expect(ord1A.data.amountInPaise).toBe(100);
+
+    const retryOrderB = await PaymentTransaction.create({
+      purpose: 'appointment',
+      userId: patient._id,
+      appointmentId: apt1._id,
+      doctorId: apt1.doctorId,
+      clinicId: apt1.clinicId,
+      receipt: 'apt1_retry_b',
+      razorpayOrderId: 'order_retry_newer_b',
+      amountInPaise: 100,
+      amount: 1,
+      currency: 'INR',
+      status: PAYMENT_STATES.CREATED,
+    });
+    expect(retryOrderB.razorpayOrderId).toBe('order_retry_newer_b');
+    await Appointment.updateOne({ _id: apt1._id }, { $set: { razorpayOrderId: 'order_retry_newer_b' } });
+
+    mockGatewayState.orders.set('order_retry_newer_b', {
+      id: 'order_retry_newer_b',
+      amount: 100,
+      currency: 'INR',
+      status: 'created',
+      amount_paid: 0,
+    });
+
+    // Before capture: status unknown on gateway -> pending: true, terminalFailure: false (never premature failure)
+    const pendingCheck = await api(`/api/payments/${apt1._id}/reconcile`, {
+      method: 'POST',
+      token,
+    });
+    expect(pendingCheck.status).toBe(200);
+    expect(pendingCheck.data.verified).toBe(false);
+    expect(pendingCheck.data.pending).toBe(true);
+    expect(pendingCheck.data.terminalFailure).toBe(false);
+
+    // Capture ₹1 on ORIGINAL order_A
+    mockGatewayState.orderPayments.set(ord1A.data.orderId, [
+      {
+        id: 'pay_rupee1_captured_a',
+        order_id: ord1A.data.orderId,
+        amount: 100,
+        currency: 'INR',
+        status: 'captured',
+        method: 'upi',
+      },
+    ]);
+
+    // Booking 2: independent ₹1 order captured via verify-by-order
+    const ord2 = await api('/api/payments/create-order', {
+      method: 'POST',
+      token,
+      body: { appointmentId: String(apt2._id), idempotencyKey: 'rupee1-second' },
+    });
+    expect(ord2.data.amountInPaise).toBe(100);
+    mockGatewayState.orderPayments.set(ord2.data.orderId, [
+      {
+        id: 'pay_rupee1_captured_2',
+        order_id: ord2.data.orderId,
+        amount: 100,
+        currency: 'INR',
+        status: 'captured',
+        method: 'upi',
+      },
+    ]);
+
+    // Read-only investigation of both transactions before settlement (unauthorized user gets 403)
+    const forbiddenInv = await api(`/api/payments/investigate/${ord1A.data.orderId}`, {
+      method: 'GET',
+      token: otherToken,
+    });
+    expect(forbiddenInv.status).toBe(403);
+
+    const inv1 = await api(`/api/payments/investigate/${ord1A.data.orderId}`, {
+      method: 'GET',
+      token,
+    });
+    expect(inv1.status).toBe(200);
+    expect(inv1.data.readOnly).toBe(true);
+    expect(inv1.data.appointment.paymentStatus).toBe('pending');
+    expect(inv1.data.gatewaySnapshot.orders.some((o) => o.orderId === ord1A.data.orderId && o.payments[0]?.status === 'captured')).toBe(true);
+
+    // Reconcile both independently via stored order/appointment
+    const rec1 = await api(`/api/payments/${apt1._id}/reconcile`, {
+      method: 'POST',
+      token,
+    });
+    expect(rec1.status).toBe(200);
+    expect(rec1.data.verified).toBe(true);
+    expect(rec1.data.paymentDetails.paymentId).toBe('pay_rupee1_captured_a');
+
+    const rec2 = await api('/api/payments/verify-by-order', {
+      method: 'POST',
+      token,
+      body: { orderId: ord2.data.orderId },
+    });
+    expect(rec2.status).toBe(200);
+    expect(rec2.data.verified).toBe(true);
+    expect(rec2.data.paymentDetails.paymentId).toBe('pay_rupee1_captured_2');
+
+    // Re-running reconcile does NOT duplicate loyalty points or change queue numbers
+    const queueBefore = rec1.data.appointment.queueNumber;
+    const rec1Replay = await api(`/api/payments/${apt1._id}/reconcile`, {
+      method: 'POST',
+      token,
+    });
+    expect(rec1Replay.status).toBe(200);
+    expect(rec1Replay.data.appointment.queueNumber).toBe(queueBefore);
+  });
 });

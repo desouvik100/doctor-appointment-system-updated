@@ -172,7 +172,8 @@ const PaymentScreen = ({ navigation, route }) => {
         }
         if (
           !silent &&
-          (result.canonicalStatus === PAYMENT_STATES.FAILED ||
+          (result.terminalFailure ||
+            result.canonicalStatus === PAYMENT_STATES.FAILED ||
             result.canonicalStatus === PAYMENT_STATES.CANCELLED)
         ) {
           setCheckoutPhase('failed');
@@ -435,26 +436,39 @@ const PaymentScreen = ({ navigation, route }) => {
             navigateToSuccess(verifiedRes, selectedMethod);
             return;
           }
+        }
 
-          if (verifiedRes.pending) {
-            setCheckoutPhase('pending');
+        // Always reconcile stored order against backend before showing any failure screen
+        // (protects UPI app-switch / transient verify errors from false "Payment Not Completed").
+        const reconciled = await reconcilePayment(activeApptId);
+        if (reconciled.verified) {
+          if (reconciled.slotExpiredNeedsResolution) {
+            setCheckoutPhase('failed');
+            setFailureMessage(
+              'Payment was captured after your reserved slot expired. Please contact support or request an immediate refund.'
+            );
             return;
           }
-
-          setCheckoutPhase('failed');
-          setFailureMessage(
-            verifiedRes.error || 'Unable to verify payment signature. You can check status safely.'
-          );
+          navigateToSuccess(reconciled, selectedMethod);
           return;
         }
 
-        if (checkoutResult.status === PAYMENT_STATES.PENDING) {
-          setCheckoutPhase('pending');
-          return;
+        if (
+          reconciled.terminalFailure ||
+          checkoutResult.status === PAYMENT_STATES.CANCELLED
+        ) {
+          if (reconciled.terminalFailure || checkoutResult.cancelled) {
+            setCheckoutPhase('failed');
+            setFailureMessage(
+              reconciled.message ||
+                checkoutResult.message ||
+                'Payment was cancelled before completion. No charge was confirmed.'
+            );
+            return;
+          }
         }
 
-        setCheckoutPhase('failed');
-        setFailureMessage(checkoutResult.message || 'Payment was not completed.');
+        setCheckoutPhase('pending');
         return;
       }
 
@@ -476,6 +490,17 @@ const PaymentScreen = ({ navigation, route }) => {
         upiApp: selectedMethod === 'upi' ? selectedUpiApp : null,
       });
     } catch (error) {
+      if (createdAppointmentId.current) {
+        const recovered = await reconcilePayment(createdAppointmentId.current);
+        if (recovered.verified && !recovered.slotExpiredNeedsResolution) {
+          navigateToSuccess(recovered, selectedMethod);
+          return;
+        }
+        if (!recovered.terminalFailure) {
+          setCheckoutPhase('pending');
+          return;
+        }
+      }
       setCheckoutPhase('failed');
       setFailureMessage(
         error?.response?.data?.message ||

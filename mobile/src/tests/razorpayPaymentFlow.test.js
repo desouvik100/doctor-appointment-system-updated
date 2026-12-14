@@ -178,5 +178,29 @@ describe('Mobile Razorpay live checkout and UI compilation', () => {
     });
     const link = await paymentService.createCrossDevicePaymentLink('apt_1');
     expect(link.url).toBe('https://rzp.io/i/plink_1');
+
+    // Transient verification error must map to pending (never premature terminalFailure)
+    mockApi.post.mockRejectedValueOnce(new Error('Network timeout'));
+    const transientFail = await paymentService.verifyPayment({
+      appointmentId: 'apt_1',
+      razorpay_order_id: 'order_1',
+      razorpay_payment_id: 'pay_1',
+      razorpay_signature: 'sig_1',
+    });
+    expect(transientFail.verified).toBe(false);
+    expect(transientFail.pending).toBe(true);
+    expect(transientFail.terminalFailure).toBe(false);
+
+    // Deterministic signature rejection marks terminalFailure: true
+    mockApi.post.mockRejectedValueOnce({
+      response: { data: { code: 'INVALID_SIGNATURE', message: 'Invalid signature' } },
+    });
+    const badSig = await paymentService.verifyPayment({
+      appointmentId: 'apt_1',
+      razorpay_order_id: 'order_1',
+      razorpay_payment_id: 'pay_1',
+      razorpay_signature: 'bad',
+    });
+    expect(badSig.terminalFailure).toBe(true);
   });
 });

@@ -256,7 +256,9 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
           ? { text: 'Refund Pending', color: t.warning, bg: t.warningBg }
           : appointmentData.paymentStatus === 'failed'
             ? { text: 'Payment Failed', color: t.error, bg: t.errorBg }
-            : { text: 'Pending Payment', color: t.warning, bg: t.warningBg };
+            : ['AUTHORIZED', 'PENDING'].includes(appointmentData.canonicalPaymentStatus)
+              ? { text: 'Payment Verification Pending', color: t.warning, bg: t.warningBg }
+              : { text: 'Pending Payment', color: t.warning, bg: t.warningBg };
 
   return (
     <View style={[styles.container, { backgroundColor: t.background }]}>

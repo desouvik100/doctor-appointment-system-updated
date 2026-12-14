@@ -275,23 +275,44 @@ export const verifyPayment = async (paymentData) => {
   try {
     const response = await apiClient.post('/payments/verify', paymentData);
     const data = response?.data || {};
+    const verified = Boolean(data.verified);
+    const terminalFailure = Boolean(data.terminalFailure);
 
     return {
       success: Boolean(data.success),
-      verified: Boolean(data.verified),
-      pending: Boolean(data.pending),
-      canonicalStatus: data.canonicalStatus || (data.verified ? PAYMENT_STATES.CAPTURED : PAYMENT_STATES.PENDING),
+      verified,
+      pending: data.pending !== undefined ? Boolean(data.pending) : !verified && !terminalFailure,
+      terminalFailure,
+      canonicalStatus:
+        data.canonicalStatus || (verified ? PAYMENT_STATES.CAPTURED : PAYMENT_STATES.PENDING),
       slotExpiredNeedsResolution: Boolean(data.slotExpiredNeedsResolution),
       appointment: data.appointment || null,
       paymentDetails: data.paymentDetails || null,
       message: data.message || '',
     };
   } catch (error) {
+    const errData = error?.response?.data || {};
+    const code = errData.code || 'VERIFICATION_FAILED';
+    const deterministicRejectCodes = new Set([
+      'INVALID_SIGNATURE',
+      'ORDER_MISMATCH',
+      'AMOUNT_MISMATCH',
+      'CURRENCY_MISMATCH',
+      'PAYMENT_REPLAY',
+      'ALREADY_PAID',
+    ]);
+    const terminalFailure = Boolean(errData.terminalFailure) || deterministicRejectCodes.has(code);
     return {
       success: false,
       verified: false,
-      code: error?.response?.data?.code || 'VERIFICATION_FAILED',
-      error: error?.response?.data?.message || error?.message || 'Payment verification failed',
+      pending: !terminalFailure,
+      terminalFailure,
+      canonicalStatus: terminalFailure ? PAYMENT_STATES.FAILED : PAYMENT_STATES.PENDING,
+      code,
+      error:
+        errData.message ||
+        error?.message ||
+        "We're confirming your payment. Please don't pay again.",
     };
   }
 };
@@ -300,10 +321,13 @@ export const reconcilePayment = async (appointmentId) => {
   try {
     const response = await apiClient.post(`/payments/${appointmentId}/reconcile`);
     const data = response?.data || {};
+    const verified = Boolean(data.verified);
+    const terminalFailure = Boolean(data.terminalFailure);
     return {
       success: Boolean(data.success),
-      verified: Boolean(data.verified),
-      pending: Boolean(data.pending),
+      verified,
+      pending: data.pending !== undefined ? Boolean(data.pending) : !verified && !terminalFailure,
+      terminalFailure,
       canonicalStatus: data.canonicalStatus || PAYMENT_STATES.PENDING,
       slotExpiredNeedsResolution: Boolean(data.slotExpiredNeedsResolution),
       appointment: data.appointment || null,
@@ -314,11 +338,13 @@ export const reconcilePayment = async (appointmentId) => {
     return {
       success: false,
       verified: false,
+      pending: true,
+      terminalFailure: false,
       canonicalStatus: PAYMENT_STATES.PENDING,
       error:
         error?.response?.data?.message ||
         error?.message ||
-        'Could not check payment status. Please try again.',
+        "We're confirming your payment. Please don't pay again.",
     };
   }
 };

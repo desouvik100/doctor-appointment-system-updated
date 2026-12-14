@@ -96,6 +96,7 @@ const RazorpayPaymentScreen = ({ navigation, route }) => {
       }
 
       if (
+        result.terminalFailure ||
         result.canonicalStatus === PAYMENT_STATES.FAILED ||
         result.canonicalStatus === PAYMENT_STATES.CANCELLED
       ) {
@@ -114,12 +115,8 @@ const RazorpayPaymentScreen = ({ navigation, route }) => {
   useEffect(() => {
     const sub = Linking.addEventListener('url', ({ url }) => {
       if (!url?.startsWith('healthsync://')) return;
-      if (url.includes('payment-success') || url.includes('payment-pending')) {
-        verifyWithServer();
-      } else if (url.includes('payment-failed')) {
-        setPhase('failed');
-        setFailureMessage('Payment was cancelled before completion. No charge was confirmed.');
-      }
+      // Always verify with server before treating any callback/redirect as final
+      verifyWithServer();
     });
     return () => sub.remove();
   }, [verifyWithServer]);
@@ -150,12 +147,7 @@ const RazorpayPaymentScreen = ({ navigation, route }) => {
     if (!url) return true;
 
     if (url.startsWith('healthsync://')) {
-      if (url.includes('payment-success') || url.includes('payment-pending')) {
-        verifyWithServer();
-      } else if (url.includes('payment-failed')) {
-        setPhase('failed');
-        setFailureMessage('Payment was cancelled or declined.');
-      }
+      verifyWithServer();
       return false;
     }
     return true;

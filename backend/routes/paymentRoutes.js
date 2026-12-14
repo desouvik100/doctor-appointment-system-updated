@@ -305,15 +305,18 @@ router.post('/create-payment-link', verifyToken, requireCompletedPatientProfile,
 router.post('/verify', verifyToken, async (req, res) => {
   try {
     const result = await razorpayService.verifyPayment(req.body, req.user);
-    await dispatchPostVerificationComms(req.body?.appointmentId, result);
     res.json({
       ...result,
       message: result.slotExpiredNeedsResolution
         ? 'Payment captured after slot expiry. Please contact support or request an immediate refund.'
         : result.success
           ? 'Payment verified successfully'
-          : result.message || 'Payment verification pending',
+          : result.message || "Payment Verification Pending. We're confirming your payment. Please don't pay again.",
     });
+    const apptId = result?.appointment?._id || req.body?.appointmentId;
+    if (apptId) {
+      setImmediate(() => dispatchPostVerificationComms(apptId, result).catch(() => {}));
+    }
   } catch (error) {
     return handleRouteError(res, error, 'Payment verification failed');
   }
@@ -321,13 +324,17 @@ router.post('/verify', verifyToken, async (req, res) => {
 
 router.post('/verify-by-order', verifyToken, async (req, res) => {
   try {
-    const { appointmentId } = req.body || {};
-    if (!appointmentId) {
-      return res.status(400).json({ success: false, message: 'appointmentId is required' });
+    const { appointmentId, orderId, razorpay_order_id } = req.body || {};
+    const lookupKey = appointmentId || orderId || razorpay_order_id;
+    if (!lookupKey) {
+      return res.status(400).json({ success: false, message: 'appointmentId or orderId is required' });
     }
-    const result = await razorpayService.reconcileAppointmentPayment(appointmentId, req.user);
-    await dispatchPostVerificationComms(appointmentId, result);
-    return res.json(result);
+    const result = await razorpayService.reconcileAppointmentPayment(lookupKey, req.user);
+    res.json(result);
+    const apptId = result?.appointment?._id || appointmentId;
+    if (apptId) {
+      setImmediate(() => dispatchPostVerificationComms(apptId, result).catch(() => {}));
+    }
   } catch (error) {
     return handleRouteError(res, error, 'Payment reconciliation failed');
   }
@@ -337,10 +344,27 @@ router.post('/:appointmentId/reconcile', verifyToken, async (req, res) => {
   try {
     const { appointmentId } = req.params;
     const result = await razorpayService.reconcileAppointmentPayment(appointmentId, req.user);
-    await dispatchPostVerificationComms(appointmentId, result);
-    return res.json(result);
+    res.json(result);
+    const apptId = result?.appointment?._id || appointmentId;
+    if (apptId) {
+      setImmediate(() => dispatchPostVerificationComms(apptId, result).catch(() => {}));
+    }
   } catch (error) {
     return handleRouteError(res, error, 'Payment reconciliation failed');
+  }
+});
+
+router.get('/investigate/:identifier', verifyToken, async (req, res) => {
+  try {
+    const checkGateway = req.query.checkGateway !== 'false';
+    const report = await razorpayService.investigatePaymentRecord(
+      req.params.identifier,
+      req.user,
+      { checkGateway }
+    );
+    return res.json(report);
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to investigate payment record');
   }
 });
 

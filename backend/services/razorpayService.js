@@ -811,9 +811,19 @@ class RazorpayService {
       }
 
       let transaction = await PaymentTransaction.findOne({
-        $or: [{ razorpayOrderId: razorpay_order_id }, { appointmentId }],
+        razorpayOrderId: razorpay_order_id,
         purpose: 'appointment',
-      }).sort({ createdAt: -1 });
+      });
+      if (!transaction) {
+        transaction = await PaymentTransaction.findOne({
+          appointmentId,
+          purpose: 'appointment',
+        }).sort({ createdAt: -1 });
+      }
+
+      if (transaction && transaction.appointmentId && String(transaction.appointmentId) !== String(appointment._id)) {
+        throw buildError('Order ID belongs to another appointment', 409, 'ORDER_MISMATCH');
+      }
 
       if (
         transaction &&
@@ -823,7 +833,11 @@ class RazorpayService {
         throw buildError('Order ID does not match appointment payment record', 409, 'ORDER_MISMATCH');
       }
 
-      if (appointment.razorpayOrderId && appointment.razorpayOrderId !== razorpay_order_id) {
+      if (
+        !transaction &&
+        appointment.razorpayOrderId &&
+        appointment.razorpayOrderId !== razorpay_order_id
+      ) {
         throw buildError('Order ID does not match appointment record', 409, 'ORDER_MISMATCH');
       }
 
@@ -882,9 +896,11 @@ class RazorpayService {
         throw buildError('Paid amount mismatch detected', 409, 'AMOUNT_MISMATCH');
       }
 
-      if (payment.status === 'authorized') {
-        if (transaction && canTransitionPaymentState(transaction.status, PAYMENT_STATES.AUTHORIZED)) {
-          transaction.status = PAYMENT_STATES.AUTHORIZED;
+      if (payment.status === 'authorized' || payment.status === 'created') {
+        const nextStatus =
+          payment.status === 'authorized' ? PAYMENT_STATES.AUTHORIZED : PAYMENT_STATES.PENDING;
+        if (transaction && canTransitionPaymentState(transaction.status, nextStatus)) {
+          transaction.status = nextStatus;
           transaction.razorpayPaymentId = payment.id;
           transaction.razorpaySignatureVerified = true;
           await transaction.save();
@@ -893,7 +909,7 @@ class RazorpayService {
           { _id: appointment._id, paymentStatus: { $ne: 'completed' } },
           {
             $set: {
-              canonicalPaymentStatus: PAYMENT_STATES.AUTHORIZED,
+              canonicalPaymentStatus: nextStatus,
               razorpayPaymentId: payment.id,
             },
           }
@@ -902,8 +918,9 @@ class RazorpayService {
           success: false,
           verified: false,
           pending: true,
-          canonicalStatus: PAYMENT_STATES.AUTHORIZED,
-          message: "We're confirming your payment. Please don't pay again.",
+          terminalFailure: false,
+          canonicalStatus: nextStatus,
+          message: "Payment Verification Pending. We're confirming your payment. Please don't pay again.",
         };
       }
 
@@ -911,7 +928,8 @@ class RazorpayService {
         throw buildError(
           `Payment is in status "${payment.status}" and cannot confirm booking`,
           409,
-          'PAYMENT_NOT_CAPTURED'
+          'PAYMENT_NOT_CAPTURED',
+          { terminalFailure: payment.status === 'failed' }
         );
       }
 
@@ -1210,15 +1228,32 @@ class RazorpayService {
     };
   }
 
-  async reconcileAppointmentPayment(appointmentId, requester = null) {
+  async reconcileAppointmentPayment(identifier, requester = null) {
     const cfg = getRuntimeConfig();
-    const appointment = await Appointment.findById(appointmentId)
-      .populate('userId', 'name email phone')
-      .populate('doctorId', 'name specialization consultationFee consultationSettings email')
-      .populate('clinicId', 'name address');
+    let appointmentId = null;
+    let initialTx = null;
+
+    if (/^[0-9a-fA-F]{24}$/.test(String(identifier))) {
+      appointmentId = identifier;
+    } else if (typeof identifier === 'string' && identifier.startsWith('order_')) {
+      initialTx = await PaymentTransaction.findOne({ razorpayOrderId: identifier });
+      if (initialTx?.appointmentId) {
+        appointmentId = initialTx.appointmentId;
+      } else {
+        const apptByOrder = await Appointment.findOne({ razorpayOrderId: identifier }).select('_id');
+        appointmentId = apptByOrder?._id || null;
+      }
+    }
+
+    const appointment = appointmentId
+      ? await Appointment.findById(appointmentId)
+          .populate('userId', 'name email phone')
+          .populate('doctorId', 'name specialization consultationFee consultationSettings email')
+          .populate('clinicId', 'name address')
+      : null;
 
     if (!appointment) {
-      throw buildError('Appointment not found', 404, 'APPOINTMENT_NOT_FOUND');
+      throw buildError('Appointment not found for reconciliation', 404, 'APPOINTMENT_NOT_FOUND');
     }
 
     if (
@@ -1229,22 +1264,27 @@ class RazorpayService {
       throw buildError('Access denied - you do not own this appointment', 403, 'FORBIDDEN');
     }
 
-    const tx = await PaymentTransaction.findOne({ appointmentId, purpose: 'appointment' }).sort({
-      createdAt: -1,
-    });
+    const transactions = await PaymentTransaction.find({
+      appointmentId: appointment._id,
+      purpose: 'appointment',
+    }).sort({ createdAt: -1 });
+    const latestTx = initialTx || transactions[0] || null;
 
     if (
       appointment.paymentStatus === 'completed' ||
-      (tx && TERMINAL_PAID_STATES.has(tx.status))
+      transactions.some((row) => TERMINAL_PAID_STATES.has(row.status))
     ) {
+      const paidTx = transactions.find((row) => TERMINAL_PAID_STATES.has(row.status)) || latestTx;
       return {
         success: true,
         verified: true,
-        canonicalStatus: tx?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.CAPTURED,
+        pending: false,
+        terminalFailure: false,
+        canonicalStatus: paidTx?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.CAPTURED,
         paymentStatus: appointment.paymentStatus,
         status: appointment.status,
         slotExpiredNeedsResolution: Boolean(
-          appointment.latePaymentNeedsResolution || tx?.slotExpiredDuringPayment
+          appointment.latePaymentNeedsResolution || paidTx?.slotExpiredDuringPayment
         ),
         appointment,
         paymentDetails: appointment.paymentDetails || null,
@@ -1252,74 +1292,264 @@ class RazorpayService {
     }
 
     const client = getReconciliationClient(cfg);
-    const orderId = tx?.razorpayOrderId || appointment.razorpayOrderId;
-    const linkId = tx?.razorpayPaymentLinkId || appointment.razorpayPaymentLinkId;
 
-    if (orderId) {
-      const paymentsResp = await client.orders.fetchPayments(orderId);
+    // Check EVERY stored order for this appointment (handles retry-order overwrite safely without creating a new order)
+    const candidateOrders = [];
+    const seenOrderIds = new Set();
+    for (const row of transactions) {
+      if (row.razorpayOrderId && !seenOrderIds.has(row.razorpayOrderId)) {
+        seenOrderIds.add(row.razorpayOrderId);
+        candidateOrders.push({ orderId: row.razorpayOrderId, tx: row });
+      }
+    }
+    if (appointment.razorpayOrderId && !seenOrderIds.has(appointment.razorpayOrderId)) {
+      seenOrderIds.add(appointment.razorpayOrderId);
+      candidateOrders.push({ orderId: appointment.razorpayOrderId, tx: latestTx });
+    }
+
+    let authorizedMatch = null;
+    let sawExplicitFailure = false;
+    let sawUnknownOrOpenOrder = false;
+
+    for (const candidate of candidateOrders) {
+      const paymentsResp = await client.orders.fetchPayments(candidate.orderId);
       const items = Array.isArray(paymentsResp?.items) ? paymentsResp.items : [];
       const capturedPayment = items.find((p) => p.status === 'captured');
       if (capturedPayment) {
         return this.settleCapturedAppointmentPayment({
-          transaction: tx,
+          transaction: candidate.tx,
           appointment,
           payment: capturedPayment,
-          channel: tx?.channel || 'native_sdk',
+          channel: candidate.tx?.channel || 'native_sdk',
           client,
         });
       }
 
       const authorizedPayment = items.find((p) => p.status === 'authorized');
       if (authorizedPayment) {
-        if (tx && canTransitionPaymentState(tx.status, PAYMENT_STATES.AUTHORIZED)) {
-          tx.status = PAYMENT_STATES.AUTHORIZED;
-          tx.razorpayPaymentId = authorizedPayment.id;
-          await tx.save();
-        }
-        return {
-          success: false,
-          verified: false,
-          pending: true,
-          canonicalStatus: PAYMENT_STATES.AUTHORIZED,
-          paymentStatus: 'pending',
-          message: "We're confirming your payment. Please don't pay again.",
-        };
+        authorizedMatch = { authorizedPayment, tx: candidate.tx };
+      } else if (items.length > 0 && items.every((p) => p.status === 'failed')) {
+        sawExplicitFailure = true;
+      } else {
+        sawUnknownOrOpenOrder = true;
       }
     }
 
-    if (linkId && client.paymentLink?.fetch) {
-      const link = await client.paymentLink.fetch(linkId);
-      if (
-        link?.status === 'paid' &&
-        link.reference_id === String(tx?._id) &&
-        Number(link.amount_paid) === Number(tx?.amountInPaise) &&
-        String(link.currency || '').toUpperCase() === this.currency
-      ) {
-        const paymentObj = {
-          id: link.payments?.[0]?.payment_id || `plink_${link.id}`,
-          order_id: orderId || null,
-          amount: Number(link.amount_paid),
-          currency: link.currency,
-          method: 'payment_link',
-          status: 'captured',
-        };
-        return this.settleCapturedAppointmentPayment({
-          transaction: tx,
-          appointment,
-          payment: paymentObj,
-          channel: 'payment_link',
-          client,
-        });
+    if (authorizedMatch) {
+      const { authorizedPayment, tx: authTx } = authorizedMatch;
+      if (authTx && canTransitionPaymentState(authTx.status, PAYMENT_STATES.AUTHORIZED)) {
+        authTx.status = PAYMENT_STATES.AUTHORIZED;
+        authTx.razorpayPaymentId = authorizedPayment.id;
+        await authTx.save();
+      }
+      return {
+        success: false,
+        verified: false,
+        pending: true,
+        terminalFailure: false,
+        canonicalStatus: PAYMENT_STATES.AUTHORIZED,
+        paymentStatus: 'pending',
+        message: "Payment Verification Pending. We're confirming your payment. Please don't pay again.",
+      };
+    }
+
+    const candidateLinks = [];
+    const seenLinkIds = new Set();
+    for (const row of transactions) {
+      if (row.razorpayPaymentLinkId && !seenLinkIds.has(row.razorpayPaymentLinkId)) {
+        seenLinkIds.add(row.razorpayPaymentLinkId);
+        candidateLinks.push({ linkId: row.razorpayPaymentLinkId, tx: row });
+      }
+    }
+    if (appointment.razorpayPaymentLinkId && !seenLinkIds.has(appointment.razorpayPaymentLinkId)) {
+      seenLinkIds.add(appointment.razorpayPaymentLinkId);
+      candidateLinks.push({ linkId: appointment.razorpayPaymentLinkId, tx: latestTx });
+    }
+
+    if (client.paymentLink?.fetch) {
+      for (const candidateLink of candidateLinks) {
+        const link = await client.paymentLink.fetch(candidateLink.linkId);
+        if (
+          link?.status === 'paid' &&
+          link.reference_id === String(candidateLink.tx?._id) &&
+          Number(link.amount_paid) === Number(candidateLink.tx?.amountInPaise) &&
+          String(link.currency || '').toUpperCase() === this.currency
+        ) {
+          const paymentObj = {
+            id: link.payments?.[0]?.payment_id || `plink_${link.id}`,
+            order_id: candidateLink.tx?.razorpayOrderId || appointment.razorpayOrderId || null,
+            amount: Number(link.amount_paid),
+            currency: link.currency,
+            method: 'payment_link',
+            status: 'captured',
+          };
+          return this.settleCapturedAppointmentPayment({
+            transaction: candidateLink.tx,
+            appointment,
+            payment: paymentObj,
+            channel: 'payment_link',
+            client,
+          });
+        }
+        if (['expired', 'cancelled'].includes(link?.status)) {
+          sawExplicitFailure = true;
+        } else {
+          sawUnknownOrOpenOrder = true;
+        }
+      }
+    }
+
+    const terminalFailure = sawExplicitFailure && !sawUnknownOrOpenOrder;
+    return {
+      success: false,
+      verified: false,
+      pending: !terminalFailure,
+      terminalFailure,
+      canonicalStatus: terminalFailure
+        ? PAYMENT_STATES.FAILED
+        : latestTx?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.PENDING,
+      paymentStatus: appointment.paymentStatus,
+      status: appointment.status,
+      message: terminalFailure
+        ? 'Gateway reported this payment attempt as failed or cancelled.'
+        : "Payment Verification Pending. We're confirming your payment. Please don't pay again.",
+    };
+  }
+
+  async investigatePaymentRecord(identifier, requester = null, { checkGateway = true } = {}) {
+    const cleanId = String(identifier || '').trim();
+    if (!cleanId) {
+      throw buildError('Payment identifier is required', 400, 'INVALID_IDENTIFIER');
+    }
+
+    const isPrivileged = ['admin', 'superadmin', 'receptionist'].includes(requester?.role);
+    const orQuery = [
+      { razorpayOrderId: cleanId },
+      { razorpayPaymentId: cleanId },
+      { razorpayPaymentLinkId: cleanId },
+    ];
+    if (/^[0-9a-fA-F]{24}$/.test(cleanId)) {
+      orQuery.push({ _id: cleanId }, { appointmentId: cleanId });
+    }
+
+    const transactions = await PaymentTransaction.find({ $or: orQuery }).sort({ createdAt: -1 }).lean();
+    let appointment = null;
+    if (transactions[0]?.appointmentId) {
+      appointment = await Appointment.findById(transactions[0].appointmentId)
+        .select('userId doctorId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId razorpayPaymentLinkId payment paymentDetails latePaymentNeedsResolution')
+        .lean();
+    } else if (/^[0-9a-fA-F]{24}$/.test(cleanId)) {
+      appointment = await Appointment.findById(cleanId)
+        .select('userId doctorId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId razorpayPaymentLinkId payment paymentDetails latePaymentNeedsResolution')
+        .lean();
+    } else {
+      appointment = await Appointment.findOne({
+        $or: [
+          { razorpayOrderId: cleanId },
+          { razorpayPaymentId: cleanId },
+          { razorpayPaymentLinkId: cleanId },
+        ],
+      })
+        .select('userId doctorId clinicId date time status paymentStatus canonicalPaymentStatus queueNumber tokenNumber razorpayOrderId razorpayPaymentId razorpayPaymentLinkId payment paymentDetails latePaymentNeedsResolution')
+        .lean();
+    }
+
+    const PatientCheckoutModel = mongoose.models.PatientCheckout;
+    const checkout = PatientCheckoutModel
+      ? await PatientCheckoutModel.findOne({
+          $or: [
+            ...(mongoose.Types.ObjectId.isValid(cleanId) ? [{ _id: cleanId }] : []),
+            { linkId: cleanId },
+          ],
+        }).lean()
+      : null;
+
+    if (!transactions.length && !appointment && !checkout) {
+      throw buildError('No matching payment or booking record found', 404, 'PAYMENT_RECORD_NOT_FOUND');
+    }
+
+    const ownerId =
+      appointment?.userId || transactions[0]?.userId || checkout?.userId || null;
+    if (!isPrivileged && (!requester || String(ownerId) !== String(requester.id || requester.userId))) {
+      throw buildError('Access denied', 403, 'FORBIDDEN');
+    }
+
+    const relatedOrders = Array.from(
+      new Set([
+        ...(cleanId.startsWith('order_') ? [cleanId] : []),
+        ...transactions.map((t) => t.razorpayOrderId).filter(Boolean),
+        ...(appointment?.razorpayOrderId ? [appointment.razorpayOrderId] : []),
+      ])
+    );
+
+    const webhookEvents = await WebhookEvent.find({
+      $or: [
+        { entityId: cleanId },
+        { paymentId: cleanId },
+        ...(relatedOrders.length ? [{ orderId: { $in: relatedOrders } }] : []),
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    const gatewaySnapshot = { orders: [], payment: null, errors: [] };
+    if (checkGateway) {
+      try {
+        const client = getReconciliationClient(getRuntimeConfig());
+        for (const oid of relatedOrders) {
+          try {
+            const [orderInfo, orderPayments] = await Promise.all([
+              client.orders.fetch(oid).catch(() => null),
+              client.orders.fetchPayments(oid).catch(() => ({ items: [] })),
+            ]);
+            gatewaySnapshot.orders.push({
+              orderId: oid,
+              status: orderInfo?.status || null,
+              amount: orderInfo?.amount ?? null,
+              amountPaid: orderInfo?.amount_paid ?? null,
+              payments: (orderPayments?.items || []).map((p) => ({
+                id: p.id,
+                status: p.status,
+                amount: p.amount,
+                currency: p.currency,
+                method: p.method,
+                errorCode: p.error_code || null,
+                errorDescription: p.error_description || null,
+              })),
+            });
+          } catch (err) {
+            gatewaySnapshot.errors.push(`order ${oid}: ${err.message}`);
+          }
+        }
+        if (cleanId.startsWith('pay_') && client.payments?.fetch) {
+          const payInfo = await client.payments.fetch(cleanId).catch(() => null);
+          if (payInfo) {
+            gatewaySnapshot.payment = {
+              id: payInfo.id,
+              orderId: payInfo.order_id,
+              status: payInfo.status,
+              amount: payInfo.amount,
+              currency: payInfo.currency,
+              method: payInfo.method,
+            };
+          }
+        }
+      } catch (err) {
+        gatewaySnapshot.errors.push(err.message);
       }
     }
 
     return {
-      success: false,
-      verified: false,
-      canonicalStatus: tx?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.PENDING,
-      paymentStatus: appointment.paymentStatus,
-      status: appointment.status,
-      message: "We're confirming your payment. Please don't pay again.",
+      success: true,
+      readOnly: true,
+      identifier: cleanId,
+      appointment,
+      transactions,
+      checkout,
+      webhookEvents,
+      gatewaySnapshot,
+      canReconcileAppointment: Boolean(appointment?._id),
     };
   }
 
