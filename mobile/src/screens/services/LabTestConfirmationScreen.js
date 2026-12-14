@@ -1,101 +1,133 @@
-import { palette } from '../../theme/palette';
-
-
-// Based on requirements from ticket #334
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text, StyleSheet, ScrollView, StatusBar } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
-import { typography, spacing, borderRadius } from '../../theme/typography';
+import { PaymentActionButton, getPaymentTokens, formatINR } from '../../components/payment';
 
-const LabTestConfirmationScreen = ({ navigation, route })=>{
-  const { cart = [], total = 0, paymentMethod = 'razorpay' } = route.params || {};
-  const { colors } = useTheme();
-  const styles = React.useMemo(() => makeStyles(colors), [colors]);
-
-
-  const bookingId = route.params?.bookingId;
+const LabTestConfirmationScreen = ({ navigation, route }) => {
+  const { cart = [], total = 0, paymentMethod = 'razorpay', bookingId } = route.params || {};
+  const { isDarkMode } = useTheme();
+  const t = getPaymentTokens(isDarkMode);
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle={colors.statusBar} backgroundColor={colors.background} />
+    <View style={[styles.container, { backgroundColor: t.background }]}>
+      <StatusBar
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor={t.background}
+      />
 
-      <LinearGradient colors={[palette.positive, '#059669']} style={styles.topBanner}>
-        <Text style={styles.checkIcon}>✅</Text>
-        <Text style={styles.successTitle}>Booking Confirmed!</Text>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, 20) + 16,
+            paddingBottom: Math.max(insets.bottom, 24) + 16,
+          },
+        ]}
+      >
+        <View style={styles.hero}>
+          <View style={[styles.iconCircle, { backgroundColor: t.successBg }]}>
+            <Ionicons name="checkmark-circle" size={48} color={t.success} />
+          </View>
+          <Text style={[styles.title, { color: t.heading }]}>Lab Booking Confirmed</Text>
+          <Text style={[styles.subtitle, { color: t.secondaryText }]}>
+            Your home collection test request has been registered cleanly.
+          </Text>
+        </View>
 
-        <Text style={styles.successSub}>Your lab test request has been received</Text>
-      </LinearGradient>
-
-      <View style={styles.content}>
-        <View style={[styles.card, {  backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
+        <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>
           <View style={styles.row}>
-            <Text style={[styles.label, {  color: colors.textSecondary }]}>Booking ID</Text>
-           <Text style={[styles.value, { color: colors.textPrimary }]}>{bookingId}</Text>
-          </View>
-          <View style={[styles.row, {  borderTopWidth: 1, borderTopColor: colors.divider }]}>
-            <Text style={[styles.label, {  color: colors.textSecondary }]}>Tests Booked</Text>
-           <Text style={[styles.value, { color: colors.textPrimary }]}>{cart.length}</Text>
-          </View>
-          <View style={[styles.row, {  borderTopWidth: 1, borderTopColor: colors.divider }]}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Amount Paid</Text>
-            <Text style={[styles.value, { color: colors.primary, fontWeight: '700' }]}>
-              {paymentMethod === 'cod' ? 'Pay at collection' : `₹${total}`}
+            <Text style={[styles.label, { color: t.secondaryText }]}>Booking ID</Text>
+            <Text style={[styles.value, { color: t.heading }]} numberOfLines={1}>
+              {bookingId || '-'}
             </Text>
           </View>
-          <View style={[styles.row, {  borderTopWidth: 1, borderTopColor: colors.divider }]}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Collection</Text>
-            <Text style={[styles.value, { color: colors.success }]}>Free Home Pickup</Text>
-         </View>
+          <View style={[styles.row, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <Text style={[styles.label, { color: t.secondaryText }]}>Tests Selected</Text>
+            <Text style={[styles.value, { color: t.heading }]}>{cart.length}</Text>
+          </View>
+          <View style={[styles.row, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <Text style={[styles.label, { color: t.secondaryText }]}>Payment</Text>
+            <Text style={[styles.value, { color: t.success }]}>
+              {paymentMethod === 'cod'
+                ? `Pay at collection (${formatINR(total)})`
+                : formatINR(total)}
+            </Text>
+          </View>
+          <View style={[styles.row, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <Text style={[styles.label, { color: t.secondaryText }]}>Sample Collection</Text>
+            <Text style={[styles.value, { color: t.primary }]}>Free Home Pickup</Text>
+          </View>
         </View>
 
-        <View style={[styles.infoBox, {  backgroundColor: `${colors.info}15`, borderColor: `${colors.info}30` }]}>
-         <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-            Keep your booking ID for collection and report enquiries.
-         </Text>
+        <View style={[styles.infoBox, { backgroundColor: t.primaryTint, borderColor: t.border }]}>
+          <Ionicons name="information-circle-outline" size={20} color={t.primary} />
+          <Text style={[styles.infoText, { color: t.heading }]}>
+            Keep your Booking ID ready for technician verification and lab report updates.
+          </Text>
         </View>
 
-        <TouchableOpacity
-          style={styles.homeBtn}
-          onPress={() => navigation.navigate('Main')}
-          activeOpacity={0.85}
-        >
-         <LinearGradient colors={colors.gradientPrimary} style={styles.homeBtnGradient}>
-            <Text style={styles.homeBtnText}>Back to Home</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.viewBtn, { borderColor: colors.primary }]}
-          onPress={() => navigation.navigate('Records')}
-          activeOpacity={0.85}
-        >
-          <Text style={[styles.viewBtnText, { color: colors.primary }]}>View My Reports</Text>
-        </TouchableOpacity>
-     </View>
-   </View>
+        <View style={styles.actions}>
+          <PaymentActionButton
+            label="View My Reports"
+            iconName="document-text-outline"
+            onPress={() => navigation.navigate('Records')}
+          />
+          <PaymentActionButton
+            label="Return to Home"
+            variant="secondary"
+            iconName="home-outline"
+            onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })}
+          />
+        </View>
+      </ScrollView>
+    </View>
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({
-  container: {  flex: 1, backgroundColor: colors.background },
-
-  topBanner: {  paddingTop: 80, paddingBottom: spacing.xxl, alignItems: 'center' },
-  checkIcon: {  fontSize: 64, marginBottom: spacing.md },
-  successTitle: { ...typography.headlineLarge, color: '#fff', fontWeight: '700' },
-  successSub: { ...typography.bodyLarge, color: 'rgba(255,255,255,0.85)', marginTop: spacing.xs },
-  content: { flex: 1, padding: spacing.xl },
-  card: {  borderRadius: borderRadius.xl, borderWidth: 1, marginBottom: spacing.xl },
-  row: {  flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.lg },
-  label: { ...typography.bodyMedium },
-  value: { ...typography.bodyMedium, fontWeight: '600' },
-  infoBox: {  borderRadius: borderRadius.lg, borderWidth: 1, padding: spacing.lg, marginBottom: spacing.xl },
-  infoText: { ...typography.bodyMedium, lineHeight: 22 },
-  homeBtn: {  borderRadius: borderRadius.lg, overflow: 'hidden', marginBottom: spacing.md },
-  homeBtnGradient: {  paddingVertical: spacing.lg, alignItems: 'center' },
-  homeBtnText: { ...typography.button, color: '#fff', fontWeight: '700' },
-  viewBtn: {  borderRadius: borderRadius.lg, borderWidth: 2, paddingVertical: spacing.md, alignItems: 'center' },
-  viewBtnText: { ...typography.button, fontWeight: '600' },
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  content: { paddingHorizontal: 16 },
+  hero: { alignItems: 'center', marginBottom: 24 },
+  iconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  title: { fontSize: 22, fontWeight: '700', marginBottom: 6 },
+  subtitle: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 14,
+    gap: 12,
+  },
+  label: { fontSize: 14 },
+  value: { fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  infoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 24,
+  },
+  infoText: { flex: 1, fontSize: 13, lineHeight: 19 },
+  actions: { gap: 12 },
 });
 
 export default LabTestConfirmationScreen;

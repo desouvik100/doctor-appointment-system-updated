@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { useUser } from '../context/UserContext';
+import { useUser, isPatientProfileIncomplete } from '../context/UserContext';
 import BottomTabNavigator from './BottomTabNavigator';
 import DoctorTabNavigator from './DoctorTabNavigator';
 import StaffTabNavigator from './StaffTabNavigator';
 import AdminTabNavigator from './AdminTabNavigator';
+import CompleteProfileScreen from '../screens/auth/CompleteProfileScreen';
 import { resetToRoute } from './navigationRef';
 
 const RoleBasedNavigator = () => {
@@ -35,6 +36,9 @@ const RoleBasedNavigator = () => {
     case 'patient':
     case 'user':
     case 'customer':
+      if (isPatientProfileIncomplete(user)) {
+        return <CompleteProfileScreen />;
+      }
       return <BottomTabNavigator />;
 
     default:

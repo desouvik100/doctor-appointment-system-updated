@@ -1,11 +1,4 @@
-import { Feather } from '@expo/vector-icons';
-import PendingPayments from '../../components/common/PendingPayments';
-import { Linking } from 'react-native';
-import apiClient from '../../services/api/apiClient';
-
-
-// Working on this module - WIP
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -18,70 +11,67 @@ import {
   Alert,
   TextInput,
   Modal,
-  Animated,
+  Linking,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
-import { typography, spacing, borderRadius } from '../../theme/typography';
-import { useUser } from '../../context/UserContext';
+import apiClient from '../../services/api/apiClient';
 import { getBalance, getTransactions } from '../../services/api/walletService';
-import { fadeIn, slideUp, stagger, bounce } from '../../utils/animations';
+import { getPaymentConfig } from '../../services/paymentService';
+import PendingPayments from '../../components/common/PendingPayments';
 import { EmptyState } from '../../components/common';
+import {
+  TransactionHistoryCard,
+  PaymentActionButton,
+  getPaymentTokens,
+  formatINR,
+} from '../../components/payment';
+
+const QUICK_AMOUNTS = [100, 200, 500, 1000, 2000];
 
 const WalletScreen = ({ navigation, route }) => {
-  const { colors, isDarkMode } = useTheme();
-  const styles = React.useMemo(() => makeStyles(colors), [colors]);
-  const { user } = useUser();
+  const { isDarkMode } = useTheme();
+  const t = getPaymentTokens(isDarkMode);
+  const insets = useSafeAreaInsets();
+
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [liveTopupAllowed, setLiveTopupAllowed] = useState(true);
   const [addMoneyVisible, setAddMoneyVisible] = useState(route?.params?.action === 'addMoney');
   const [addAmount, setAddAmount] = useState('');
   const [adding, setAdding] = useState(false);
+  const [revision, setRevision] = useState(0);
 
-  let quickAmounts = [100, 200, 500, 1000, 2000];
-  const balanceOpacity = useRef(new Animated.Value(0)).current;
-  const balanceScale = useRef(new Animated.Value(0.8)).current;
-  const statsAnimations = useRef([
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-  ]).current;
-  const txnAnimations = useRef([]).current;
+  const attempt = useRef({});
+  const paying = useRef(false);
 
   const fetchWallet = useCallback(async () => {
     try {
-      const [balRes, txnRes] = await Promise.all([
+      const [balRes, txnRes, cfg] = await Promise.all([
         getBalance(),
-       getTransactions(),
+        getTransactions(),
+        getPaymentConfig(),
       ]);
-      setBalance(balRes?.balance || 0);
-      setTransactions(txnRes?.transactions || []);
-
-      Animated.parallel([
-        fadeIn(balanceOpacity, 400),
-        Animated.spring(balanceScale, {
-         toValue: 1,
-          tension: 50,
-          friction: 7,
-          useNativeDriver: true,
-        }),
-     ]).start();
-
-      stagger(statsAnimations, fadeIn, 100).start();
-
+      setBalance(Number(balRes?.balance || 0));
+      setTransactions(Array.isArray(txnRes?.transactions) ? txnRes.transactions : []);
+      if (cfg.liveMode && !cfg.enableLiveWalletTopup) {
+        setLiveTopupAllowed(false);
+      } else {
+        setLiveTopupAllowed(true);
+      }
     } catch {
-      setBalance(null);
-      balanceOpacity.setValue(1);
+      // Keep prior view cleanly
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
-
-
 
   useFocusEffect(
     useCallback(() => {
@@ -89,230 +79,367 @@ const WalletScreen = ({ navigation, route }) => {
     }, [fetchWallet])
   );
 
-  const attempt = React.useRef({});
-  const [revision, setRevision] = useState(0);
-  const paying = useRef(false);
   const handleAddMoney = async () => {
     if (paying.current) return;
+    if (!liveTopupAllowed) {
+      Alert.alert(
+        'Wallet Top-Up Restricted',
+        'Live wallet funding will be enabled once merchant wallet eligibility is verified.'
+      );
+      return;
+    }
+
     const amountPaise = Math.round(Number(addAmount) * 100);
-    if (!/^\d+(\.\d{1,2})?$/.test(addAmount.trim()) || amountPaise < 1000 || amountPaise > 5000000)
-      return Alert.alert('Invalid amount', 'Enter ₹10 to ₹50,000 with up to two decimal places.');
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(addAmount.trim()) ||
+      amountPaise < 1000 ||
+      amountPaise > 5000000
+    ) {
+      Alert.alert('Invalid Amount', 'Enter ₹10 to ₹50,000 with up to two decimal places.');
+      return;
+    }
+
     paying.current = true;
     setAdding(true);
     try {
       const payload = { purpose: 'wallet', method: 'razorpay', amountPaise };
       const key = JSON.stringify(payload);
-      if (attempt.current.key !== key) attempt.current = { key, id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) };
-      const { data } = await apiClient.post('/patient-checkout', { ...payload, requestId: attempt.current.id });
-      setRevision(value => value + 1);
+      if (attempt.current.key !== key) {
+        attempt.current = {
+          key,
+          id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+        };
+      }
+      const { data } = await apiClient.post('/patient-checkout', {
+        ...payload,
+        requestId: attempt.current.id,
+      });
+      setRevision((v) => v + 1);
       setAddMoneyVisible(false);
-      await Linking.openURL(data.url);
-    } catch (error) { Alert.alert('Wallet top-up', error.message); }
-    finally { paying.current = false; setAdding(false); }
+      if (data.url) {
+        await Linking.openURL(data.url);
+      }
+    } catch (error) {
+      Alert.alert(
+        'Wallet Top-up',
+        error?.response?.data?.message || error?.message || 'Unable to start wallet top-up.'
+      );
+    } finally {
+      paying.current = false;
+      setAdding(false);
+    }
   };
-
-  const formatDate = (d) => {
-    const date = new Date(d);
-    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
-
-
 
   if (loading) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={[styles.container, styles.center, { backgroundColor: t.background }]}>
+        <ActivityIndicator size="large" color={t.primary} />
       </View>
     );
   }
 
+  const totalCredits = transactions
+    .filter((tx) => tx.type === 'credit')
+    .reduce((sum, tx) => sum + Math.abs(Number(tx.amount || 0)), 0);
+  const totalDebits = transactions
+    .filter((tx) => tx.type !== 'credit')
+    .reduce((sum, tx) => sum + Math.abs(Number(tx.amount || 0)), 0);
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle={colors.statusBar} backgroundColor={colors.background} />
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Feather name="arrow-left" size={20} color={colors.textPrimary} />
+    <View style={[styles.container, { backgroundColor: t.background }]}>
+      <StatusBar
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor={t.background}
+      />
+
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: t.card,
+            borderBottomColor: t.border,
+            paddingTop: Math.max(insets.top, 16) + 6,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: t.cardAlt, borderColor: t.border }]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+        >
+          <Ionicons name="arrow-back" size={20} color={t.heading} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Health Wallet</Text>
-        <View style={{ width: 44 }} />
+        <Text style={[styles.headerTitle, { color: t.heading }]}>Health Wallet</Text>
+        <View style={{ width: 48 }} />
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 24) + 32 },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => { setRefreshing(true); fetchWallet(); }}
-            colors={[colors.primary]}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchWallet();
+            }}
+            tintColor={t.primary}
           />
-       }
+        }
       >
-        <PendingPayments purpose="wallet" revision={revision} onConfirmed={() => { attempt.current = {}; fetchWallet(); }} />
-        <Animated.View style={{ opacity: balanceOpacity, transform: [{ scale: balanceScale }] }}>
-          <LinearGradient colors={colors.gradientPrimary} style={styles.balanceCard}>
-           <Text style={styles.balanceLabel}>Available Balance</Text>
-            <Text style={styles.balanceAmount}>{balance == null ? 'Balance unavailable' : '₹' + balance.toLocaleString('en-IN')}</Text>
-            <Text style={styles.balanceSubtext}>Use for appointments, lab tests & more</Text>
-            <TouchableOpacity style={styles.addMoneyBtn} onPress={() => setAddMoneyVisible(true)}>
-              <Text style={styles.addMoneyBtnText}>+ Add Money</Text>
-            </TouchableOpacity>
-          </LinearGradient>
-        </Animated.View>
+        <View style={[styles.balanceCard, { backgroundColor: t.primary }]}>
+          <Text style={styles.balanceLabel}>Available Balance</Text>
+          <Text style={styles.balanceAmount}>{formatINR(balance)}</Text>
+          <Text style={styles.balanceSubtext}>
+            Usable on doctor consultations and lab tests
+          </Text>
+          <TouchableOpacity
+            style={[styles.addMoneyBtn, !liveTopupAllowed && { opacity: 0.7 }]}
+            onPress={() => {
+              if (!liveTopupAllowed) {
+                Alert.alert(
+                  'Live Wallet Funding Unavailable',
+                  'Refund credits and existing balance remain active. New live wallet top-ups await merchant eligibility approval.'
+                );
+                return;
+              }
+              setAddMoneyVisible(true);
+            }}
+            accessibilityRole="button"
+          >
+            <Ionicons name="add-circle-outline" size={18} color={t.primary} />
+            <Text style={[styles.addMoneyBtnText, { color: t.primary }]}>Add Money</Text>
+          </TouchableOpacity>
+        </View>
+
+        <PendingPayments purpose="wallet" revision={revision} onConfirmed={fetchWallet} />
+
         <View style={styles.statsRow}>
-          {[
-            { icon: '💸', value: transactions.filter(t => t.type === 'debit').reduce((s, t) => s + Number(t.amount), 0), label: 'Recent debits' },
-            { icon: '💰', value: transactions.filter(t => t.type === 'credit').reduce((s, t) => s + Number(t.amount), 0), label: 'Recent credits' },
-            { icon: '🎁', value: transactions.filter(t => t.type === 'credit' && t.description?.toLowerCase().includes('cashback')).reduce((s, t) => s + Number(t.amount), 0), label: 'Cashback' },
-          ].map((stat, index) => (
-            <Animated.View
-              key={index}
-              style={[
-                styles.statCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.surfaceBorder,
-                  borderWidth: isDarkMode ? 1 : 0,
-                  opacity: statsAnimations[index],
-                  transform: [{
-                    translateY: statsAnimations[index].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [20, 0],
-                    }),
-                  }],
-               }
-              ]}
-            >
-              <Text style={styles.statIcon}>{stat.icon}</Text>
-              <Text style={[styles.statValue, { color: colors.textPrimary }]}>
-                ₹{stat.value.toLocaleString('en-IN')}
-              </Text>
-              <Text style={[styles.statLabel, { color: colors.textMuted }]}>{stat.label}</Text>
-            </Animated.View>
-          ))}
+          <View style={[styles.statCard, { backgroundColor: t.card, borderColor: t.border }]}>
+            <Ionicons name="arrow-down-circle-outline" size={22} color={t.success} />
+            <Text style={[styles.statValue, { color: t.heading }]}>{formatINR(totalCredits)}</Text>
+            <Text style={[styles.statLabel, { color: t.secondaryText }]}>Credited</Text>
+          </View>
+          <View style={[styles.statCard, { backgroundColor: t.card, borderColor: t.border }]}>
+            <Ionicons name="arrow-up-circle-outline" size={22} color={t.primary} />
+            <Text style={[styles.statValue, { color: t.heading }]}>{formatINR(totalDebits)}</Text>
+            <Text style={[styles.statLabel, { color: t.secondaryText }]}>Spent</Text>
+          </View>
         </View>
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Transaction History</Text>
-          {transactions.length === 0 ? (
-            <EmptyState
-              icon="💳"
-              title="No transactions yet"
-              message="Add money to get started"
-              actionLabel="Add Money"
-              onAction={() => setAddMoneyVisible(true)}
-              colors={colors}
+
+        <Text style={[styles.sectionTitle, { color: t.heading }]}>Wallet Ledger</Text>
+
+        {transactions.length === 0 ? (
+          <EmptyState
+            icon="wallet-outline"
+            title="No wallet transactions yet"
+            message="Refund credits and wallet payments will appear here."
+          />
+        ) : (
+          transactions.map((txn, idx) => (
+            <TransactionHistoryCard
+              key={txn._id || `${txn.createdAt}-${idx}`}
+              description={txn.description}
+              dateLabel={
+                txn.createdAt
+                  ? new Date(txn.createdAt).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })
+                  : ''
+              }
+              amount={txn.amount}
+              type={txn.type}
             />
-          ) : (
-            transactions.map((txn) => (
-              <View key={txn._id} style={[styles.txnCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder, borderWidth: isDarkMode ? 1 : 0 }]}>
-                <View style={[styles.txnIconWrap, { backgroundColor: txn.type === 'credit' ? `${colors.success}20` : `${colors.error}20` }]}>
-                  <Text style={styles.txnIcon}>{txn.type === 'credit' ? '↓' : '↑'}</Text>
-               </View>
-                <View style={styles.txnInfo}>
-                  <Text style={[styles.txnDesc, { color: colors.textPrimary }]}>{txn.description}</Text>
-                  <Text style={[styles.txnDate, { color: colors.textMuted }]}>{formatDate(txn.date)}</Text>
-                </View>
-                <Text style={[styles.txnAmount, { color: txn.type === 'credit' ? colors.success : colors.error }]}>
-                  {txn.type === 'credit' ? '+' : '-'}₹{Number(txn.amount).toLocaleString('en-IN')}
-                </Text>
-              </View>
-            ))
-          )}
-        </View>
+          ))
+        )}
       </ScrollView>
-      <Modal visible={addMoneyVisible} transparent animationType="slide" onRequestClose={() => setAddMoneyVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.backgroundCard }]}>
-            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Add Money</Text>
-            <Text style={[styles.modalSubtitle, { color: colors.textMuted }]}>Enter amount to add to your wallet</Text>
 
-            <View style={[styles.amountInput, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder, borderWidth: isDarkMode ? 1 : 0 }]}>
-              <Text style={[styles.rupeeSign, { color: colors.textPrimary }]}>₹</Text>
+      <Modal
+        visible={addMoneyVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAddMoneyVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: t.card, paddingBottom: Math.max(insets.bottom, 20) },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: t.heading }]}>Add Money to Wallet</Text>
+              <TouchableOpacity
+                onPress={() => setAddMoneyVisible(false)}
+                style={styles.modalClose}
+                accessibilityRole="button"
+              >
+                <Ionicons name="close" size={22} color={t.heading} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.modalSubtitle, { color: t.secondaryText }]}>
+              Enter an amount between ₹10 and ₹50,000
+            </Text>
+
+            <View
+              style={[styles.amountInput, { backgroundColor: t.cardAlt, borderColor: t.border }]}
+            >
+              <Text style={[styles.rupeeSign, { color: t.heading }]}>₹</Text>
               <TextInput
-                style={[styles.amountField, { color: colors.textPrimary }]}
+                style={[styles.amountField, { color: t.heading }]}
                 placeholder="0"
-                placeholderTextColor={colors.textMuted}
-
-                keyboardType="numeric"
+                placeholderTextColor={t.secondaryText}
+                keyboardType="decimal-pad"
                 value={addAmount}
                 onChangeText={setAddAmount}
               />
             </View>
 
             <View style={styles.quickAmounts}>
-              {quickAmounts.map(amt => (
-                <TouchableOpacity
-                  key={amt}
-                 style={[styles.quickAmtBtn, { backgroundColor: colors.surface, borderColor: addAmount === String(amt) ? colors.primary : colors.surfaceBorder, borderWidth: addAmount === String(amt) ? 1.5 : (isDarkMode ? 1 : 0) }]}
-                  onPress={() => setAddAmount(String(amt))}
-                >
-                  <Text style={[styles.quickAmtText, { color: addAmount === String(amt) ? colors.primary : colors.textSecondary }]}>₹{amt}</Text>
-                </TouchableOpacity>
-              ))}
+              {QUICK_AMOUNTS.map((amt) => {
+                const active = addAmount === String(amt);
+                return (
+                  <TouchableOpacity
+                    key={amt}
+                    style={[
+                      styles.quickAmtBtn,
+                      {
+                        backgroundColor: active ? t.primaryTint : t.cardAlt,
+                        borderColor: active ? t.primary : t.border,
+                      },
+                    ]}
+                    onPress={() => setAddAmount(String(amt))}
+                  >
+                    <Text
+                      style={[
+                        styles.quickAmtText,
+                        { color: active ? t.primary : t.heading },
+                      ]}
+                    >
+                      ₹{amt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            <TouchableOpacity style={styles.proceedBtn} onPress={handleAddMoney} disabled={adding}>
-              <LinearGradient colors={colors.gradientPrimary} style={styles.proceedBtnGradient}>
-                {adding
-                 ? <ActivityIndicator color="#fff" />
-                  : <Text style={styles.proceedBtnText}>Proceed to Pay</Text>
-                }
-              </LinearGradient>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setAddMoneyVisible(false)} disabled={adding}>
-              <Text style={[styles.cancelBtnText, { color: colors.textMuted }]}>Cancel</Text>
-           </TouchableOpacity>
+            <PaymentActionButton
+              label="Proceed to Razorpay"
+              iconName="lock-closed-outline"
+              loading={adding}
+              onPress={handleAddMoney}
+            />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg },
-  backBtn: { width: 44, height: 44, borderRadius: borderRadius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.surfaceBorder },
-  backIcon: { fontSize: 20, color: colors.textPrimary },
-  headerTitle: { ...typography.headlineMedium, color: colors.textPrimary },
-  scrollContent: { paddingBottom: 100 },
-  balanceCard: { marginHorizontal: spacing.xl, borderRadius: borderRadius.xl, padding: spacing.xxl, marginBottom: spacing.xl, alignItems: 'center' },
-  balanceLabel: { ...typography.labelMedium, color: 'rgba(255,255,255,0.8)', marginBottom: spacing.sm },
-  balanceAmount: { fontSize: 48, fontWeight: '700', color: '#fff', marginBottom: spacing.sm },
-  balanceSubtext: { ...typography.bodySmall, color: 'rgba(255,255,255,0.7)', marginBottom: spacing.xl, textAlign: 'center' },
-  addMoneyBtn: { backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: spacing.xxl, paddingVertical: spacing.md, borderRadius: borderRadius.full },
-  addMoneyBtnText: { ...typography.button, color: '#fff' },
-  statsRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, gap: spacing.md, marginBottom: spacing.xl },
-  statCard: { flex: 1, borderRadius: borderRadius.xl, padding: spacing.md, alignItems: 'center', borderWidth: 1 },
-  statIcon: { fontSize: 24, marginBottom: spacing.xs },
-  statValue: { ...typography.headlineSmall, fontWeight: '700' },
-  statLabel: { ...typography.labelSmall, marginTop: 2 },
-  section: { paddingHorizontal: spacing.xl },
-  sectionTitle: { ...typography.headlineSmall, marginBottom: spacing.lg },
-  txnCard: { flexDirection: 'row', alignItems: 'center', borderRadius: borderRadius.xl, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1 },
-  txnIconWrap: { width: 44, height: 44, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  txnIcon: { fontSize: 20, fontWeight: '700' },
-  txnInfo: { flex: 1 },
-  txnDesc: { ...typography.bodyMedium, fontWeight: '500' },
-  txnDate: { ...typography.labelSmall, marginTop: 2 },
-  txnAmount: { ...typography.bodyLarge, fontWeight: '700' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xxl, paddingBottom: 40 },
-  modalTitle: { ...typography.headlineMedium, marginBottom: spacing.xs },
-  modalSubtitle: { ...typography.bodyMedium, marginBottom: spacing.xl },
-  amountInput: { flexDirection: 'row', alignItems: 'center', borderRadius: borderRadius.lg, borderWidth: 1, paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
-  rupeeSign: { ...typography.headlineMedium, marginRight: spacing.sm },
-
-  amountField: { flex: 1, ...typography.displaySmall, paddingVertical: spacing.md },
-  quickAmounts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.xl },
-  quickAmtBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.full, borderWidth: 1 },
-  quickAmtText: { ...typography.labelMedium },
-  proceedBtn: { borderRadius: borderRadius.lg, overflow: 'hidden', marginBottom: spacing.md },
-  proceedBtnGradient: { paddingVertical: spacing.lg, alignItems: 'center' },
-  proceedBtnText: { ...typography.button, color: '#fff' },
-  cancelBtn: { alignItems: 'center', paddingVertical: spacing.md },
-  cancelBtnText: { ...typography.labelLarge },
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  backBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 17, fontWeight: '700' },
+  scrollContent: { padding: 16 },
+  balanceCard: {
+    borderRadius: 18,
+    padding: 24,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+  balanceLabel: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginBottom: 6 },
+  balanceAmount: { fontSize: 38, fontWeight: '700', color: '#FFFFFF', marginBottom: 6 },
+  balanceSubtext: {
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.85)',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  addMoneyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    minHeight: 48,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+  },
+  addMoneyBtnText: { fontSize: 15, fontWeight: '700' },
+  statsRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
+  statCard: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    alignItems: 'center',
+    gap: 6,
+  },
+  statValue: { fontSize: 17, fontWeight: '700' },
+  statLabel: { fontSize: 12 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 12 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700' },
+  modalClose: { width: 48, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  modalSubtitle: { fontSize: 13, marginBottom: 16 },
+  amountInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+  },
+  rupeeSign: { fontSize: 22, fontWeight: '700', marginRight: 6 },
+  amountField: { flex: 1, fontSize: 24, fontWeight: '700', paddingVertical: 12 },
+  quickAmounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
+  quickAmtBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  quickAmtText: { fontSize: 14, fontWeight: '600' },
 });
 
 export default WalletScreen;

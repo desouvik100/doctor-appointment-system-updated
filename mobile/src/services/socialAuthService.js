@@ -157,6 +157,12 @@ const mapGoogleSdkError = (error, statusCodes) => {
     {
       ...(error?.code ? { code: error.code } : {}),
       ...(typeof error?.statusCode === 'number' ? { statusCode: error.statusCode } : {}),
+      ...(error?.requiresAccountLinking ? { requiresAccountLinking: true } : {}),
+      ...(typeof error?.authoritativeGoogleEmail === 'boolean'
+        ? { authoritativeGoogleEmail: error.authoritativeGoogleEmail }
+        : {}),
+      ...(error?.idToken ? { idToken: error.idToken } : {}),
+      ...(error?.email ? { email: error.email } : {}),
     }
   );
 };
@@ -347,6 +353,9 @@ const runGoogleSignInFlow = async (options = {}) => {
       } else {
         await safeResetGoogleClientSession(googleModule);
         await markGoogleChooserRequired();
+        if (backendErr?.code === 'ACCOUNT_LINK_VERIFICATION_REQUIRED') {
+          throw Object.assign({}, backendErr, { idToken, email });
+        }
         throw backendErr;
       }
     }
@@ -399,9 +408,61 @@ export const signOutFromSocialProviders = async () => {
   return safeResetGoogleClientSession(googleModule);
 };
 
+export const sendGoogleLinkOtp = async ({ idToken }) => {
+  try {
+    const response = await apiClient.post('/auth/google-link/send-otp', { idToken });
+    return response?.data || { success: true };
+  } catch (error) {
+    throw mapGoogleSdkError(error, {});
+  }
+};
+
+export const verifyGoogleLinkOtp = async ({ email, otp }) => {
+  try {
+    const response = await apiClient.post('/auth/google-link/verify-otp', { email, otp });
+    return response?.data || {};
+  } catch (error) {
+    throw mapGoogleSdkError(error, {});
+  }
+};
+
+export const linkGoogleAccount = async ({ idToken, password, proof }) => {
+  try {
+    const payload = {
+      idToken,
+      ...(typeof password === 'string' && password ? { password } : {}),
+      ...(typeof proof === 'string' && proof ? { proof } : {}),
+    };
+    const response = await apiClient.post('/auth/google-link', payload);
+    const resData = response?.data || response || {};
+    const token = resData.token || resData.accessToken;
+    const refreshToken = resData.refreshToken;
+    const userData = resData.user || resData.data?.user;
+
+    if (typeof token !== 'string' || !token || !userData || !(userData.id || userData._id)) {
+      throw new Error('Backend returned an incomplete session response. Please try again.');
+    }
+
+    await clearGoogleChooserRequired();
+    return {
+      token,
+      refreshToken: refreshToken || null,
+      user: userData,
+      linked: Boolean(resData.linked ?? true),
+      isNewUser: false,
+      needsProfileCompletion: Boolean(resData.needsProfileCompletion),
+    };
+  } catch (error) {
+    throw mapGoogleSdkError(error, {});
+  }
+};
+
 export default {
   signInWithGoogle,
   configureGoogleSignIn,
   signOutFromSocialProviders,
   markGoogleChooserRequired,
+  sendGoogleLinkOtp,
+  verifyGoogleLinkOtp,
+  linkGoogleAccount,
 };

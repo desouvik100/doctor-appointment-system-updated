@@ -126,21 +126,32 @@ const RegisterScreen = ({ navigation }) => {
           role: 'patient',
           forceAccountChooser: true,
         });
-      await login(user, token, refreshToken);
+      const shouldCompleteProfile =
+        Boolean(isNewUser) ||
+        Boolean(needsProfileCompletion) ||
+        !user?.phone ||
+        !user?.termsAccepted ||
+        !user?.privacyPolicyAccepted;
+      await login({ ...user, needsProfileCompletion: shouldCompleteProfile }, token, refreshToken);
       const userId = user?.id || user?._id;
       if (userId) {
         NotificationService.registerDeviceAfterLogin(userId).catch(() => {});
       }
       if (!mountedRef.current) return;
-      const shouldCompleteProfile =
-        Boolean(isNewUser) ||
-        Boolean(needsProfileCompletion && (!user?.phone || !user?.termsAccepted));
-      navigation.reset({
-        index: 0,
-        routes: [{ name: shouldCompleteProfile ? 'CompleteProfile' : 'Main' }],
-      });
+      if (!shouldCompleteProfile) {
+        navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+      }
     } catch (error) {
-      if (mountedRef.current && error?.code !== 'SIGN_IN_CANCELLED' && error?.message !== 'Sign in cancelled') {
+      if (!mountedRef.current) return;
+      if (error?.code === 'ACCOUNT_LINK_VERIFICATION_REQUIRED') {
+        navigation.navigate('LinkGoogleAccount', {
+          idToken: error.idToken,
+          email: error.email,
+          authoritativeGoogleEmail: error.authoritativeGoogleEmail,
+        });
+        return;
+      }
+      if (error?.code !== 'SIGN_IN_CANCELLED' && error?.message !== 'Sign in cancelled') {
         setGeneralError(error?.message || 'Google sign-up is temporarily unavailable.');
       }
     } finally {

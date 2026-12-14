@@ -37,6 +37,10 @@ function resolveDoctorConsultationFee(doctor, consultationType = 'in_person') {
   return { valid: false, amount: null };
 }
 
+function toPaise(rupees) {
+  return Math.round(Number(rupees) * 100);
+}
+
 function calculateAuthoritativeAmounts(
   consultationFee,
   {
@@ -73,8 +77,70 @@ function calculateAuthoritativeAmounts(
   };
 }
 
+function calculateAuthoritativeAmountsInPaise(
+  consultationFee,
+  {
+    platformRate = parseFloat(process.env.PLATFORM_FEE_PERCENTAGE) || 5,
+    gstRate = parseFloat(process.env.GST_PERCENTAGE) || 0,
+    discount = 0,
+    walletDeduction = 0,
+  } = {}
+) {
+  const baseAmount = parseValidFee(consultationFee);
+  if (baseAmount === null) {
+    throw new Error('Invalid or missing consultation fee');
+  }
+  if (baseAmount === 0) {
+    return {
+      consultationFee: 0,
+      gst: 0,
+      platformFee: 0,
+      discount: 0,
+      walletDeduction: 0,
+      total: 0,
+      totalInPaise: 0,
+      consultationFeePaise: 0,
+      gstPaise: 0,
+      platformFeePaise: 0,
+      discountPaise: 0,
+      walletDeductionPaise: 0,
+      payablePaise: 0,
+    };
+  }
+
+  const basePaise = toPaise(baseAmount);
+  const gstAmount = Math.round((baseAmount * gstRate) / 100);
+  const platformFeeAmount = Math.round((baseAmount * platformRate) / 100);
+  const gstPaise = toPaise(gstAmount);
+  const platformFeePaise = toPaise(platformFeeAmount);
+
+  const subtotalPaise = basePaise + gstPaise + platformFeePaise;
+  const safeDiscountPaise = Math.min(subtotalPaise, Math.max(0, toPaise(parseValidFee(discount) ?? 0)));
+  const afterDiscountPaise = Math.max(0, subtotalPaise - safeDiscountPaise);
+  const safeWalletPaise = Math.min(afterDiscountPaise, Math.max(0, toPaise(parseValidFee(walletDeduction) ?? 0)));
+  const payablePaise = Math.max(0, afterDiscountPaise - safeWalletPaise);
+
+  return {
+    consultationFee: baseAmount,
+    gst: gstAmount,
+    platformFee: platformFeeAmount,
+    discount: safeDiscountPaise / 100,
+    walletDeduction: safeWalletPaise / 100,
+    total: payablePaise / 100,
+    totalInPaise: payablePaise,
+    consultationFeePaise: basePaise,
+    gstPaise,
+    platformFeePaise,
+    discountPaise: safeDiscountPaise,
+    walletDeductionPaise: safeWalletPaise,
+    payablePaise,
+  };
+}
+
 module.exports = {
   parseValidFee,
   resolveDoctorConsultationFee,
   calculateAuthoritativeAmounts,
+  calculateAuthoritativeAmountsInPaise,
+  toPaise,
 };

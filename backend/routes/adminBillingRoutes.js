@@ -4,7 +4,8 @@
 const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
-const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
+const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
+
 const expenseSchema = new mongoose.Schema({
   category: { type: String, required: true, enum: ['salary', 'rent', 'utilities', 'marketing', 'software', 'maintenance', 'supplies', 'legal', 'insurance', 'other'] },
   description: { type: String },
@@ -26,7 +27,8 @@ router.get('/billing/all', verifyTokenWithRole(['admin']), async (req, res) => {
       if (startDate) query.createdAt.$gte = new Date(startDate);
       if (endDate) query.createdAt.$lte = new Date(endDate);
     }
-    if (status) query.status = status;
+    if (status) query.status = status;
+
     let bills = [];
     try {
       const ClinicBilling = require('../models/ClinicBilling');
@@ -35,27 +37,30 @@ router.get('/billing/all', verifyTokenWithRole(['admin']), async (req, res) => {
         .populate('doctorId', 'name')
         .sort({ createdAt: -1 })
         .limit(parseInt(limit));
-    } catch (e) {
-    }
+    } catch (e) {
+
+    }
+
    try {
       const Payment = require('../models/Payment');
       const payments = await Payment.find(query)
         .populate('userId', 'name email')
-        .populate('doctorId', 'name') 
+        .populate('doctorId', 'name')
         .sort({ createdAt: -1 })
-        .limit(parseInt(limit));
-  // Performance: Consider memoizing this if it causes rerenders
+        .limit(parseInt(limit));
+
       const paymentBills = payments.map(p => ({
         _id: p._id,
         billNumber: p.transactionId || p._id.toString().slice(-6),
         patientName: p.userId?.name || 'Unknown',
-        grandTotal: p.amount,
-        status: p.status === 'completed' ? 'paid' : p.status,
+        grandTotal: p.totalAmount ?? p.amount ?? 0,
+        status: p.paymentStatus === 'completed' ? 'paid' : p.paymentStatus,
         createdAt: p.createdAt
       }));
       
       bills = [...bills, ...paymentBills];
-    } catch (e) {
+    } catch (e) {
+
     }
 
     res.json({ success: true, bills });
@@ -63,7 +68,74 @@ router.get('/billing/all', verifyTokenWithRole(['admin']), async (req, res) => {
     console.error('Error fetching bills:', err);
     res.status(500).json({ success: false, message: err.message });
   }
-}); 
+});
+
+router.get('/payments', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
+  try {
+    const { startDate, endDate, status, purpose, limit = 100 } = req.query;
+    const PaymentTransaction = require('../models/PaymentTransaction');
+
+    const query = {};
+    if (status) query.status = status;
+    if (purpose) query.purpose = purpose;
+    if (startDate || endDate) {
+      query.createdAt = {};
+      if (startDate) query.createdAt.$gte = new Date(startDate);
+      if (endDate) query.createdAt.$lte = new Date(endDate);
+    }
+
+    const transactions = await PaymentTransaction.find(query)
+      .populate('userId', 'name email')
+      .populate('doctorId', 'name specialization')
+      .populate('appointmentId', 'date time status queueNumber')
+      .sort({ createdAt: -1 })
+      .limit(Math.min(200, Math.max(1, parseInt(limit, 10) || 100)))
+      .lean();
+
+    const summary = transactions.reduce(
+      (acc, tx) => {
+        if (tx.status === 'CAPTURED') acc.capturedTotal += tx.amount || 0;
+        if (['CREATED', 'PENDING', 'AUTHORIZED'].includes(tx.status)) acc.pendingCount += 1;
+        if (tx.status === 'FAILED') acc.failedCount += 1;
+        if (['REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(tx.status)) {
+          acc.refundTotal += (tx.refundedAmountInPaise || 0) / 100;
+        }
+        return acc;
+      },
+      { capturedTotal: 0, pendingCount: 0, failedCount: 0, refundTotal: 0 }
+    );
+
+    res.json({
+      success: true,
+      summary,
+      payments: transactions.map((tx) => ({
+        id: tx._id,
+        receipt: tx.receipt,
+        purpose: tx.purpose,
+        status: tx.status,
+        amount: tx.amount,
+        currency: tx.currency,
+        method: tx.method,
+        razorpayOrderId: tx.razorpayOrderId,
+        razorpayPaymentId: tx.razorpayPaymentId,
+        patientName: tx.userId?.name || 'Patient',
+        doctorName: tx.doctorId?.name || tx.metadata?.doctorName || null,
+        appointmentId: tx.appointmentId?._id || tx.appointmentId || null,
+        appointmentDate: tx.appointmentId?.date || tx.metadata?.slotDate || null,
+        refunds: tx.refunds || [],
+        slotExpiredDuringPayment: Boolean(tx.slotExpiredDuringPayment),
+        requiresManualResolution: Boolean(tx.requiresManualResolution),
+        createdAt: tx.createdAt,
+        capturedAt: tx.capturedAt,
+      })),
+    });
+  } catch (err) {
+    console.error('Error fetching admin payments:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+ 
 router.get('/expenses', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { startDate, endDate, category } = req.query;
@@ -86,7 +158,8 @@ router.get('/expenses', verifyTokenWithRole(['admin']), async (req, res) => {
     console.error('Error fetching expenses:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.post('/expenses', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { category, description, amount, date, notes } = req.body;
@@ -107,7 +180,8 @@ router.post('/expenses', verifyTokenWithRole(['admin']), async (req, res) => {
     console.error('Error adding expense:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.put('/expenses/:id', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const expense = await Expense.findByIdAndUpdate(
@@ -139,31 +213,51 @@ router.delete('/expenses/:id', verifyTokenWithRole(['admin']), async (req, res) 
     console.error('Error deleting expense:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/financial-summary', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
     
     const start = startDate ? new Date(startDate) : new Date(new Date().setMonth(new Date().getMonth() - 1));
-    const end = endDate ? new Date(endDate) : new Date();
+    const end = endDate ? new Date(endDate) : new Date();
+
    let totalRevenue = 0;
     let pendingPayments = 0;
     
     try {
+      const PaymentTransaction = require('../models/PaymentTransaction');
+      const txRevenue = await PaymentTransaction.aggregate([
+        { $match: { createdAt: { $gte: start, $lte: end }, status: 'CAPTURED' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]);
+      const txPending = await PaymentTransaction.aggregate([
+        { $match: { createdAt: { $gte: start, $lte: end }, status: { $in: ['CREATED', 'PENDING', 'AUTHORIZED'] } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]);
+      totalRevenue += txRevenue[0]?.total || 0;
+      pendingPayments += txPending[0]?.total || 0;
+    } catch (e) {
+
+    }
+
+    try {
      const Payment = require('../models/Payment');
       const revenueAgg = await Payment.aggregate([
-       { $match: { createdAt: { $gte: start, $lte: end }, status: 'completed' } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
+       { $match: { createdAt: { $gte: start, $lte: end }, paymentStatus: 'completed' } },
+        { $group: { _id: null, total: { $sum: '$totalAmount' } } }
       ]);
-      totalRevenue = revenueAgg[0]?.total || 0;
+      if (totalRevenue === 0) totalRevenue = revenueAgg[0]?.total || 0;
 
       const pendingAgg = await Payment.aggregate([
-        { $match: { createdAt: { $gte: start, $lte: end }, status: 'pending' } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
+        { $match: { createdAt: { $gte: start, $lte: end }, paymentStatus: 'pending' } },
+        { $group: { _id: null, total: { $sum: '$totalAmount' } } }
       ]);
-      pendingPayments = pendingAgg[0]?.total || 0;
-    } catch (e) {
-    }
+      if (pendingPayments === 0) pendingPayments = pendingAgg[0]?.total || 0;
+    } catch (e) {
+
+    }
+
     try {
       const ClinicBilling = require('../models/ClinicBilling');
       const billingAgg = await ClinicBilling.aggregate([
@@ -171,8 +265,10 @@ router.get('/financial-summary', verifyTokenWithRole(['admin']), async (req, res
         { $group: { _id: null, total: { $sum: '$grandTotal' } } }
       ]);
       totalRevenue += billingAgg[0]?.total || 0;
-    } catch (e) {
-    }
+    } catch (e) {
+
+    }
+
     const expenseAgg = await Expense.aggregate([
       { $match: { date: { $gte: start, $lte: end } } },
       { $group: { _id: null, total: { $sum: '$amount' } } }
@@ -191,7 +287,8 @@ router.get('/financial-summary', verifyTokenWithRole(['admin']), async (req, res
     console.error('Error fetching financial summary:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/expenses/breakdown', verifyTokenWithRole(['admin']), async (req, res) => {
   try {
     const { startDate, endDate } = req.query;

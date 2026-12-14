@@ -13,11 +13,16 @@ async function autoCancelExpiredPending() {
     twentyFourHoursAgo.setHours(twentyFourHoursAgo.getHours() - 24);
 
     const fifteenMinutesAgo = new Date();
-    fifteenMinutesAgo.setMinutes(fifteenMinutesAgo.getMinutes() - 15);
+    fifteenMinutesAgo.setMinutes(fifteenMinutesAgo.getMinutes() - 15);
+
     const expiredAppointments = await Appointment.find({
       $or: [
         { status: 'pending', createdAt: { $lt: twentyFourHoursAgo } },
-        { status: 'pending_payment', createdAt: { $lt: fifteenMinutesAgo } }
+        {
+          status: 'pending_payment',
+          paymentStatus: { $nin: ['completed', 'refunded', 'refund_requested'] },
+          createdAt: { $lt: fifteenMinutesAgo }
+        }
       ]
     })
       .populate('userId', 'name email')
@@ -37,7 +42,8 @@ async function autoCancelExpiredPending() {
           : 'Automatically cancelled - Booking not completed within 24 hours';
         appointment.cancelledBy = 'system';
         appointment.cancelledAt = new Date();
-        await appointment.save();
+        await appointment.save();
+
         if (appointment.userId) {
           await Notification.create({
             userId: appointment.userId._id,
@@ -50,7 +56,8 @@ async function autoCancelExpiredPending() {
               appointmentId: appointment._id,
               doctorId: appointment.doctorId._id
             }
-          });
+          });
+
           if (appointment.userId.email) {
             await sendCancellationEmail(appointment);
           }
@@ -75,7 +82,8 @@ async function autoCompletePastAppointments() {
     console.log('🔄 Checking for past appointments to complete...');
 
     const twoHoursAgo = new Date();
-    twoHoursAgo.setHours(twoHoursAgo.getHours() - 2);
+    twoHoursAgo.setHours(twoHoursAgo.getHours() - 2);
+
     const pastAppointments = await Appointment.find({
       status: { $in: ['confirmed', 'in_progress'] },
       date: { $lt: twoHoursAgo }
@@ -86,7 +94,8 @@ async function autoCompletePastAppointments() {
     let completedCount = 0;
 
     for (const appointment of pastAppointments) {
-      try {
+      try {
+
        const appointmentDateTime = new Date(appointment.date);
         const [hours, minutes] = appointment.time.split(':');
         appointmentDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
@@ -96,14 +105,16 @@ async function autoCompletePastAppointments() {
         if (new Date() > twoHoursAfterAppointment) {
           appointment.status = 'completed';
           appointment.consultationStatus = 'completed';
-          appointment.consultationEndTime = appointmentDateTime; 
+          appointment.consultationEndTime = appointmentDateTime;
+ 
           await appointment.save();
           completedCount++;
         }
      } catch (error) {
         console.error(`Failed to complete appointment ${appointment._id}:`, error.message);
       }
-    } 
+    }
+ 
 
     console.log(`✅ Auto-completed ${completedCount} past appointments`);
     return { success: true, completedCount };
@@ -117,8 +128,10 @@ async function markNoShowAppointments() {
   try {
     console.log('🔄 Checking for no-show appointments...');
 
-   const thirtyMinutesAgo = new Date(); 
-    thirtyMinutesAgo.setMinutes(thirtyMinutesAgo.getMinutes() - 30);
+   const thirtyMinutesAgo = new Date();
+ 
+    thirtyMinutesAgo.setMinutes(thirtyMinutesAgo.getMinutes() - 30);
+
    const appointments = await Appointment.find({
       status: 'confirmed',
       consultationType: 'in_person',
@@ -134,7 +147,8 @@ async function markNoShowAppointments() {
     let noShowCount = 0;
 
     for (const appointment of appointments) {
-      try {
+      try {
+
         const appointmentDateTime = new Date(appointment.date);
         const [hours, minutes] = appointment.time.split(':');
         appointmentDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
@@ -147,7 +161,8 @@ async function markNoShowAppointments() {
           appointment.cancellationReason = 'Patient did not show up';
           appointment.cancelledBy = 'system';
          appointment.cancelledAt = new Date();
-          await appointment.save();
+          await appointment.save();
+
           if (appointment.userId) {
             await Notification.create({
               userId: appointment.userId._id,
@@ -185,7 +200,8 @@ async function updateQueuePositions() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
     const activeQueues = await Appointment.aggregate([
       {
         $match: {
@@ -204,10 +220,12 @@ async function updateQueuePositions() {
 
     let updatedCount = 0;
 
-    for (const queue of activeQueues) {
+    for (const queue of activeQueues) {
+
       const sortedAppointments = queue.appointments.sort((a, b) => {
         return a.time.localeCompare(b.time);
-      });
+      });
+
      for (let i = 0; i < sortedAppointments.length; i++) {
         const appointment = sortedAppointments[i];
         const newPosition = i + 1;
@@ -243,7 +261,8 @@ async function sendCancellationEmail(appointment) {
 
   const html = `
     <!DOCTYPE html>
-    <html> 
+    <html>
+ 
     <head>
       <style>
        body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
@@ -299,7 +318,8 @@ async function runAllAppointmentJobs() {
   results.jobs.expiredPending = await autoCancelExpiredPending();
   results.jobs.pastAppointments = await autoCompletePastAppointments();
   results.jobs.noShow = await markNoShowAppointments();
-  results.jobs.queuePositions = await updateQueuePositions(); 
+  results.jobs.queuePositions = await updateQueuePositions();
+ 
 
   console.log('\n' + '='.repeat(60));
   console.log('✅ ALL APPOINTMENT JOBS COMPLETED');
@@ -317,11 +337,13 @@ function initializeAppointmentJobs() {
   cron.schedule('0 */2 * * *', async () => {
     console.log('⏰ Running auto-complete past appointments job...');
     await autoCompletePastAppointments();
-  });
+  });
+
   cron.schedule('*/30 * * * *', async () => {
     console.log('⏰ Running mark no-show appointments job...');
     await markNoShowAppointments();
-  });
+  });
+
   cron.schedule('*/15 * * * *', async () => {
    console.log('⏰ Running update queue positions job...');
     await updateQueuePositions();

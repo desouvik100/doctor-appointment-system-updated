@@ -3,14 +3,20 @@
 const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 const razorpayService = require('./razorpayService');
-const REFUND_POLICY = {
-  fullRefundHours: 6,
-  fullRefundPercentage: 100, 
+const REFUND_POLICY = {
+
+  fullRefundHours: 6,
+
+  fullRefundPercentage: 100,
+ 
   partialRefundPercentage: 50,
   noShowRefundPercentage: 0,
-  doctorCancelRefundPercentage: 100,
-  paymentGatewayFeePercentage: 2.5, 
-  doctorCancelCompensationCredit: 50, 
+  doctorCancelRefundPercentage: 100,
+
+  paymentGatewayFeePercentage: 2.5, 
+
+  doctorCancelCompensationCredit: 50, 
+
   minimumRefundAmount: 1
 };
 
@@ -20,7 +26,8 @@ class RefundPolicyService {
     const now = new Date();
     const [hours, minutes] = appointmentTime.split(':').map(Number);
     const appointmentDateTime = new Date(appointmentDate);
-    appointmentDateTime.setHours(hours, minutes, 0, 0);
+    appointmentDateTime.setHours(hours, minutes, 0, 0);
+
     const diffMs = appointmentDateTime - now;
     const diffHours = diffMs / (1000 * 60 * 60);
     
@@ -29,24 +36,29 @@ class RefundPolicyService {
 
   calculateRefund(appointment, cancelledBy = 'patient') {
     const paidAmount = appointment.paymentDetails?.amount || 
-                       appointment.payment?.totalAmount || 0;
+                       appointment.payment?.totalAmount || 0;
+
     const paymentCompleted = appointment.paymentStatus === 'completed' || 
-                             appointment.payment?.paymentStatus === 'completed';
+                             appointment.payment?.paymentStatus === 'completed';
+
     if (paidAmount <= 0 || !paymentCompleted) {
-      return { 
+      return {
+ 
         eligible: false,
        reason: 'No payment was made for this appointment',
         refundAmount: 0,
         refundPercentage: 0,
        walletCredit: 0,
         policyApplied: 'no_payment'
-      }; 
+      };
+ 
     }
     
     const hoursUntil = this.calculateHoursUntilAppointment(
       appointment.date, 
       appointment.time
-    );
+    );
+
     if (cancelledBy === 'doctor' || cancelledBy === 'clinic' || cancelledBy === 'system') {
       const refundAmount = paidAmount;
       return {
@@ -59,7 +71,8 @@ class RefundPolicyService {
         hoursUntilAppointment: hoursUntil,
         gatewayFeeDeducted: 0
       };
-    }
+    }
+
     if (hoursUntil < 0) {
       return {
         eligible: false,
@@ -70,7 +83,8 @@ class RefundPolicyService {
         policyApplied: 'no_show',
        hoursUntilAppointment: hoursUntil
       };
-   }
+   }
+
    if (hoursUntil >= REFUND_POLICY.fullRefundHours) {
       const gatewayFee = Math.round(paidAmount * REFUND_POLICY.paymentGatewayFeePercentage / 100);
       const refundAmount = Math.max(0, paidAmount - gatewayFee);
@@ -86,7 +100,8 @@ class RefundPolicyService {
         gatewayFeeDeducted: gatewayFee,
        originalAmount: paidAmount
      };
-    }
+    }
+
    const refundAmount = Math.round(paidAmount * REFUND_POLICY.partialRefundPercentage / 100);
     const platformRetained = paidAmount - refundAmount;
     
@@ -96,7 +111,8 @@ class RefundPolicyService {
       refundAmount: refundAmount,
       refundPercentage: REFUND_POLICY.partialRefundPercentage,
       walletCredit: 0,
-      policyApplied: 'partial_refund', 
+      policyApplied: 'partial_refund',
+ 
       hoursUntilAppointment: hoursUntil,
       platformRetained: platformRetained,
       originalAmount: paidAmount
@@ -111,7 +127,19 @@ class RefundPolicyService {
       
       if (!appointment) {
         throw new Error('Appointment not found');
-      }
+      }
+
+      if (
+        appointment.paymentStatus === 'refunded' ||
+        appointment.paymentStatus === 'refund_requested' ||
+        appointment.refundDetails?.refundId
+      ) {
+        const err = new Error('Refund has already been initiated or completed for this appointment');
+        err.statusCode = 409;
+        err.code = 'DUPLICATE_REFUND';
+        throw err;
+      }
+
       const refundCalc = this.calculateRefund(appointment, cancelledBy);
       
       console.log(`💰 Refund calculation for appointment ${appointmentId}:`);
@@ -132,22 +160,27 @@ class RefundPolicyService {
       };
       
       let refundResult = { success: false };
-      let walletCreditResult = { success: false };
+      let walletCreditResult = { success: false };
+
       if (refundCalc.eligible && refundCalc.refundAmount >= REFUND_POLICY.minimumRefundAmount) {
-        try {
-          if (appointment.razorpayPaymentId) {
+        try {
+
+          if (appointment.razorpayPaymentId) {
+
             refundResult = await this.processRazorpayRefund(
               appointment, 
               refundCalc.refundAmount,
               reason || refundCalc.reason
             );
-          } else if (appointment.payuPaymentId || appointment.paymentDetails?.payuPaymentId) {
+          } else if (appointment.payuPaymentId || appointment.paymentDetails?.payuPaymentId) {
+
            refundResult = await this.processPayURefund(
               appointment,
               refundCalc.refundAmount,
               reason || refundCalc.reason
            );
-          } else {
+          } else {
+
             refundResult = {
              success: true,
               testMode: true,
@@ -174,7 +207,8 @@ class RefundPolicyService {
             attemptedAt: new Date()
           };
         }
-      }
+      }
+
       if (refundCalc.walletCredit > 0 && appointment.userId) {
         try {
           walletCreditResult = await this.addWalletCredit(
@@ -211,44 +245,19 @@ class RefundPolicyService {
   }
 
   async processRazorpayRefund(appointment, refundAmount, reason) {
-    const Razorpay = require('razorpay');
-    const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, USE_RAZORPAY_PAYMENTS } = require('../config/paymentConfig');
-    
-    if (!USE_RAZORPAY_PAYMENTS || !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
-      return {
-        success: true,
-        testMode: true,
-        message: 'Razorpay disabled - refund simulated'
-     };
-    }
-     
-    const razorpay = new Razorpay({
-      key_id: RAZORPAY_KEY_ID,
-     key_secret: RAZORPAY_KEY_SECRET
-    });
-    
-    try {
-      const refund = await razorpay.payments.refund(appointment.razorpayPaymentId, {
-        amount: refundAmount * 100, 
-        notes: {
-          reason: reason,
-          appointmentId: appointment._id.toString(),
-          policyApplied: appointment.refundPolicy?.policyApplied
-        }
-      });
-      
-      console.log(`✅ Razorpay refund processed: ${refund.id} for ₹${refundAmount}`);
-      
-      return {
-        success: true,
-        refundId: refund.id,
-        amount: refund.amount / 100,
-        status: refund.status
-      };
-    } catch (error) {
-      console.error('❌ Razorpay refund error:', error);
-      throw error;
-    }
+    const amountInPaise = Math.round(Number(refundAmount) * 100);
+    const result = await razorpayService.processRefund(
+      appointment._id,
+      reason || appointment.refundPolicy?.reason || 'Appointment cancelled',
+      { amountInPaise }
+    );
+    return {
+      success: result.success,
+      pending: result.status !== 'processed',
+      refundId: result.refundId,
+      amount: result.amount,
+      status: result.status
+    };
   }
 
   async processPayURefund(appointment, refundAmount, reason) {
@@ -260,7 +269,8 @@ class RefundPolicyService {
       PAYU_MERCHANT_SALT,
       PAYU_AUTH_HEADER,
       PAYU_MODE 
-    } = require('../config/paymentConfig');
+    } = require('../config/paymentConfig');
+
     if (!USE_PAYU_PAYMENTS || !PAYU_MERCHANT_KEY || !PAYU_MERCHANT_SALT) {
       console.log('⚠️ PayU not configured - marking refund as pending for manual processing');
       return {
@@ -283,10 +293,13 @@ class RefundPolicyService {
       };
     }
     
-    try {
+    try {
+
      const refundUrl = PAYU_MODE === 'live' 
         ? 'https://info.payu.in/merchant/postservice.php?form=2'
-        : 'https://test.payu.in/merchant/postservice.php?form=2';
+        : 'https://test.payu.in/merchant/postservice.php?form=2';
+
+
       const command = 'cancel_refund_transaction';
       const var1 = payuPaymentId || payuTxnId;
       const hashString = `${PAYU_MERCHANT_KEY}|${command}|${var1}|${PAYU_MERCHANT_SALT}`;
@@ -322,7 +335,8 @@ class RefundPolicyService {
           message: 'Refund initiated. Amount will be credited within 5-7 business days.',
           payuResponse: response.data
         };
-      } else {
+      } else {
+
         console.log('⚠️ PayU refund API returned error, marking for manual processing');
         return {
           success: true,
@@ -333,7 +347,8 @@ class RefundPolicyService {
       }
       
     } catch (error) {
-      console.error('❌ PayU refund API error:', error.message);
+      console.error('❌ PayU refund API error:', error.message);
+
       return {
         success: true,
         pending: true,
@@ -348,13 +363,16 @@ class RefundPolicyService {
       const user = await User.findById(userId);
       if (!user) {
         throw new Error('User not found');
-      }
+      }
+
       if (typeof user.walletBalance !== 'number') {
         user.walletBalance = 0;
-      }
+      }
+
       if (!Array.isArray(user.walletHistory)) {
         user.walletHistory = [];
-      }
+      }
+
       user.walletBalance += amount;
       user.walletHistory.push({
         type: 'credit',

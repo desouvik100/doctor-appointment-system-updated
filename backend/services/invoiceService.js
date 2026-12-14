@@ -1,6 +1,8 @@
-
 
-const { sendEmail } = require('./emailService');
+
+
+const { sendEmail } = require('./emailService');
+
 function generateInvoiceNumber() {
   const date = new Date();
   const year = date.getFullYear().toString().slice(-2);
@@ -8,14 +10,16 @@ function generateInvoiceNumber() {
   const day = String(date.getDate()).padStart(2, '0');
   const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
   return `HS-INV-${year}${month}${day}-${random}`;
-}
+}
+
 function formatCurrency(amount) {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
     minimumFractionDigits: 2
   }).format(amount || 0);
-}
+}
+
 function formatDate(date, format = 'long') {
   const d = new Date(date);
   if (format === 'long') {
@@ -31,7 +35,8 @@ function formatDate(date, format = 'long') {
     month: 'short',
     year: 'numeric'
   });
-}
+}
+
 function generateInvoiceHTML(invoiceData) {
   const {
     invoiceNumber,
@@ -44,14 +49,15 @@ function generateInvoiceHTML(invoiceData) {
   } = invoiceData;
 
   const invoiceDate = formatDate(generatedAt || Date.now());
-  const appointmentDate = appointment?.date ? formatDate(appointment.date) : invoiceDate;
-  const consultationFee = payment?.consultationFee || payment?.amount || doctor?.consultationFee || 500;
-  const platformFee = payment?.platformFee || Math.round(consultationFee * 0.07);
+  const appointmentDate = appointment?.date ? formatDate(appointment.date) : invoiceDate;
+
+  const consultationFee = payment?.consultationFee ?? payment?.amount ?? doctor?.consultationFee ?? 0;
+  const platformFee = payment?.platformFee ?? Math.round(consultationFee * 0.05);
   const subtotal = consultationFee + platformFee;
-  const taxRate = 18;
-  const tax = payment?.tax || Math.round(subtotal * (taxRate / 100));
+  const taxRate = parseFloat(process.env.GST_PERCENTAGE) || 0;
+  const tax = payment?.tax ?? Math.round(subtotal * (taxRate / 100));
   const discount = payment?.discount || 0;
-  const totalAmount = payment?.totalAmount || (subtotal + tax - discount);
+  const totalAmount = payment?.totalAmount ?? (subtotal + tax - discount);
   const amountInWords = numberToWords(totalAmount);
 
   return `
@@ -68,7 +74,8 @@ function generateInvoiceHTML(invoiceData) {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
       font-size: 14px; 
       color: #1a1a2e; 
-      line-height: 1.6;  
+      line-height: 1.6; 
+ 
       background: #f0f2f5;
      padding: 20px;
     }
@@ -117,7 +124,8 @@ function generateInvoiceHTML(invoiceData) {
       justify-content: space-between;
       align-items: flex-start;
      position: relative;
-      z-index: 1; 
+      z-index: 1;
+ 
     }
     
     .company-brand {
@@ -243,7 +251,8 @@ function generateInvoiceHTML(invoiceData) {
    .appointment-section {
       background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
       border-radius: 16px;
-      padding: 30px; 
+      padding: 30px;
+ 
       margin-bottom: 40px;
       border: 2px solid #667eea30;
     }
@@ -271,7 +280,8 @@ function generateInvoiceHTML(invoiceData) {
       border-radius: 12px;
       box-shadow: 0 2px 10px rgba(0,0,0,0.05);
     }
-     
+    
+ 
     .appointment-item .icon {
      font-size: 24px;
       margin-bottom: 8px;
@@ -327,7 +337,8 @@ function generateInvoiceHTML(invoiceData) {
     
     .items-table th:last-child {
      text-align: right;
-    } 
+    }
+ 
     
     .items-table td {
       padding: 20px;
@@ -341,7 +352,8 @@ function generateInvoiceHTML(invoiceData) {
     
     .items-table tr:hover td {
       background: #f8fafc;
-   } 
+   }
+ 
     
     .items-table td:last-child {
       text-align: right;
@@ -495,7 +507,8 @@ function generateInvoiceHTML(invoiceData) {
     .terms-section li {
       display: flex;
       align-items: flex-start;
-      gap: 10px; 
+      gap: 10px;
+ 
      margin: 10px 0;
       font-size: 12px;
       color: #64748b;
@@ -733,7 +746,8 @@ function generateInvoiceHTML(invoiceData) {
                 <div class="item-name">Platform Service Fee</div>
                 <div class="item-desc">HealthSync booking, scheduling & support services</div>
                 <div class="item-code">SAC: 998314</div>
-              </td> 
+              </td>
+ 
               <td>998314</td>
               <td>1</td>
               <td>${formatCurrency(platformFee)}</td>
@@ -833,7 +847,8 @@ function generateInvoiceHTML(invoiceData) {
 </body>
 </html>
   `;
-}
+}
+
 function numberToWords(num) {
   if (num === 0) return 'Zero Rupees';
   
@@ -851,19 +866,23 @@ function numberToWords(num) {
   function convert(n) {
     if (n === 0) return '';
     
-    let result = '';
+    let result = '';
+
     if (n >= 10000000) {
       result += convertLessThanThousand(Math.floor(n / 10000000)) + ' Crore ';
      n %= 10000000;
-    }
+    }
+
     if (n >= 100000) {
       result += convertLessThanThousand(Math.floor(n / 100000)) + ' Lakh ';
       n %= 100000;
-    }
+    }
+
     if (n >= 1000) {
       result += convertLessThanThousand(Math.floor(n / 1000)) + ' Thousand ';
       n %= 1000;
-    }
+    }
+
     if (n > 0) {
       result += convertLessThanThousand(n);
     }
@@ -880,7 +899,8 @@ function numberToWords(num) {
   }
   
   return result;
-}
+}
+
 async function sendInvoiceEmail(invoiceData) {
   const { patient, invoiceNumber, appointment } = invoiceData;
   
@@ -890,7 +910,8 @@ async function sendInvoiceEmail(invoiceData) {
   }
 
   const invoiceHTML = generateInvoiceHTML(invoiceData);
-  const totalAmount = invoiceData.payment?.totalAmount || invoiceData.payment?.amount || 0;
+  const totalAmount = invoiceData.payment?.totalAmount || invoiceData.payment?.amount || 0;
+
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
   const backendUrl = process.env.BACKEND_URL || 'http://localhost:5005';
   const appointmentId = appointment?._id || appointment?.id || '';
@@ -901,7 +922,8 @@ async function sendInvoiceEmail(invoiceData) {
 <html>
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ 
   <style>
     body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #1a1a2e; margin: 0; padding: 0; background: #f0f2f5; }
     .email-container { max-width: 600px; margin: 0 auto; }
@@ -915,7 +937,8 @@ async function sendInvoiceEmail(invoiceData) {
     .btn { display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 35px; text-decoration: none; border-radius: 30px; font-weight: 600; margin-top: 20px; }
     .email-footer { background: #1a1a2e; color: white; padding: 30px; text-align: center; border-radius: 0 0 16px 16px; }
     .email-footer p { margin: 5px 0; opacity: 0.9; font-size: 13px; }
-  </style> 
+  </style>
+ 
 </head>
 <body>
   <div class="email-container">
@@ -979,7 +1002,8 @@ async function sendInvoiceEmail(invoiceData) {
       error: error.message 
     };
   }
-}
+}
+
 async function generateAndSendInvoice(appointment, patient, doctor, clinic, payment) {
   const invoiceNumber = generateInvoiceNumber();
   
@@ -991,7 +1015,8 @@ async function generateAndSendInvoice(appointment, patient, doctor, clinic, paym
     appointment,
     payment,
     generatedAt: new Date()
-  };
+  };
+
   const emailResult = await sendInvoiceEmail(invoiceData);
 
   return {

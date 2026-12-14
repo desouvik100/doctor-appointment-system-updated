@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   AuthLayout,
@@ -31,14 +31,16 @@ const CompleteProfileScreen = ({ navigation }) => {
 
   useEffect(() => {
     mountedRef.current = true;
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => {
       mountedRef.current = false;
+      backSub.remove();
     };
   }, []);
 
   useEffect(() => {
-    if (user?.name && !name) setName(user.name);
-    if (user?.phone && !phone) setPhone(user.phone);
+    if (user?.name) setName((prev) => prev || user.name);
+    if (user?.phone) setPhone((prev) => prev || user.phone);
     if (user?.termsAccepted && user?.privacyPolicyAccepted) setConsentAccepted(true);
   }, [user?.name, user?.phone, user?.termsAccepted, user?.privacyPolicyAccepted]);
 
@@ -78,14 +80,19 @@ const CompleteProfileScreen = ({ navigation }) => {
         phone: cleanedPhone,
         termsAccepted: true,
         privacyPolicyAccepted: true,
+        completeProfile: true,
       });
       await updateUser({
         ...updatedUser,
+        phone: updatedUser?.phone || cleanedPhone,
         termsAccepted: true,
         privacyPolicyAccepted: true,
+        profileCompleted: true,
+        needsProfileCompletion: false,
       });
       if (!mountedRef.current) return;
-      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+      // AppNavigator automatically switches from incomplete-profile-stack to standard-stack (Main)
+      // when needsProfileCompletion becomes false; no explicit reset needed if Main isn't mounted yet.
     } catch (error) {
       if (!mountedRef.current) return;
       setGeneralError(

@@ -5,13 +5,14 @@ const User = require('../models/User');
 const LoyaltyPoints = require('../models/LoyaltyPoints');
 const OnlineSlot = require('../models/OnlineSlot');
 const ClinicSlot = require('../models/ClinicSlot');
-const { USE_RAZORPAY_PAYMENTS } = require('../config/paymentConfig');
+const { USE_RAZORPAY_PAYMENTS, validatePaymentConfiguration } = require('../config/paymentConfig');
 const Clinic = require('../models/Clinic');
 const { scheduleGoogleMeetGeneration } = require('../services/appointmentScheduler');
 const TokenService = require('../services/tokenService');
 const mongoose = require('mongoose');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
-const { 
+const { requireCompletedPatientProfile } = require('../middleware/profileCompletionMiddleware');
+const {
   validateObjectIdParam, 
  
   isValidObjectId 
@@ -455,7 +456,7 @@ router.get('/my-queue/:appointmentId', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', verifyToken, requireCompletedPatientProfile, async (req, res) => {
   const isPerformanceTest = process.env.PERFORMANCE_TEST === 'true';
 
   try {
@@ -510,7 +511,18 @@ router.post('/', verifyToken, async (req, res) => {
     }
     const { consultationFee, gst, platformFee, total: totalAmount } = calculateAuthoritativeAmounts(feeResult.amount);
 
-    const requiresPayment = USE_RAZORPAY_PAYMENTS && totalAmount > 0;
+    const runtimePayCfg = validatePaymentConfiguration(process.env);
+    if (
+      totalAmount > 0 &&
+      !runtimePayCfg.useRazorpayPayments &&
+      (runtimePayCfg.isProduction || runtimePayCfg.razorpayMode === 'live')
+    ) {
+      return res.status(503).json({
+        message: 'Online payments are temporarily unavailable. Please try again later.',
+        code: 'PAYMENT_GATEWAY_UNAVAILABLE',
+      });
+    }
+    const requiresPayment = runtimePayCfg.useRazorpayPayments && totalAmount > 0;
     const paymentStatus = requiresPayment ? 'pending' : 'not_required';
     const appointmentStatus = requiresPayment ? 'pending_payment' : 'confirmed';
 
@@ -740,8 +752,8 @@ router.post('/', verifyToken, async (req, res) => {
     
     res.status(201).json({
      ...populatedAppointment.toObject(),
-      requiresPayment: USE_RAZORPAY_PAYMENTS,
-     testMode: !USE_RAZORPAY_PAYMENTS,
+      requiresPayment,
+      testMode: !requiresPayment && runtimePayCfg.allowSimulatedFallback,
       paymentBreakdown: {
         consultationFee,
         gst,

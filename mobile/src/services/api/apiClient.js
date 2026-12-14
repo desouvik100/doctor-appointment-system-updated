@@ -67,6 +67,8 @@ const transformError = (error) => {
       message: data?.message || getDefaultErrorMessage(status),
       statusCode: status,
       code: data?.code || undefined,
+      requiresAccountLinking: Boolean(data?.requiresAccountLinking),
+      authoritativeGoogleEmail: data?.authoritativeGoogleEmail,
       errors: data?.errors || [],
     };
   }

@@ -55,17 +55,17 @@ export const applyCoupon = async (couponCode, amount) => {
 };
 
 export const getRefundStatus = async (appointmentId) => {
-  const response = await apiClient.get(`/payments/refund/${appointmentId}`);
+  const response = await apiClient.get(`/payments/status/${appointmentId}`);
   return response.data;
 };
 
 export const requestRefund = async (appointmentId, reason) => {
-  const response = await apiClient.post('/payments/refund', { appointmentId, reason });
+  const response = await apiClient.post('/refunds/request', { appointmentId, reason });
   return response.data;
 };
 
-export const getReceipt = async (paymentId) => {
-  const response = await apiClient.get(`/payments/receipt/${paymentId}`);
+export const getReceipt = async (appointmentId) => {
+  const response = await apiClient.get(`/payments/receipt/${appointmentId}`);
   return response.data;
 };
 

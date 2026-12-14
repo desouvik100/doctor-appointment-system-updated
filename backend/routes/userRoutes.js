@@ -5,6 +5,7 @@ const User = require('../models/User');
 const Clinic = require('../models/Clinic');
 const aiSecurityService = require('../services/aiSecurityService');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
+const { isGooglePatientProfileIncomplete } = require('../middleware/profileCompletionMiddleware');
 const router = express.Router();
 
 const logAccountOperation = async (req, action, targetUser, details = {}) => {
@@ -37,7 +38,7 @@ const logAccountOperation = async (req, action, targetUser, details = {}) => {
 router.get('/me', verifyToken, async (req, res) => {
   try { 
     const user = await User.findById(req.user.id || req.user.userId)
-      .select('name email phone role clinicId clinicName emrPlan profilePhoto department isActive lastLogin walletBalance loyaltyPoints bloodGroup emergencyContact address allergies dateOfBirth gender');
+      .select('name email phone role clinicId clinicName emrPlan profilePhoto department isActive lastLogin walletBalance loyaltyPoints bloodGroup emergencyContact address allergies dateOfBirth gender googleId authProvider termsAccepted privacyPolicyAccepted profileCompleted');
 
     if (!user) {
      return res.status(404).json({ message: 'User not found' });
@@ -57,16 +58,22 @@ router.get('/me', verifyToken, async (req, res) => {
       id: user._id,
       name: user.name,
       email: user.email,
-      phone: user.phone,
+      phone: user.phone || '',
       role: user.role,
       clinicId: user.clinicId, 
       clinicName: user.clinicName,
-     emrPlan: user.emrPlan || 'basic',
+      emrPlan: user.emrPlan || 'basic',
       profilePhoto: user.profilePhoto,
       department: user.department,
       isActive: user.isActive,
       lastLogin: user.lastLogin,
-      walletBalance: user.walletBalance || 0, 
+      walletBalance: user.walletBalance || 0,
+      googleId: user.googleId || null,
+      authProvider: user.authProvider || 'local',
+      termsAccepted: Boolean(user.termsAccepted),
+      privacyPolicyAccepted: Boolean(user.privacyPolicyAccepted),
+      profileCompleted: !isGooglePatientProfileIncomplete(user),
+      needsProfileCompletion: isGooglePatientProfileIncomplete(user),
     });
   } catch (error) {
     console.error('Error fetching current user:', error);
@@ -234,8 +241,15 @@ router.put('/profile', verifyToken, async (req, res) => {
       chronicConditions,
       emergencyContact,
       termsAccepted,
-      privacyPolicyAccepted
+      privacyPolicyAccepted,
+      completeProfile
     } = req.body
+
+    const existingUser = await User.findById(userId)
+      .select('role phone authProvider googleId termsAccepted privacyPolicyAccepted profileCompleted');
+    if (!existingUser) {
+      return res.status(404).json({ message: 'User not found' });
+    }
 
     const allowedUpdates = {};
     if (name !== undefined) {
@@ -279,6 +293,24 @@ router.put('/profile', verifyToken, async (req, res) => {
       allowedUpdates.privacyPolicyAcceptedAt = new Date();
     }
 
+    const nextPhone = allowedUpdates.phone !== undefined ? allowedUpdates.phone : existingUser.phone;
+    const nextTerms = allowedUpdates.termsAccepted === true || existingUser.termsAccepted === true;
+    const nextPrivacy = allowedUpdates.privacyPolicyAccepted === true || existingUser.privacyPolicyAccepted === true;
+
+    if (completeProfile === true) {
+      if (!nextPhone || !/^[6-9]\d{9}$/.test(String(nextPhone).trim())) {
+        return res.status(400).json({ success: false, message: 'A valid 10-digit phone number is required to complete your profile' });
+      }
+      if (!nextTerms || !nextPrivacy) {
+        return res.status(400).json({ success: false, message: 'Please accept the Terms of Service and Privacy Policy to continue' });
+      }
+    }
+
+    if (nextPhone && nextTerms && nextPrivacy && !existingUser.profileCompleted) {
+      allowedUpdates.profileCompleted = true;
+      allowedUpdates.profileCompletedAt = new Date();
+    }
+
    const user = await User.findByIdAndUpdate(
       userId,
       { $set: allowedUpdates },
@@ -291,7 +323,18 @@ router.put('/profile', verifyToken, async (req, res) => {
 
     const userObj = user.toObject();
     userObj.id = user._id;
-    res.json({ success: true, message: 'Profile updated successfully', user: userObj });
+    const incomplete =
+      typeof isGooglePatientProfileIncomplete === 'function'
+        ? isGooglePatientProfileIncomplete(userObj)
+        : false;
+    userObj.profileCompleted = !incomplete;
+    userObj.needsProfileCompletion = incomplete;
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      needsProfileCompletion: incomplete,
+      user: userObj
+    });
   } catch (error) {
     console.error('Update profile error:', error);
     if (error?.name === 'ValidationError') {

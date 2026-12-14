@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
+import apiClient, {
   clearAuthTokens,
   getAuthToken,
   getRefreshToken,
@@ -45,6 +45,16 @@ const resolveUserId = (u) => {
   if (!u || typeof u !== 'object') return null;
   const raw = u.id || u._id || u.userId;
   return raw ? String(raw) : null;
+};
+
+export const isPatientProfileIncomplete = (userData) => {
+  if (!userData || typeof userData !== 'object') return false;
+  const role = String(userData.role || userData.userType || 'patient').toLowerCase();
+  if (role !== 'patient') return false;
+  if (userData.needsProfileCompletion === true) return true;
+  if (userData.authProvider !== 'google') return false;
+  const hasPhone = typeof userData.phone === 'string' && userData.phone.trim().length > 0;
+  return !hasPhone || !userData.termsAccepted || !userData.privacyPolicyAccepted;
 };
 
 const normalizeUser = (userData) => {
@@ -175,6 +185,19 @@ export const UserProvider = ({ children }) => {
           const restoredDraft = await readUserScopedDraft(uid);
           setUser({ ...parsedUser, token });
           setBookingDraftState(restoredDraft);
+          // Reconcile profile completion status from backend when online so local cache cannot bypass gates.
+          apiClient
+            .get('/users/me', { dedupe: false })
+            .then(async (res) => {
+              const serverUser = res?.data;
+              if (serverUser && (serverUser.id || serverUser._id)) {
+                const merged = normalizeUser({ ...parsedUser, ...serverUser });
+                await AsyncStorage.setItem('user', JSON.stringify(merged));
+                userRef.current = { ...merged, token };
+                setUser({ ...merged, token });
+              }
+            })
+            .catch(() => {});
           return;
         }
       }

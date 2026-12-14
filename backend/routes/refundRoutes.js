@@ -28,7 +28,8 @@ router.get('/preview/:appointmentId', verifyToken, async (req, res) => {
     const appointment = await Appointment.findById(appointmentId);
     if (!appointment) {
       return res.status(404).json({ success: false, message: 'Appointment not found' });
-    }
+    }
+
     const tokenUserId = req.user.id || req.user._id;
     if (req.user.role === 'patient') {
       if (appointment.userId.toString() !== tokenUserId.toString()) {
@@ -76,7 +77,8 @@ router.post('/process', verifyTokenWithRole(['admin', 'receptionist']), async (r
       });
     }
     
-    const result = await refundPolicyService.processRefund( 
+    const result = await refundPolicyService.processRefund(
+ 
       appointmentId,
       cancelledBy || 'patient',
       reason || ''
@@ -106,7 +108,8 @@ router.post('/request', verifyToken, async (req, res) => {
         success: false, 
         message: 'Appointment ID is required' 
       });
-    }
+    }
+
     const Appointment = require('../models/Appointment');
     const appointment = await Appointment.findById(appointmentId);
     
@@ -122,19 +125,29 @@ router.post('/request', verifyToken, async (req, res) => {
         success: false, 
         message: 'You can only request refund for your own appointments' 
      });
-    }
-    const preview = await refundPolicyService.previewRefund(appointmentId, 'patient');
+    }
+
+    const preview = await refundPolicyService.previewRefund(appointmentId, 'patient');
+
     if (preview.eligible) {
-      const result = await refundPolicyService.processRefund( 
+      const result = await refundPolicyService.processRefund(
+ 
         appointmentId,
         'patient',
         reason || 'Patient requested cancellation'
-      );
-      appointment.status = 'cancelled';
-      appointment.cancellationReason = reason || 'Patient requested cancellation';
-      appointment.cancelledBy = 'patient';
-      appointment.cancelledAt = new Date();
-      await appointment.save();
+      );
+
+      await Appointment.updateOne(
+        { _id: appointmentId },
+        {
+          $set: {
+            status: 'cancelled',
+            cancellationReason: reason || 'Patient requested cancellation',
+            cancelledBy: 'patient',
+            cancelledAt: new Date()
+          }
+        }
+      );
       
       res.json({
        success: true,
@@ -146,7 +159,8 @@ router.post('/request', verifyToken, async (req, res) => {
       res.json({
         success: false,
         message: preview.reason,
-        refundDetails: preview, 
+        refundDetails: preview,
+ 
         appointmentCancelled: false
       });
    }
@@ -180,17 +194,25 @@ router.post('/doctor-cancel', verifyTokenWithRole(['doctor', 'admin', 'reception
         success: false, 
         message: 'Appointment not found' 
       });
-    }
+    }
+
     const result = await refundPolicyService.processRefund(
       appointmentId,
       'doctor',
       reason || 'Doctor cancelled the appointment'
-    );
-    appointment.status = 'cancelled';
-    appointment.cancellationReason = reason || 'Doctor cancelled the appointment';
-    appointment.cancelledBy = 'doctor';
-    appointment.cancelledAt = new Date();
-    await appointment.save();
+    );
+
+    await Appointment.updateOne(
+      { _id: appointmentId },
+      {
+        $set: {
+          status: 'cancelled',
+          cancellationReason: reason || 'Doctor cancelled the appointment',
+          cancelledBy: 'doctor',
+          cancelledAt: new Date()
+        }
+      }
+    );
    try {
       const { sendCancellationEmail } = require('../services/emailService');
       await sendCancellationEmail({
@@ -202,7 +224,8 @@ router.post('/doctor-cancel', verifyTokenWithRole(['doctor', 'admin', 'reception
         appointmentTime: appointment.time,
         reason: appointment.cancellationReason,
        cancelledBy: 'doctor',
-        refundAmount: result.refundCalculation.refundAmount, 
+        refundAmount: result.refundCalculation.refundAmount,
+ 
         walletCredit: result.refundCalculation.walletCredit
      });
     } catch (emailError) {
@@ -227,7 +250,8 @@ router.post('/doctor-cancel', verifyTokenWithRole(['doctor', 'admin', 'reception
 router.get('/history/:userId', verifyToken, async (req, res) => {
   try {
     const { userId } = req.params;
-   const requestingUserId = req.user.id || req.user._id;
+   const requestingUserId = req.user.id || req.user._id;
+
     if (req.user.role !== 'admin' && userId !== requestingUserId.toString()) {
       return res.status(403).json({ 
         success: false, 
@@ -237,7 +261,8 @@ router.get('/history/:userId', verifyToken, async (req, res) => {
     
     const Appointment = require('../models/Appointment');
     const refundedAppointments = await Appointment.find({
-      userId: userId, 
+      userId: userId,
+ 
       paymentStatus: { $in: ['refunded', 'refund_requested'] }
     })
     .populate('doctorId', 'name specialization')

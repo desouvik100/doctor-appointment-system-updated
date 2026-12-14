@@ -1,8 +1,4 @@
-import { palette } from '../../theme/palette';
-
-
 import React, { useState, useEffect, useCallback } from 'react';
-// import moment from 'moment';
 import {
   View,
   Text,
@@ -13,52 +9,110 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
+import dayjs from 'dayjs';
 import { useTheme } from '../../context/ThemeContext';
 import { useSocket, SOCKET_EVENTS } from '../../context/SocketContext';
-import { typography, spacing, borderRadius } from '../../theme/typography';
-import { shadows } from '../../theme/shadows';
 import Card from '../../components/common/Card';
 import Avatar from '../../components/common/Avatar';
 import Button from '../../components/common/Button';
 import CancelModal from './components/CancelModal';
 import QueueTracker from './components/QueueTracker';
 import { getAppointmentById, cancelAppointment, checkIn } from '../../services/api/appointmentService';
+import {
+  getPaymentReceipt,
+  reconcilePayment,
+  previewRefund,
+  requestRefund,
+} from '../../services/paymentService';
 import { resolveDoctorFee } from '../../utils/doctorFee';
-import dayjs from 'dayjs';
+import {
+  PaymentReceipt,
+  RefundStatusCard,
+  PaymentActionButton,
+  getPaymentTokens,
+  formatINR,
+} from '../../components/payment';
 
 const AppointmentDetailsScreen = ({ navigation, route }) => {
-  const { colors, isDarkMode } = useTheme();
+  const { isDarkMode } = useTheme();
+  const t = getPaymentTokens(isDarkMode);
+  const insets = useSafeAreaInsets();
   const { subscribe, isConnected } = useSocket();
-  const styles = React.useMemo(() => makeStyles(colors), [colors]);
-
-
   const { appointment, appointmentId } = route.params || {};
+
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const [loading, setLoading] = useState(!appointment);
+  const [checkingPayment, setCheckingPayment] = useState(false);
   const [appointmentData, setAppointmentData] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [refundPreview, setRefundPreview] = useState(null);
 
-  const fetchAppointment = useCallback(async (showSpinner = true) => {
-    const id = appointmentId || appointment?._id || appointment?.id;
-    if (!id) return;
-    try {
-      if (showSpinner) setLoading(true);
-      const response = await getAppointmentById(id);
-      const apt = response?.data || response;
-      setAppointmentData(formatAppointment(apt));
-    } catch (error) {
-      if (showSpinner) {
-        Alert.alert('Error', 'Failed to load appointment details');
-        navigation.goBack();
+  const formatAppointment = (apt) => ({
+    id: apt._id || apt.id,
+    doctor: {
+      id: apt.doctorId?._id || apt.doctorId || apt.doctor?._id || apt.doctor?.id,
+      name: apt.doctorName || apt.doctor?.name || 'Doctor',
+      specialty: apt.specialty || apt.doctor?.specialty || 'Specialist',
+      fee:
+        apt.paymentDetails?.amount ??
+        apt.payment?.totalAmount ??
+        resolveDoctorFee(apt.doctorId || apt.doctor || { fee: apt.fee }, apt.consultationType).amount,
+      photo: apt.doctorPhoto || apt.doctor?.profilePhoto,
+    },
+    clinicId: apt.clinicId?._id || apt.clinicId || apt.clinic?._id || null,
+    date: apt.date || apt.appointmentDate,
+    time:
+      apt.time || apt.timeSlot || apt.estimatedTime || dayjs(apt.appointmentDate).format('h:mm A'),
+    type: apt.consultationType === 'online' || apt.type === 'video' ? 'video' : 'clinic',
+    status: apt.status || 'pending',
+    patient: {
+      name: apt.patientName || apt.patient?.name || 'Patient',
+      id: apt.userId?._id || apt.userId || apt.patient?._id,
+    },
+    queuePosition: apt.queueNumber ?? apt.tokenNumber ?? apt.queuePosition ?? null,
+    estimatedWait: apt.estimatedWait || 15,
+    clinicAddress: apt.clinicAddress || apt.clinic?.address || 'Clinic Address',
+    clinicName: apt.clinicName || apt.clinic?.name,
+    reason: apt.reason,
+    paymentStatus: apt.paymentStatus || 'pending',
+    canonicalPaymentStatus: apt.canonicalPaymentStatus || null,
+    refundDetails: apt.refundDetails || null,
+  });
+
+  const fetchAppointment = useCallback(
+    async (showSpinner = true) => {
+      const id = appointmentId || appointment?._id || appointment?.id;
+      if (!id) return;
+      try {
+        if (showSpinner) setLoading(true);
+        const response = await getAppointmentById(id);
+        const apt = response?.data || response;
+        const formatted = formatAppointment(apt);
+        setAppointmentData(formatted);
+
+        if (formatted.paymentStatus === 'completed') {
+          getPaymentReceipt(id)
+            .then((r) => {
+              if (r.success && r.receipt) setReceipt(r.receipt);
+            })
+            .catch(() => {});
+        }
+      } catch {
+        if (showSpinner) {
+          Alert.alert('Error', 'Failed to load appointment details');
+          navigation.goBack();
+        }
+      } finally {
+        if (showSpinner) setLoading(false);
       }
-    } finally {
-      if (showSpinner) setLoading(false);
-    }
-  }, [appointmentId, appointment]);
+    },
+    [appointmentId, appointment, navigation]
+  );
 
   useEffect(() => {
     if (appointment) {
@@ -70,7 +124,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
     } else {
       setLoading(false);
     }
-  }, [appointment, appointmentId]);
+  }, [appointment, appointmentId, fetchAppointment]);
 
   useFocusEffect(
     useCallback(() => {
@@ -84,38 +138,63 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
     if (!isConnected) return;
     const u1 = subscribe(SOCKET_EVENTS.APPOINTMENT_UPDATED, () => fetchAppointment(false));
     const u2 = subscribe(SOCKET_EVENTS.QUEUE_UPDATED, () => fetchAppointment(false));
-    return () => { u1(); u2(); };
+    return () => {
+      u1();
+      u2();
+    };
   }, [isConnected, subscribe, fetchAppointment]);
 
-  const formatAppointment = (apt) => ({
-   id: apt._id || apt.id,
-    doctor: {
-      id: apt.doctorId?._id || apt.doctorId || apt.doctor?._id || apt.doctor?.id,
-      name: apt.doctorName || apt.doctor?.name || 'Doctor',
-      specialty: apt.specialty || apt.doctor?.specialty || 'Specialist',
-      fee: resolveDoctorFee(apt.doctorId || apt.doctor || { fee: apt.fee }, apt.consultationType).amount,
-      photo: apt.doctorPhoto || apt.doctor?.profilePhoto,
-    },
-    clinicId: apt.clinicId?._id || apt.clinicId || apt.clinic?._id || null,
-   date: apt.date || apt.appointmentDate,
-    time: apt.time || apt.timeSlot || apt.estimatedTime || dayjs(apt.appointmentDate).format('h:mm A'),
-    type: apt.consultationType === 'online' || apt.type === 'video' ? 'video' : 'clinic',
-   status: apt.status || 'pending',
-   patient: {
-      name: apt.patientName || apt.patient?.name || 'Patient',
+  const handleOpenCancel = async () => {
+    if (appointmentData?.paymentStatus === 'completed') {
+      const res = await previewRefund(appointmentData.id).catch(() => null);
+      if (res?.success && res.preview) {
+        setRefundPreview(res.preview);
+      }
+    }
+    setShowCancelModal(true);
+  };
 
-      id: apt.userId || apt.patient?._id,
-    },
-     queuePosition: apt.queueNumber ?? apt.tokenNumber ?? apt.queuePosition ?? null,
-   estimatedWait: apt.estimatedWait || 15,
-    clinicAddress: apt.clinicAddress || apt.clinic?.address || 'Clinic Address',
-    clinicName: apt.clinicName || apt.clinic?.name,
-    reason: apt.reason,
-    paymentStatus: apt.paymentStatus || 'pending',
-  });
+  const handleCancel = async (reason) => {
+    try {
+      if (appointmentData?.paymentStatus === 'completed') {
+        const res = await requestRefund(appointmentData.id, reason || 'Patient requested cancellation');
+        if (res.success) {
+          setShowCancelModal(false);
+          Alert.alert(
+            'Appointment Cancelled',
+            res.message || 'Refund initiated according to the 6-hour cancellation policy.'
+          );
+          fetchAppointment(false);
+          return;
+        }
+      }
 
-  const formatDate = (dateStr) => {
-    return dayjs(dateStr).format('dddd, MMMM D, YYYY');
+      await cancelAppointment(appointmentData.id, reason);
+      setShowCancelModal(false);
+      Alert.alert('Appointment Cancelled', 'Your appointment has been cancelled.');
+      navigation.goBack();
+    } catch (error) {
+      Alert.alert('Error', error.message || 'Failed to cancel appointment');
+    }
+  };
+
+  const handleCheckPayment = async () => {
+    if (!appointmentData?.id) return;
+    setCheckingPayment(true);
+    try {
+      const res = await reconcilePayment(appointmentData.id);
+      if (res.verified) {
+        Alert.alert('Payment Verified', 'Your payment is confirmed.');
+      } else {
+        Alert.alert(
+          'Confirmation Pending',
+          res.message || "We're confirming your payment. Please don't pay again."
+        );
+      }
+      await fetchAppointment(false);
+    } finally {
+      setCheckingPayment(false);
+    }
   };
 
   const handleReschedule = () => {
@@ -125,21 +204,8 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
         name: appointmentData.doctor?.name,
         specialty: appointmentData.doctor?.specialty,
       },
-
       rescheduleAppointmentId: appointmentData.id,
     });
-  };
-
-  const handleCancel = async (reason) => {
-    try {
-      await cancelAppointment(appointmentData.id, reason);
-  // TODO: add error boundary here
-      setShowCancelModal(false);
-      Alert.alert('Appointment Cancelled', 'Your appointment has been cancelled. Refund will be processed within 3-5 business days.');
-      navigation.goBack();
-    } catch (error) {
-      Alert.alert('Error', error.message || 'Failed to cancel appointment');
-    }
   };
 
   const handleJoinCall = () => {
@@ -155,7 +221,7 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
     try {
       await checkIn(appointmentData.id);
       Alert.alert('Check-in Successful', 'You have been checked in. Please wait for your turn.');
-     fetchAppointment();
+      fetchAppointment(false);
     } catch (error) {
       Alert.alert('Error', error.message || 'Failed to check in');
     }
@@ -163,42 +229,72 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
 
   if (loading) {
     return (
-      <View style={[styles.container, styles.loadingContainer]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading appointment...</Text>
+      <View style={[styles.container, styles.center, { backgroundColor: t.background }]}>
+        <ActivityIndicator size="large" color={t.primary} />
+        <Text style={[styles.loadingText, { color: t.secondaryText }]}>
+          Loading appointment...
+        </Text>
       </View>
     );
   }
 
   if (!appointmentData) {
     return (
-      <View style={[styles.container, styles.loadingContainer]}>
-        <Text style={styles.errorText}>Appointment not found</Text>
+      <View style={[styles.container, styles.center, { backgroundColor: t.background }]}>
+        <Text style={[styles.errorText, { color: t.error }]}>Appointment not found</Text>
         <Button title="Go Back" onPress={() => navigation.goBack()} />
       </View>
     );
   }
 
+  const paymentBadge =
+    appointmentData.paymentStatus === 'completed'
+      ? { text: 'Verified Paid', color: t.success, bg: t.successBg }
+      : appointmentData.paymentStatus === 'refunded'
+        ? { text: 'Refunded', color: t.success, bg: t.successBg }
+        : appointmentData.paymentStatus === 'refund_requested'
+          ? { text: 'Refund Pending', color: t.warning, bg: t.warningBg }
+          : appointmentData.paymentStatus === 'failed'
+            ? { text: 'Payment Failed', color: t.error, bg: t.errorBg }
+            : { text: 'Pending Payment', color: t.warning, bg: t.warningBg };
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-         <Text style={styles.backIcon}>←</Text>
+    <View style={[styles.container, { backgroundColor: t.background }]}>
+      <StatusBar
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor={t.background}
+      />
+
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: t.card,
+            borderBottomColor: t.border,
+            paddingTop: Math.max(insets.top, 16) + 6,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: t.cardAlt, borderColor: t.border }]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={20} color={t.heading} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Appointment Details</Text>
-        <View style={styles.placeholder} />
+        <Text style={[styles.headerTitle, { color: t.heading }]}>Appointment Details</Text>
+        <View style={{ width: 48 }} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <LinearGradient
-          colors={
-            appointmentData.status === 'completed' || appointmentData.status === 'confirmed'
-              ? (colors.gradientPrimary || [palette.mint, palette.teal])
-              : (colors.gradientSecondary || [palette.iris, palette.deepIris])
-          }
-          style={styles.statusBanner}
-        >
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 24) + 24 },
+        ]}
+      >
+        <View style={[styles.statusBanner, { backgroundColor: t.primary }]}>
           <Ionicons
             name={
               appointmentData.status === 'completed'
@@ -207,22 +303,24 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
                   ? 'radio-button-on'
                   : appointmentData.status === 'confirmed'
                     ? 'checkmark-circle'
-                    : 'time-outline'
+                    : appointmentData.status === 'cancelled'
+                      ? 'close-circle'
+                      : 'time-outline'
             }
             size={20}
             color="#FFFFFF"
-            style={{ marginRight: 8 }}
           />
           <Text style={styles.statusText}>
             {appointmentData.status === 'completed'
-              ? `Appointment Completed (Queue #${appointmentData.queuePosition})`
-              : appointmentData.status === 'in_progress'
-                ? `In Consultation Now (Queue #${appointmentData.queuePosition})`
-                : appointmentData.status === 'confirmed'
-                  ? `Confirmed · Queue #${appointmentData.queuePosition}`
-                  : `Pending · Queue #${appointmentData.queuePosition}`}
+              ? `Completed · Queue #${appointmentData.queuePosition || '-'}`
+              : appointmentData.status === 'confirmed'
+                ? `Confirmed · Queue #${appointmentData.queuePosition || '-'}`
+                : appointmentData.status === 'cancelled'
+                  ? 'Cancelled'
+                  : `Pending Confirmation · Queue #${appointmentData.queuePosition || '-'}`}
           </Text>
-        </LinearGradient>
+        </View>
+
         <Card variant="gradient" style={styles.doctorCard}>
           <View style={styles.doctorRow}>
             <Avatar name={appointmentData.doctor?.name || 'Doctor'} size="large" />
@@ -232,57 +330,56 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
             </View>
           </View>
         </Card>
-        <Card variant="default" style={styles.detailsCard}>
-          <View style={styles.detailRow}>
-           <View style={styles.detailItem}>
-             <Ionicons name="calendar-outline" size={18} color={colors.primary} style={styles.detailIcon} />
-              <View>
-                <Text style={styles.detailLabel}>Date</Text>
-                <Text style={styles.detailValue}>{formatDate(appointmentData.date)}</Text>
-              </View>
-            </View>
-          </View>
-          <View style={styles.detailRow}>
-            <View style={styles.detailItem}>
-              <Ionicons name="ticket-outline" size={18} color={colors.primary} style={styles.detailIcon} />
-              <View>
-                <Text style={styles.detailLabel}>Your Queue Number</Text>
-                <Text style={[styles.detailValue, { color: colors.primary }]}>Queue #{appointmentData.queuePosition}</Text>
-              </View>
-            </View>
-          </View>
-          <View style={styles.detailRow}>
-            <View style={styles.detailItem}>
-             <Text style={styles.detailIcon}>{appointmentData.type === 'video' ? '📹' : '🏥'}</Text>
-              <View>
-                <Text style={styles.detailLabel}>Consultation Type</Text>
-                <Text style={styles.detailValue}>
-                  {appointmentData.type === 'video' ? 'Video Call' : 'Clinic Visit'}
-                </Text>
-              </View>
-            </View>
-          </View>
-          <View style={styles.detailRow}>
-            <View style={styles.detailItem}>
-              <Text style={styles.detailIcon}>👤</Text>
-              <View>
-               <Text style={styles.detailLabel}>Patient</Text>
-                <Text style={styles.detailValue}>{appointmentData.patient?.name || 'Patient'}</Text>
-              </View>
 
-            </View>
-          </View>
+        <View style={[styles.detailsCard, { backgroundColor: t.card, borderColor: t.border }]}>
           <View style={styles.detailRow}>
-            <View style={styles.detailItem}>
-              <Text style={styles.detailIcon}>🆔</Text>
-              <View>
-                <Text style={styles.detailLabel}>Booking ID</Text>
-                <Text style={styles.detailValue}>{appointmentData.id}</Text>
-              </View>
+            <Ionicons name="calendar-outline" size={18} color={t.primary} />
+            <View style={styles.detailTexts}>
+              <Text style={[styles.detailLabel, { color: t.secondaryText }]}>Date & Time</Text>
+              <Text style={[styles.detailValue, { color: t.heading }]}>
+                {dayjs(appointmentData.date).format('ddd, MMM D, YYYY')}
+                {appointmentData.time ? ` · ${appointmentData.time}` : ''}
+              </Text>
             </View>
           </View>
-        </Card>
-        {appointmentData.type === 'clinic' && ['confirmed', 'checked-in', 'in_progress', 'completed'].includes(appointmentData.status) && (
+
+          <View style={[styles.detailRow, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <Ionicons
+              name={appointmentData.type === 'video' ? 'videocam-outline' : 'business-outline'}
+              size={18}
+              color={t.primary}
+            />
+            <View style={styles.detailTexts}>
+              <Text style={[styles.detailLabel, { color: t.secondaryText }]}>Consultation Mode</Text>
+              <Text style={[styles.detailValue, { color: t.heading }]}>
+                {appointmentData.type === 'video' ? 'Online Video Call' : 'In-Clinic Visit'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={[styles.detailRow, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <Ionicons name="person-outline" size={18} color={t.primary} />
+            <View style={styles.detailTexts}>
+              <Text style={[styles.detailLabel, { color: t.secondaryText }]}>Patient</Text>
+              <Text style={[styles.detailValue, { color: t.heading }]}>
+                {appointmentData.patient?.name || 'Patient'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={[styles.detailRow, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <Ionicons name="document-text-outline" size={18} color={t.primary} />
+            <View style={styles.detailTexts}>
+              <Text style={[styles.detailLabel, { color: t.secondaryText }]}>Booking ID</Text>
+              <Text style={[styles.detailValue, { color: t.heading }]} numberOfLines={1}>
+                {appointmentData.id}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {appointmentData.type === 'clinic' &&
+        ['confirmed', 'checked-in', 'in_progress', 'completed'].includes(appointmentData.status) ? (
           <QueueTracker
             appointmentId={appointmentData.id}
             clinicId={appointmentData.clinicId}
@@ -290,57 +387,111 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
             initialPosition={appointmentData.queuePosition}
             initialWait={appointmentData.estimatedWait}
           />
-        )}
-        {appointmentData.type === 'clinic' && (
-          <Card variant="default" style={styles.qrSection}>
-            <TouchableOpacity style={styles.qrHeader} onPress={() => setShowQR(!showQR)}>
-              <Text style={styles.qrTitle}>Check-in QR Code</Text>
-              <Text style={styles.qrToggle}>{showQR ? '▲' : '▼'}</Text>
-            </TouchableOpacity>
-            {showQR && (
-              <View style={styles.qrContainer}>
-                <QRCode
-                  value={JSON.stringify({ bookingId: appointmentData.id, patientId: appointmentData.patient?.id })}
+        ) : null}
 
-                  size={150}
-                  backgroundColor="white"
-                  color={colors.background}
-                />
-                <Text style={styles.qrHint}>Show this at the clinic for quick check-in</Text>
-              </View>
-            )}
-          </Card>
-        )}
-        {appointmentData.type === 'clinic' && (
-          <Card variant="default" style={styles.addressCard}>
-            <View style={styles.addressHeader}>
-              <Text style={styles.addressIcon}>📍</Text>
-              <Text style={styles.addressTitle}>Clinic Location</Text>
-            </View>
-            <Text style={styles.addressText}>{appointmentData.clinicAddress}</Text>
-            <TouchableOpacity style={styles.directionsBtn}>
-              <Text style={styles.directionsBtnText}>Get Directions</Text>
+        {appointmentData.type === 'clinic' && appointmentData.status !== 'cancelled' ? (
+          <View style={[styles.qrSection, { backgroundColor: t.card, borderColor: t.border }]}>
+            <TouchableOpacity
+              style={styles.qrHeader}
+              onPress={() => setShowQR(!showQR)}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.qrTitle, { color: t.heading }]}>Check-in QR Code</Text>
+              <Ionicons
+                name={showQR ? 'chevron-up-outline' : 'chevron-down-outline'}
+                size={20}
+                color={t.secondaryText}
+              />
             </TouchableOpacity>
-          </Card>
-        )}
-        <Card variant="default" style={styles.paymentCard}>
+            {showQR ? (
+              <View style={styles.qrContainer}>
+                <View style={styles.qrBox}>
+                  <QRCode
+                    value={JSON.stringify({
+                      bookingId: appointmentData.id,
+                      patientId: appointmentData.patient?.id,
+                    })}
+                    size={150}
+                  />
+                </View>
+                <Text style={[styles.qrHint, { color: t.secondaryText }]}>
+                  Show this at clinic reception for quick check-in.
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={[styles.paymentCard, { backgroundColor: t.card, borderColor: t.border }]}>
           <View style={styles.paymentRow}>
-            <Text style={styles.paymentLabel}>Consultation Fee</Text>
-            <Text style={styles.paymentValue}>₹{appointmentData.doctor?.fee || 0}</Text>
+            <Text style={[styles.paymentLabel, { color: t.secondaryText }]}>Payable Amount</Text>
+            <Text style={[styles.paymentValue, { color: t.heading }]}>
+              {formatINR(appointmentData.doctor?.fee || 0)}
+            </Text>
           </View>
           <View style={styles.paymentRow}>
-            <Text style={styles.paymentLabel}>Payment Status</Text>
-            <Text style={styles.paymentPaid}>✓ Paid</Text>
+            <Text style={[styles.paymentLabel, { color: t.secondaryText }]}>Payment Status</Text>
+            <View style={[styles.statusPill, { backgroundColor: paymentBadge.bg }]}>
+              <Text style={[styles.statusPillText, { color: paymentBadge.color }]}>
+                {paymentBadge.text}
+              </Text>
+            </View>
           </View>
-        </Card>
-       <View style={styles.actionButtons}>
-         {appointmentData.type === 'video' && appointmentData.status === 'confirmed' && (
+
+          {['pending', 'failed'].includes(appointmentData.paymentStatus) &&
+          appointmentData.status !== 'cancelled' ? (
+            <View style={{ marginTop: 12, gap: 10 }}>
+              <PaymentActionButton
+                label="Check Payment Status"
+                variant="secondary"
+                iconName="refresh-outline"
+                loading={checkingPayment}
+                onPress={handleCheckPayment}
+              />
+              <PaymentActionButton
+                label="Complete Payment"
+                iconName="card-outline"
+                onPress={() =>
+                  navigation.navigate('Payment', {
+                    appointmentId: appointmentData.id,
+                    doctor: appointmentData.doctor,
+                    date: appointmentData.date,
+                    time: appointmentData.time,
+                    consultationType:
+                      appointmentData.type === 'video' ? 'online' : 'in_person',
+                    patient: appointmentData.patient,
+                  })
+                }
+              />
+            </View>
+          ) : null}
+        </View>
+
+        {receipt ? <PaymentReceipt receipt={receipt} /> : null}
+
+        {['refund_requested', 'refunded'].includes(appointmentData.paymentStatus) ||
+        appointmentData.refundDetails?.refundId ? (
+          <RefundStatusCard
+            status={appointmentData.canonicalPaymentStatus || appointmentData.paymentStatus}
+            refundAmount={appointmentData.refundDetails?.amount || 0}
+            refundId={appointmentData.refundDetails?.refundId}
+            reason={appointmentData.refundDetails?.reason}
+            updatedAtLabel={
+              appointmentData.refundDetails?.processedAt
+                ? `Processed ${new Date(appointmentData.refundDetails.processedAt).toLocaleDateString('en-IN')}`
+                : undefined
+            }
+          />
+        ) : null}
+
+        <View style={styles.actionButtons}>
+          {appointmentData.type === 'video' && appointmentData.status === 'confirmed' ? (
             <Button title="Join Video Call" onPress={handleJoinCall} fullWidth size="large" />
-          )}
-          {appointmentData.type === 'clinic' && appointmentData.status === 'confirmed' && (
+          ) : null}
+          {appointmentData.type === 'clinic' && appointmentData.status === 'confirmed' ? (
             <Button title="Check In" onPress={handleCheckIn} fullWidth size="large" />
-          )}
-          {appointmentData.status === 'completed' && (
+          ) : null}
+          {appointmentData.status === 'completed' ? (
             <Button
               title="Write Review"
               onPress={() => {
@@ -352,105 +503,103 @@ const AppointmentDetailsScreen = ({ navigation, route }) => {
               fullWidth
               size="large"
             />
-
-          )}
-          {appointmentData.status !== 'completed' && appointmentData.status !== 'cancelled' && (
+          ) : null}
+          {appointmentData.status !== 'completed' && appointmentData.status !== 'cancelled' ? (
             <View style={styles.secondaryActions}>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={handleReschedule}>
-                <Text style={styles.secondaryBtnText}>Reschedule</Text>
+              <TouchableOpacity
+                style={[styles.secondaryBtn, { borderColor: t.border, backgroundColor: t.card }]}
+                onPress={handleReschedule}
+              >
+                <Text style={[styles.secondaryBtnText, { color: t.heading }]}>Reschedule</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.secondaryBtn, styles.cancelBtn]} onPress={() => setShowCancelModal(true)}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+              <TouchableOpacity
+                style={[styles.secondaryBtn, { borderColor: t.error, backgroundColor: t.errorBg }]}
+                onPress={handleOpenCancel}
+              >
+                <Text style={[styles.cancelBtnText, { color: t.error }]}>Cancel Booking</Text>
               </TouchableOpacity>
             </View>
-          )}
+          ) : null}
         </View>
       </ScrollView>
-
 
       <CancelModal
         visible={showCancelModal}
         onClose={() => setShowCancelModal(false)}
         onConfirm={handleCancel}
-        refundAmount={appointmentData.doctor?.fee || 0}
+        refundAmount={refundPreview?.refundAmount ?? appointmentData.doctor?.fee ?? 0}
       />
     </View>
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  loadingContainer: {
-    alignItems: 'center',
-
-    justifyContent: 'center'
-  },
-  loadingText: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
-    marginTop: spacing.md
-  },
-  errorText: {
-    ...typography.bodyLarge,
-    color: colors.error,
-    marginBottom: spacing.lg
-  },
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center', padding: 20 },
+  loadingText: { fontSize: 14, marginTop: 12 },
+  errorText: { fontSize: 16, fontWeight: '600', marginBottom: 16 },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
   backBtn: {
-    width: 44, height: 44, borderRadius: borderRadius.lg, backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.surfaceBorder,
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  backIcon: { fontSize: 20, color: colors.textPrimary },
-  headerTitle: { ...typography.headlineMedium, color: colors.textPrimary },
-  placeholder: { width: 44 },
-  scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.huge },
+  headerTitle: { fontSize: 17, fontWeight: '700' },
+  scrollContent: { padding: 16 },
   statusBanner: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 16,
   },
-  statusIcon: { fontSize: 18, color: 'white', marginRight: spacing.sm },
-  statusText: { ...typography.labelMedium, color: 'white' },
-  doctorCard: { padding: spacing.lg, marginBottom: spacing.lg },
+  statusText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  doctorCard: { padding: 16, marginBottom: 16 },
   doctorRow: { flexDirection: 'row', alignItems: 'center' },
-  doctorInfo: { flex: 1, marginLeft: spacing.md },
-  doctorName: { ...typography.headlineSmall, color: '#fff' },
-  specialty: { ...typography.bodyMedium, color: 'rgba(255,255,255,0.7)' },
-  detailsCard: { padding: spacing.lg, marginBottom: spacing.lg },
-  detailRow: { marginBottom: spacing.md },
-  detailItem: { flexDirection: 'row', alignItems: 'center' },
-  detailIcon: { fontSize: 20, marginRight: spacing.md, width: 30 },
-  detailLabel: { ...typography.labelSmall, color: colors.textMuted },
-  detailValue: { ...typography.bodyMedium, color: colors.textPrimary },
-  qrSection: { padding: spacing.lg, marginBottom: spacing.lg },
-  qrHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  qrTitle: { ...typography.headlineSmall, color: colors.textPrimary },
-  qrToggle: { fontSize: 12, color: colors.textMuted },
-  qrContainer: { alignItems: 'center', marginTop: spacing.lg },
-  qrHint: { ...typography.labelSmall, color: colors.textMuted, marginTop: spacing.md },
-  addressCard: { padding: spacing.lg, marginBottom: spacing.lg },
-  addressHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
-  addressIcon: { fontSize: 18, marginRight: spacing.sm },
-  addressTitle: { ...typography.headlineSmall, color: colors.textPrimary },
-  addressText: { ...typography.bodyMedium, color: colors.textSecondary, marginBottom: spacing.md },
-  directionsBtn: { alignSelf: 'flex-start' },
-  directionsBtnText: { ...typography.labelMedium, color: colors.primary },
-  paymentCard: { padding: spacing.lg, marginBottom: spacing.xl },
-  paymentRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.sm },
-  paymentLabel: { ...typography.bodyMedium, color: colors.textSecondary },
-  paymentValue: { ...typography.bodyMedium, color: colors.textPrimary, fontWeight: '600' },
-  paymentPaid: { ...typography.labelMedium, color: colors.success },
-  actionButtons: { marginBottom: spacing.xl },
-  secondaryActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
+  doctorInfo: { flex: 1, marginLeft: 12 },
+  doctorName: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
+  specialty: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
+  detailsCard: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, marginBottom: 16 },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  detailTexts: { flex: 1 },
+  detailLabel: { fontSize: 12 },
+  detailValue: { fontSize: 14, fontWeight: '600', marginTop: 2 },
+  qrSection: { borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 16 },
+  qrHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 40 },
+  qrTitle: { fontSize: 15, fontWeight: '700' },
+  qrContainer: { alignItems: 'center', marginTop: 12 },
+  qrBox: { padding: 10, backgroundColor: '#FFFFFF', borderRadius: 12 },
+  qrHint: { fontSize: 12, marginTop: 10, textAlign: 'center' },
+  paymentCard: { borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 16, gap: 10 },
+  paymentRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  paymentLabel: { fontSize: 14 },
+  paymentValue: { fontSize: 16, fontWeight: '700' },
+  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  statusPillText: { fontSize: 12, fontWeight: '700' },
+  actionButtons: { marginBottom: 24, gap: 12 },
+  secondaryActions: { flexDirection: 'row', gap: 12 },
   secondaryBtn: {
-    flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.lg, alignItems: 'center',
-    borderWidth: 1, borderColor: colors.surfaceBorder, backgroundColor: colors.surface,
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  secondaryBtnText: { ...typography.labelMedium, color: colors.textSecondary },
-  cancelBtn: { borderColor: colors.error, backgroundColor: 'rgba(239, 68, 68, 0.1)' },
-  cancelBtnText: { ...typography.labelMedium, color: colors.error },
+  secondaryBtnText: { fontSize: 14, fontWeight: '600' },
+  cancelBtnText: { fontSize: 14, fontWeight: '700' },
 });
 
 export default AppointmentDetailsScreen;

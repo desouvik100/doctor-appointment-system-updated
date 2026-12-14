@@ -12,6 +12,7 @@ const router = express.Router();
 const { handleLogout, handleTokenRefresh } = require('../middleware/enhancedAuth');
 const { consume } = require('../services/otpChallenge');
 const { changePassword, validPassword, validEmail } = require('../services/accountCredentials');
+const { isGooglePatientProfileIncomplete } = require('../middleware/profileCompletionMiddleware');
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -893,6 +894,10 @@ function googleStaffLogin(Model, roles, responseKey) {
 router.post('/doctor/google-signin', loginLimiter, googleStaffLogin(Doctor, null, 'doctor'));
 router.post('/clinic/google-signin', loginLimiter, googleStaffLogin(User, ['receptionist', 'clinic'], 'user'));
 
+function isGoogleAuthoritative(normalizedEmail, googleProfile) {
+  return normalizedEmail.endsWith('@gmail.com') || Boolean(googleProfile?.hd);
+}
+
 function buildPatientAuthPayload(user) {
   return {
     id: user._id,
@@ -902,20 +907,57 @@ function buildPatientAuthPayload(user) {
     phone: user.phone || '',
     profilePhoto: user.profilePhoto || null,
     clinicId: user.clinicId || null,
+    googleId: user.googleId || null,
+    authProvider: user.authProvider || 'local',
     locationCaptured: Boolean(user.locationCaptured),
     termsAccepted: Boolean(user.termsAccepted),
-    privacyPolicyAccepted: Boolean(user.privacyPolicyAccepted)
+    privacyPolicyAccepted: Boolean(user.privacyPolicyAccepted),
+    profileCompleted: !isGooglePatientProfileIncomplete(user)
   };
 }
 
-async function linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profilePhoto) {
+async function resolveExistingGooglePatient(googleProfile, googleId, normalizedEmail, profilePhoto) {
+  // 1. Primary lookup by immutable Google subject identifier (sub)
   let user = await User.findOne({ googleId });
-  if (!user) {
-    user = await User.findOne({ email: normalizedEmail });
-  }
-  if (!user) return { user: null };
 
-  if (user.role !== 'patient') {
+  if (user) {
+    if (user.role !== 'patient') {
+      return {
+        errorStatus: 403,
+        errorBody: {
+          message: 'This email is registered to a staff or administrator account. Please sign in through the appropriate portal.',
+          code: 'ROLE_PORTAL_MISMATCH'
+        }
+      };
+    }
+
+    if (user.isActive === false) {
+      return {
+        errorStatus: 403,
+        errorBody: {
+          message: 'Your account has been suspended',
+          reason: user.suspendReason || 'Contact admin for more information',
+          suspended: true
+        }
+      };
+    }
+
+    if (profilePhoto && !user.profilePhoto) {
+      user.profilePhoto = profilePhoto;
+    }
+    user.lastLogin = new Date();
+    await user.save();
+    return { user };
+  }
+
+  // 2. Check if an account already exists with this email address.
+  // Never automatically link existing password-based accounts solely on matching email.
+  const existingByEmail = await User.findOne({ email: normalizedEmail });
+  if (!existingByEmail) {
+    return { user: null };
+  }
+
+  if (existingByEmail.role !== 'patient') {
     return {
       errorStatus: 403,
       errorBody: {
@@ -925,18 +967,18 @@ async function linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profil
     };
   }
 
-  if (user.isActive === false) {
+  if (existingByEmail.isActive === false) {
     return {
       errorStatus: 403,
       errorBody: {
         message: 'Your account has been suspended',
-        reason: user.suspendReason || 'Contact admin for more information',
+        reason: existingByEmail.suspendReason || 'Contact admin for more information',
         suspended: true
       }
     };
   }
 
-  if (user.googleId && user.googleId !== googleId) {
+  if (existingByEmail.googleId && existingByEmail.googleId !== googleId) {
     return {
       errorStatus: 401,
       errorBody: {
@@ -946,20 +988,15 @@ async function linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profil
     };
   }
 
-  let modified = false;
-  if (!user.googleId) {
-    user.googleId = googleId;
-    modified = true;
-  }
-  if (profilePhoto && !user.profilePhoto) {
-    user.profilePhoto = profilePhoto;
-    modified = true;
-  }
-  user.lastLogin = new Date();
-  if (modified || user.isModified('lastLogin')) {
-    await user.save();
-  }
-  return { user };
+  return {
+    errorStatus: 409,
+    errorBody: {
+      code: 'ACCOUNT_LINK_VERIFICATION_REQUIRED',
+      requiresAccountLinking: true,
+      authoritativeGoogleEmail: isGoogleAuthoritative(normalizedEmail, googleProfile),
+      message: 'An account with this email already exists. Please sign in with your password or verify ownership to link Google Sign-In.'
+    }
+  };
 }
 
 async function awardWelcomePointsOnce(userId) {
@@ -993,7 +1030,7 @@ async function handleGooglePatientAuth(req, res) {
       : null;
 
     let isNewUser = false;
-    const lookup = await linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profilePhoto);
+    const lookup = await resolveExistingGooglePatient(googleProfile, googleId, normalizedEmail, profilePhoto);
     if (lookup.errorStatus) {
       return res.status(lookup.errorStatus).json(lookup.errorBody);
     }
@@ -1009,11 +1046,15 @@ async function handleGooglePatientAuth(req, res) {
         email: normalizedEmail,
         password: hashedPassword,
         googleId,
+        authProvider: 'google',
         profilePhoto,
         role: 'patient',
         isActive: true,
         approvalStatus: 'approved',
         registrationType: 'online',
+        termsAccepted: false,
+        privacyPolicyAccepted: false,
+        profileCompleted: false,
         lastLogin: new Date()
       });
 
@@ -1023,8 +1064,8 @@ async function handleGooglePatientAuth(req, res) {
         isNewUser = true;
       } catch (saveError) {
         if (saveError?.code === 11000) {
-          // Concurrent request created the account first; safely load it without duplicating bonuses.
-          const retryLookup = await linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profilePhoto);
+          // Concurrent request created the account first; safely load it if same googleId without duplicating bonuses.
+          const retryLookup = await resolveExistingGooglePatient(googleProfile, googleId, normalizedEmail, profilePhoto);
           if (retryLookup.errorStatus) {
             return res.status(retryLookup.errorStatus).json(retryLookup.errorBody);
           }
@@ -1058,14 +1099,14 @@ async function handleGooglePatientAuth(req, res) {
       authenticatedAt
     );
 
-    console.log(`✅ Google patient auth (${isNewUser ? 'new_user' : 'existing_user'}) status=200/201 role=${user.role}`);
+    console.log(`✅ Google patient auth (${isNewUser ? 'new_user' : 'existing_user'}) role=${user.role}`);
 
     const userPayload = buildPatientAuthPayload(user);
     return res.status(isNewUser ? 201 : 200).json({
       token,
       refreshToken,
       isNewUser,
-      needsProfileCompletion: !userPayload.phone || !userPayload.termsAccepted,
+      needsProfileCompletion: isGooglePatientProfileIncomplete(user),
       user: userPayload
     });
   } catch (error) {
@@ -1076,5 +1117,135 @@ async function handleGooglePatientAuth(req, res) {
 
 router.post('/google-signin', loginLimiter, handleGooglePatientAuth);
 router.post('/google', loginLimiter, handleGooglePatientAuth);
+
+router.post('/google-link/send-otp', otpLimiter, async (req, res) => {
+  try {
+    const googleProfile = await verifiedGoogleProfile(req, res);
+    if (!googleProfile) return;
+
+    const normalizedEmail = googleProfile.email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'No existing account found for this email' });
+    }
+    if (user.role !== 'patient') {
+      return res.status(403).json({ success: false, code: 'ROLE_PORTAL_MISMATCH', message: 'Use your portal login for staff or admin accounts' });
+    }
+    if (user.isActive === false) {
+      return res.status(403).json({ success: false, message: 'Your account has been suspended', suspended: true });
+    }
+    if (user.googleId && user.googleId !== String(googleProfile.sub).trim()) {
+      return res.status(401).json({ success: false, code: 'GOOGLE_IDENTITY_MISMATCH', message: 'Google account does not match the linked identity' });
+    }
+
+    const { sendOTP } = require('../services/emailService');
+    await sendOTP(normalizedEmail, 'google-link');
+    return res.json({ success: true, message: 'Verification code sent to your email address.' });
+  } catch (error) {
+    console.error('Google link send-otp error:', error?.name || 'Error');
+    return res.status(503).json({ success: false, message: 'Unable to send verification code right now.' });
+  }
+});
+
+router.post('/google-link/verify-otp', otpLimiter, async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+    if (!validEmail(email) || !otp) {
+      return res.status(400).json({ success: false, message: 'Email and verification code are required' });
+    }
+    const { verifyOTP } = require('../services/emailService');
+    const verification = await verifyOTP(email.toLowerCase().trim(), otp, 'google-link');
+    if (!verification.success) {
+      return res.status(400).json({ success: false, message: verification.message });
+    }
+    return res.json({ success: true, verified: true, proof: verification.proof });
+  } catch (error) {
+    console.error('Google link verify-otp error:', error?.name || 'Error');
+    return res.status(500).json({ success: false, message: 'Failed to verify code' });
+  }
+});
+
+router.post('/google-link', loginLimiter, async (req, res) => {
+  try {
+    const authenticatedAt = new Date();
+    const googleProfile = await verifiedGoogleProfile(req, res);
+    if (!googleProfile) return;
+
+    const normalizedEmail = googleProfile.email.toLowerCase().trim();
+    const googleId = String(googleProfile.sub).trim();
+    const profilePhoto = typeof googleProfile.picture === 'string' && googleProfile.picture.trim()
+      ? googleProfile.picture.trim()
+      : null;
+
+    const user = await User.findOne({ email: normalizedEmail }).select('+password');
+    if (!user) {
+      return res.status(404).json({ message: 'No existing account found for this email' });
+    }
+    if (user.role !== 'patient') {
+      return res.status(403).json({
+        message: 'This email is registered to a staff or administrator account. Please sign in through the appropriate portal.',
+        code: 'ROLE_PORTAL_MISMATCH'
+      });
+    }
+    if (user.isActive === false) {
+      return res.status(403).json({
+        message: 'Your account has been suspended',
+        reason: user.suspendReason || 'Contact admin for more information',
+        suspended: true
+      });
+    }
+    if (user.googleId && user.googleId !== googleId) {
+      return res.status(401).json({
+        message: 'Google account does not match the linked identity',
+        code: 'GOOGLE_IDENTITY_MISMATCH'
+      });
+    }
+
+    const { password, proof } = req.body || {};
+    const passwordProvided = typeof password === 'string' && password.length > 0 && Buffer.byteLength(password) <= 72;
+    const hasValidPassword = passwordProvided && Boolean(user.password) && await bcrypt.compare(password, user.password);
+    const hasValidOtpProof = typeof proof === 'string' && proof.length > 0 && await consume(normalizedEmail, 'google-link', proof);
+
+    const authoritative = isGoogleAuthoritative(normalizedEmail, googleProfile);
+    // Require explicit account ownership verification for all password-based accounts.
+    // For third-party domains where Google is not authoritative, verify existing account password or email OTP proof.
+    if (!hasValidPassword && !hasValidOtpProof) {
+      return res.status(401).json({
+        code: 'ACCOUNT_OWNERSHIP_VERIFICATION_FAILED',
+        authoritativeGoogleEmail: authoritative,
+        message: authoritative
+          ? 'Please enter your current HealthSync password or verify your email code to link Google Sign-In.'
+          : 'For non-Gmail email addresses, please verify your HealthSync password or email ownership code before linking Google Sign-In.'
+      });
+    }
+
+    if (!user.googleId) {
+      user.googleId = googleId;
+    }
+    if (profilePhoto && !user.profilePhoto) {
+      user.profilePhoto = profilePhoto;
+    }
+    user.lastLogin = new Date();
+    await user.save();
+
+    const { token, refreshToken } = await createSession(
+      { userId: user._id, role: 'patient', clinicId: user.clinicId || null },
+      authenticatedAt
+    );
+
+    const userPayload = buildPatientAuthPayload(user);
+    return res.status(200).json({
+      token,
+      refreshToken,
+      linked: true,
+      isNewUser: false,
+      needsProfileCompletion: isGooglePatientProfileIncomplete(user),
+      user: userPayload
+    });
+  } catch (error) {
+    console.error('Google account link error:', error?.name || 'Error');
+    return res.status(500).json({ message: 'Server error' });
+  }
+});
 
 module.exports = router;

@@ -6,8 +6,21 @@ const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
 const Payment = require('../models/Payment');
-const { generateInvoiceHTML, generateInvoiceNumber, sendInvoiceEmail, generateAndSendInvoice } = require('../services/invoiceService');
-router.post('/test-send', async (req, res) => {
+const { generateInvoiceHTML, generateInvoiceNumber, sendInvoiceEmail, generateAndSendInvoice } = require('../services/invoiceService');
+const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
+
+router.use(verifyToken);
+
+function canAccessAppointmentInvoice(reqUser, appointment) {
+  if (!reqUser || !appointment) return false;
+  if (['admin', 'superadmin', 'receptionist'].includes(reqUser.role)) return true;
+  const reqId = String(reqUser.id || reqUser.userId || reqUser._id || '');
+  const aptPatientId = String(appointment.userId?._id || appointment.userId || '');
+  const aptDoctorId = String(appointment.doctorId?._id || appointment.doctorId || '');
+  return reqId && (reqId === aptPatientId || reqId === aptDoctorId);
+}
+
+router.post('/test-send', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
     const { email, appointmentId } = req.body;
     
@@ -39,7 +52,8 @@ router.post('/test-send', async (req, res) => {
       );
 
       return res.json(result);
-   }
+   }
+
     const testInvoiceData = {
       invoiceNumber: generateInvoiceNumber(),
       patient: { name: 'Test Patient', email, phone: '+91-9876543210' },
@@ -57,18 +71,21 @@ router.post('/test-send', async (req, res) => {
     console.error('Test invoice error:', error);
     res.status(500).json({ message: 'Failed to send test invoice', error: error.message });
   }
-});
-router.post('/send-by-email', async (req, res) => {
+});
+
+router.post('/send-by-email', verifyTokenWithRole(['admin', 'superadmin', 'receptionist']), async (req, res) => {
   try {
     const { email } = req.body;
     
     if (!email) {
       return res.status(400).json({ message: 'Email is required' });
-    }
+    }
+
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(404).json({ message: 'User not found with this email' });
-    }
+    }
+
     const appointment = await Appointment.findOne({ userId: user._id })
       .sort({ createdAt: -1 })
       .populate('userId', 'name email phone')
@@ -105,7 +122,9 @@ router.post('/send-by-email', async (req, res) => {
     console.error('Send by email error:', error);
     res.status(500).json({ message: 'Failed to send invoice', error: error.message });
   }
-}); 
+});
+
+ 
 router.get('/generate/:appointmentId', async (req, res) => {
   try {
     const appointment = await Appointment.findById(req.params.appointmentId)
@@ -115,7 +134,11 @@ router.get('/generate/:appointmentId', async (req, res) => {
 
     if (!appointment) {
      return res.status(404).json({ message: 'Appointment not found' });
-    }
+    }
+    if (!canAccessAppointmentInvoice(req.user, appointment)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
     const payment = await Payment.findOne({ appointmentId: appointment._id });
 
     const invoiceNumber = generateInvoiceNumber();
@@ -151,7 +174,8 @@ router.get('/generate/:appointmentId', async (req, res) => {
     res.status(500).json({ message: 'Failed to generate invoice', error: error.message });
   }
   // XXX needs optimization
-});
+});
+
 router.post('/send/:appointmentId', async (req, res) => {
   try {
     const appointment = await Appointment.findById(req.params.appointmentId)
@@ -162,10 +186,14 @@ router.post('/send/:appointmentId', async (req, res) => {
    if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
     }
+    if (!canAccessAppointmentInvoice(req.user, appointment)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
 
    if (!appointment.userId?.email) {
       return res.status(400).json({ message: 'Patient email not found' });
-    }
+    }
+
     const payment = await Payment.findOne({ appointmentId: appointment._id });
 
     const result = await generateAndSendInvoice(
@@ -180,7 +208,8 @@ router.post('/send/:appointmentId', async (req, res) => {
       }
     );
 
-    if (result.success) {
+    if (result.success) {
+
       appointment.invoiceNumber = result.invoiceNumber;
      appointment.invoiceSentAt = new Date();
       await appointment.save();
@@ -191,7 +220,8 @@ router.post('/send/:appointmentId', async (req, res) => {
     console.error('Send invoice error:', error);
     res.status(500).json({ message: 'Failed to send invoice', error: error.message });
   }
-});
+});
+
 router.get('/download/:appointmentId', async (req, res) => {
   try {
     const appointment = await Appointment.findById(req.params.appointmentId)
@@ -201,6 +231,9 @@ router.get('/download/:appointmentId', async (req, res) => {
 
     if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
+    }
+    if (!canAccessAppointmentInvoice(req.user, appointment)) {
+      return res.status(403).json({ message: 'Access denied' });
     }
 
     const payment = await Payment.findOne({ appointmentId: appointment._id });
@@ -220,7 +253,8 @@ router.get('/download/:appointmentId', async (req, res) => {
      generatedAt: new Date()
     };
 
-    const invoiceHTML = generateInvoiceHTML(invoiceData);
+    const invoiceHTML = generateInvoiceHTML(invoiceData);
+
     res.setHeader('Content-Type', 'text/html');
     res.setHeader('Content-Disposition', `attachment; filename=invoice-${invoiceNumber}.html`);
    res.send(invoiceHTML);
@@ -228,7 +262,8 @@ router.get('/download/:appointmentId', async (req, res) => {
     console.error('Download invoice error:', error);
     res.status(500).json({ message: 'Failed to download invoice', error: error.message });
   }
-});
+});
+
 router.get('/view/:appointmentId', async (req, res) => {
   try {
     const appointment = await Appointment.findById(req.params.appointmentId)
@@ -238,7 +273,11 @@ router.get('/view/:appointmentId', async (req, res) => {
 
     if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
-    } 
+    }
+    if (!canAccessAppointmentInvoice(req.user, appointment)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+ 
 
     const payment = await Payment.findOne({ appointmentId: appointment._id });
 
@@ -257,15 +296,17 @@ router.get('/view/:appointmentId', async (req, res) => {
       generatedAt: appointment.invoiceSentAt || new Date()
     };
 
-    const invoiceHTML = generateInvoiceHTML(invoiceData);
+    const invoiceHTML = generateInvoiceHTML(invoiceData);
+
     res.setHeader('Content-Type', 'text/html');
     res.send(invoiceHTML);
   } catch (error) {
     console.error('View invoice error:', error);
     res.status(500).json({ message: 'Failed to view invoice', error: error.message });
   }
-});
-router.post('/bulk-send', async (req, res) => {
+});
+
+router.post('/bulk-send', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
     const { appointmentIds } = req.body;
 

@@ -32,6 +32,7 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
   const resolvedDoctorId = doctorId || doctor?._id || doctor?.id || pendingBooking?.doctorId;
   const [loading, setLoading] = useState(!doctor && !!resolvedDoctorId);
 
+  const hasCompleteDoctor = Boolean(currentDoctor?._id || currentDoctor?.id);
   useEffect(() => {
     const fetchDoctor = async () => {
       if (!resolvedDoctorId) return;
@@ -46,10 +47,10 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
         setLoading(false);
       }
     };
-    if (!currentDoctor || (!currentDoctor._id && !currentDoctor.id)) {
+    if (!hasCompleteDoctor) {
       fetchDoctor();
     }
-  }, [resolvedDoctorId, doctor]);
+  }, [resolvedDoctorId, hasCompleteDoctor]);
 
   const activeDoc = currentDoctor || doctor;
 
@@ -281,21 +282,21 @@ const ConfirmDetailsScreen = ({ navigation, route }) => {
          </View>
         </View>
         <View style={[styles.trustPillBox, { backgroundColor: colors.success + '08', borderColor: colors.success + '30' }]}>
-          <Text style={styles.trustLockIcon}>🔒</Text>
+          <Ionicons name="shield-checkmark-outline" size={22} color={colors.success} style={{ marginRight: 10 }} />
           <View style={styles.trustMessageInfo}>
-            <Text style={[styles.trustTitleText, { color: colors.success }]}>RBI Compliant Secure Verification</Text>
+            <Text style={[styles.trustTitleText, { color: colors.success }]}>Razorpay Verified Secure Checkout</Text>
             <Text style={[styles.trustSubtext, { color: colors.textMuted }]}>
-              Payments are processed using 256-bit bank grade encryption. Full refund is guaranteed if cancelled 2+ hours prior.
+              Payments are processed securely with server-verified Razorpay orders.
             </Text>
           </View>
         </View>
         <View style={[styles.cancellationBox, { backgroundColor: colors.surface }]}>
           <Text style={[styles.cancellationTitleText, { color: colors.textPrimary }]}>Cancellation & Refund Policy</Text>
           <Text style={[styles.cancellationDescText, { color: colors.textSecondary }]}>
-            • Free cancellation and instant refund up to 2 hours before appointment time.
+            • Full refund (less 2.5% gateway processing fee) if cancelled 6+ hours before appointment.
           </Text>
           <Text style={[styles.cancellationDescText, { color: colors.textSecondary }]}>
-            • Reschedules are permitted up to 1 hour prior at no additional charges.
+            • 50% refund if cancelled less than 6 hours before scheduled time.
           </Text>
         </View>
 

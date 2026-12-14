@@ -8,6 +8,7 @@ import { navigationRef, flushPendingNavigationReset } from './navigationRef';
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 import CompleteProfileScreen from '../screens/auth/CompleteProfileScreen';
+import LinkGoogleAccountScreen from '../screens/auth/LinkGoogleAccountScreen';
 import OTPVerificationScreen from '../screens/auth/OTPVerificationScreen';
 import AccountFlowScreen from '../screens/auth/AccountFlowScreen';
 import VerifyOTPScreen from '../screens/auth/VerifyOTPScreen';
@@ -55,7 +56,7 @@ import NotificationSettingsScreen from '../screens/profile/NotificationSettingsS
 import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import WalletScreen from '../screens/profile/WalletScreen';
 import AuthGate from '../components/AuthGate';
-import { UserProvider, useUser } from '../context/UserContext';
+import { UserProvider, useUser, isPatientProfileIncomplete } from '../context/UserContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { SocketProvider } from '../context/SocketContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -69,6 +70,7 @@ const PUBLIC_ROUTES = new Set([
   'RoleSelection',
   'Login',
   'Register',
+  'LinkGoogleAccount',
   'OTPVerification',
   'ForgotPassword',
   'AccountFlow',
@@ -80,10 +82,11 @@ const PUBLIC_ROUTES = new Set([
 ]);
 
 const AppContent = () => {
-  const { isLoggedIn } = useUser();
+  const { user, isLoggedIn } = useUser();
   const { colors, isDarkMode } = useTheme();
   const [completedOnboarding, setCompletedOnboarding] = React.useState(false);
   const [onboardingLoading, setOnboardingLoading] = React.useState(true);
+  const requiresProfileCompletion = isLoggedIn && isPatientProfileIncomplete(user);
 
   React.useEffect(() => {
     const checkOnboarding = async () => {
@@ -108,13 +111,23 @@ const AppContent = () => {
     }
   }, [isLoggedIn, onboardingLoading]);
 
+  React.useEffect(() => {
+    if (!onboardingLoading && requiresProfileCompletion && navigationRef.isReady()) {
+      const currentRoute = navigationRef.getCurrentRoute()?.name;
+      if (currentRoute && currentRoute !== 'CompleteProfile') {
+        navigationRef.reset({ index: 0, routes: [{ name: 'CompleteProfile' }] });
+      }
+    }
+  }, [requiresProfileCompletion, onboardingLoading]);
+
   if (onboardingLoading) {
     return null;  
   }
 
   const getInitialRoute = () => {
+    if (requiresProfileCompletion) return 'CompleteProfile';
     if (isLoggedIn) return 'Main';
-   if (!completedOnboarding) return 'Onboarding';
+    if (!completedOnboarding) return 'Onboarding';
     return 'Welcome';
   };
  
@@ -125,6 +138,14 @@ const AppContent = () => {
     <NavigationContainer
       ref={navigationRef}
       onReady={flushPendingNavigationReset}
+      onStateChange={() => {
+        if (requiresProfileCompletion && navigationRef.isReady()) {
+          const currentRoute = navigationRef.getCurrentRoute()?.name;
+          if (currentRoute && currentRoute !== 'CompleteProfile') {
+            navigationRef.reset({ index: 0, routes: [{ name: 'CompleteProfile' }] });
+          }
+        }
+      }}
       theme={{
         ...baseTheme,
         dark: isDarkMode,
@@ -140,18 +161,32 @@ const AppContent = () => {
       }}
     >
       <Stack.Navigator
+        key={requiresProfileCompletion ? 'incomplete-profile-stack' : 'standard-stack'}
         screenOptions={{
           headerShown: false,
           cardStyle: { backgroundColor: colors.background },
           cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS,
         }}
-       initialRouteName={getInitialRoute()}
+        initialRouteName={getInitialRoute()}
       >
-        <Stack.Screen name="Onboarding" component={OnboardingScreen} />
-        <Stack.Screen name="Welcome" component={RoleSelectionScreen} />
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Register" component={RegisterScreen} />
-        <Stack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
+        {requiresProfileCompletion ? (
+          <Stack.Screen
+            name="CompleteProfile"
+            component={CompleteProfileScreen}
+            options={{ gestureEnabled: false }}
+          />
+        ) : (
+          <>
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+            <Stack.Screen name="Welcome" component={RoleSelectionScreen} />
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="Register" component={RegisterScreen} />
+            <Stack.Screen
+              name="CompleteProfile"
+              component={CompleteProfileScreen}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen name="LinkGoogleAccount" component={LinkGoogleAccountScreen} />
         <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} />
         <Stack.Screen name="ForgotPassword" component={AccountFlowScreen} />
         <Stack.Screen name="AccountFlow" component={AccountFlowScreen} />
@@ -196,8 +231,10 @@ const AppContent = () => {
         <Stack.Screen name="ReportDetails" component={ReportDetailsScreen} />
        <Stack.Screen name="Insurance" component={InsuranceScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
-        <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
-        <Stack.Screen name="Wallet" component={WalletScreen} />
+            <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
+            <Stack.Screen name="Wallet" component={WalletScreen} />
+          </>
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );

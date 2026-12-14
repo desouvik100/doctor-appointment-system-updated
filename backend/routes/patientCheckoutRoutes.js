@@ -3,7 +3,8 @@ const mongoose = require('mongoose');
 const Razorpay = require('razorpay');
 const User = require('../models/User');
 const { verifyToken } = require('../middleware/auth');
-const { USE_RAZORPAY_PAYMENTS, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } = require('../config/paymentConfig');
+const { assertCompletedPatientProfile } = require('../middleware/profileCompletionMiddleware');
+const { USE_RAZORPAY_PAYMENTS, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, IS_LIVE_MODE, ENABLE_LIVE_WALLET_TOPUP } = require('../config/paymentConfig');
 const catalog = require('../config/patientLabCatalog');
 
 const { createHash } = require('node:crypto');
@@ -29,6 +30,25 @@ router.post('/webhook', express.raw({ type: 'application/json', limit: '256kb' }
     if (!order) return res.sendStatus(204);
     if (order.linkId !== link.id || link.status !== 'paid' || link.currency !== 'INR' ||
         link.amount !== order.amount || link.amount_paid !== order.amount) return res.sendStatus(409);
+    if (mongoose.connection.readyState === 1) {
+      const WebhookEvent = require('../models/WebhookEvent');
+      const headerEventId = req.get('X-Razorpay-Event-Id') || event.id;
+      const fallbackHash = createHash('sha256')
+        .update(`${event.event}:${link.id}:${link.status || ''}`)
+        .digest('hex');
+      const eventKey = headerEventId ? `rzp_evt_${headerEventId}` : `rzp_hash_${fallbackHash}`;
+      try {
+        await WebhookEvent.create({
+          eventKey,
+          eventName: event.event,
+          entityId: link.id,
+          status: 'processed',
+          processedAt: new Date(),
+        });
+      } catch (dedupErr) {
+        if (dedupErr?.code === 11000) return res.sendStatus(204);
+      }
+    }
     await settle(order.id, order.userId);
     res.sendStatus(204);
   } catch (error) { res.sendStatus(error instanceof SyntaxError ? 400 : 503); }
@@ -60,6 +80,7 @@ async function settle(id, userId) {
 }
 
 router.post('/', async (req, res) => {
+  if (!(await assertCompletedPatientProfile(req, res))) return;
   const { purpose, method, itemIds } = req.body;
   let amount;
   if (purpose === 'lab' && ['razorpay', 'wallet', 'cod'].includes(method)) {
@@ -67,6 +88,12 @@ router.post('/', async (req, res) => {
       itemIds.some(id => !items.some(item => item._id === id))) return res.status(400).json({ message: 'Invalid lab cart' });
     amount = itemIds.reduce((sum, id) => sum + items.find(item => item._id === id).price * 100, 0);
   } else if (purpose === 'wallet' && method === 'razorpay') {
+    if (IS_LIVE_MODE && !ENABLE_LIVE_WALLET_TOPUP) {
+      return res.status(403).json({
+        code: 'WALLET_TOPUP_DISABLED',
+        message: 'Live wallet funding requires verified merchant wallet eligibility.',
+      });
+    }
     amount = req.body.amountPaise;
     if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 5000000) return res.status(400).json({ message: 'Enter ₹10 to ₹50,000' });
   } else return res.status(400).json({ message: 'Invalid checkout' });

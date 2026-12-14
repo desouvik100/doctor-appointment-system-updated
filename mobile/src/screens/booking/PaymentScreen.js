@@ -1,82 +1,86 @@
-import { palette } from '../../theme/palette';
-
-
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  StatusBar, Alert, ActivityIndicator, TextInput, Linking, AppState, Animated,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  StatusBar,
+  Alert,
+  AppState,
+  BackHandler,
+  Share,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
-import { typography, spacing, borderRadius } from '../../theme/typography';
-import shadows from '../../theme/shadows';
-import apiClient, {
-  getAuthToken,
-  ensureFreshSession,
-} from '../../services/api/apiClient';
-import { resolveDoctorFee, calculateFeeBreakdown, formatFeeAmount } from '../../utils/doctorFee';
 import { useUser } from '../../context/UserContext';
-import UpiAppIcon from '../../components/payment/UpiAppIcon';
-import Svg, { Path, Rect, G, Defs, LinearGradient as SvgGradient, Stop, Text as SvgText } from 'react-native-svg';
-
-const UpiLogo = ({ size = 40 }) => (
-  <Svg width={size} height={size * 0.5} viewBox="0 0 80 40">
-    <Defs>
-      <SvgGradient id="upiGrad" x1="0" y1="0" x2="1" y2="0">
-        <Stop offset="0" stopColor="#FF6B00" />
-       <Stop offset="1" stopColor="#E8001B" />
-      </SvgGradient>
-    </Defs>
-    <Rect width="80" height="40" rx="6" fill="url(#upiGrad)" />
-    <SvgText x="40" y="26" textAnchor="middle" fill="white" fontSize="18" fontWeight="bold" letterSpacing="2">UPI</SvgText>
-    <Path d="M8 20 L16 12 L16 17 L24 17 L24 23 L16 23 L16 28 Z" fill="white" opacity="0.9" />
-    <Path d="M72 20 L64 12 L64 17 L56 17 L56 23 L64 23 L64 28 Z" fill="white" opacity="0.9" />
-  </Svg>
-);
+import apiClient, { ensureFreshSession } from '../../services/api/apiClient';
+import {
+  getPaymentConfig,
+  calculatePayment,
+  createOrder,
+  createCrossDevicePaymentLink,
+  openNativeCheckout,
+  verifyPayment,
+  reconcilePayment,
+  validateCoupon,
+  openExternalPaymentLink,
+  isNativeRazorpayAvailable,
+  PAYMENT_STATES,
+} from '../../services/paymentService';
+import { resolveDoctorFee, calculateFeeBreakdown } from '../../utils/doctorFee';
+import {
+  UpiAppIcon,
+  PaymentSummaryCard,
+  FeeBreakdown,
+  PaymentMethodCard,
+  WalletBalanceCard,
+  CouponInput,
+  PaymentActionButton,
+  PaymentProcessingScreen,
+  PaymentFailureScreen,
+  PaymentPendingScreen,
+  getPaymentTokens,
+  formatINR,
+} from '../../components/payment';
 
 const UPI_APPS = [
-  {
-    id: 'gpay',
-    label: 'Google Pay',
-    pkg: 'com.google.android.apps.nbu.paisa.user',
-    scheme: 'tez://upi/pay',
-  },
-  {
-    id: 'phonepe',
-    label: 'PhonePe',
-    pkg: 'com.phonepe.app',
-    scheme: 'phonepe://pay',
-  },
-  {
-   id: 'paytm',
-    label: 'Paytm',
-    pkg: 'net.one97.paytm',
-    scheme: 'paytmmp://pay',
-  },
-  {
-    id: 'bhim',
-    label: 'BHIM',
-    pkg: 'in.org.npci.upiapp',
-    scheme: 'upi://pay',
-  },
-  {
-    id: 'slice',
-   label: 'Slice',
-    pkg: 'com.slicepay.app',
-    scheme: 'upi://pay',
-  },
+  { id: 'gpay', label: 'Google Pay' },
+  { id: 'phonepe', label: 'PhonePe' },
+  { id: 'paytm', label: 'Paytm' },
+  { id: 'bhim', label: 'BHIM' },
 ];
 
-const PaymentScreen = ({ navigation, route })=>{
+const PaymentScreen = ({ navigation, route }) => {
   const { user } = useUser();
-  const { colors, isDarkMode } = useTheme();
-  const { doctor, date, time, consultationWindow, queueNumber, consultationType, patient, appointmentId, reason, pendingBooking } = route.params || {};
+  const { isDarkMode } = useTheme();
+  const t = getPaymentTokens(isDarkMode);
+  const insets = useSafeAreaInsets();
+
+  const {
+    doctor,
+    date,
+    time,
+    consultationWindow,
+    queueNumber,
+    consultationType,
+    patient,
+    appointmentId,
+    reason,
+    pendingBooking,
+  } = route.params || {};
 
   const createdAppointmentId = useRef(appointmentId || null);
   const confirmedQueueRef = useRef(queueNumber || null);
   const confirmedTimeRef = useRef(time || null);
+  const idempotencyKeyRef = useRef(`pay_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+  const payingRef = useRef(false);
+  const pollTimerRef = useRef(null);
 
+  const [checkoutPhase, setCheckoutPhase] = useState('checkout');
   const [selectedMethod, setSelectedMethod] = useState('upi');
   const [selectedUpiApp, setSelectedUpiApp] = useState('gpay');
   const [couponCode, setCouponCode] = useState('');
@@ -85,1057 +89,727 @@ const PaymentScreen = ({ navigation, route })=>{
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState('');
   const [walletBalance, setWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(false);
+  const [gatewayConfig, setGatewayConfig] = useState({ paymentsEnabled: true, loaded: false });
+  const [serverBreakdown, setServerBreakdown] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [showCoupon, setShowCoupon] = useState(false);
-
-  const [loadingMessage, setLoadingMessage] = useState('Initializing secure gateway...');
-
-  const pendingOrderId = useRef(null);
-  const appStateRef = useRef(AppState.currentState);
-  const pollingTimer = useRef(null);
-  const pollingInProgress = useRef(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [failureMessage, setFailureMessage] = useState('');
+  const [shareableLinkUrl, setShareableLinkUrl] = useState(null);
 
   const resolvedFee = resolveDoctorFee(doctor, consultationType || pendingBooking?.consultationType);
-  const feeBreakdown = calculateFeeBreakdown(
+  const fallbackBreakdown = calculateFeeBreakdown(
     pendingBooking?.consultationFee ?? resolvedFee.amount,
     { discount: couponDiscount }
   );
-  const consultationFee = feeBreakdown.consultationFee ?? 0;
+
+  const consultationFee = serverBreakdown?.consultationFee ?? fallbackBreakdown.consultationFee ?? 0;
   const platformFee =
-    pendingBooking?.platformFee !== undefined && pendingBooking?.platformFee !== null
+    serverBreakdown?.platformFee ??
+    (pendingBooking?.platformFee !== undefined && pendingBooking?.platformFee !== null
       ? Number(pendingBooking.platformFee)
-      : feeBreakdown.platformFee;
-  const subtotal = consultationFee + platformFee;
-  const totalAmount = Math.max(0, subtotal - couponDiscount);
+      : fallbackBreakdown.platformFee);
+  const gstAmount = serverBreakdown?.gst ?? fallbackBreakdown.gst ?? 0;
+  const discountAmount = serverBreakdown?.discount ?? couponDiscount;
+  const subtotalBeforeWallet = Math.max(0, consultationFee + platformFee + gstAmount - discountAmount);
+  const walletDeduction =
+    serverBreakdown?.walletDeduction ??
+    (useWallet ? Math.min(walletBalance, subtotalBeforeWallet) : 0);
+  const totalPayable =
+    serverBreakdown?.total ?? Math.max(0, subtotalBeforeWallet - walletDeduction);
+
+  const navigateToSuccess = useCallback(
+    (result, methodUsed) => {
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      navigation.replace('BookingConfirmation', {
+        booking: {
+          id: createdAppointmentId.current,
+          doctor,
+          date,
+          time: confirmedTimeRef.current || time,
+          consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
+          queueNumber: result?.appointment?.queueNumber || confirmedQueueRef.current || queueNumber,
+          consultationType,
+          patient,
+          amount: result?.paymentDetails?.amount ?? totalPayable,
+          paymentMethod: result?.paymentDetails?.method || methodUsed,
+          paymentId: result?.paymentDetails?.paymentId || null,
+          paidAt: result?.paymentDetails?.paidAt || new Date().toISOString(),
+        },
+      });
+    },
+    [
+      navigation,
+      doctor,
+      date,
+      time,
+      consultationWindow,
+      pendingBooking,
+      queueNumber,
+      consultationType,
+      patient,
+      totalPayable,
+    ]
+  );
+
+  const checkAppointmentStatus = useCallback(
+    async ({ silent = false } = {}) => {
+      const apptId = createdAppointmentId.current;
+      if (!apptId) return;
+      if (!silent) setCheckingStatus(true);
+      try {
+        const result = await reconcilePayment(apptId);
+        if (result.verified) {
+          if (result.slotExpiredNeedsResolution) {
+            setCheckoutPhase('failed');
+            setFailureMessage(
+              'Payment was captured after your slot expired and was assigned to another patient. Please contact support or request an immediate refund.'
+            );
+            return;
+          }
+          navigateToSuccess(result, selectedMethod);
+          return;
+        }
+        if (
+          !silent &&
+          (result.canonicalStatus === PAYMENT_STATES.FAILED ||
+            result.canonicalStatus === PAYMENT_STATES.CANCELLED)
+        ) {
+          setCheckoutPhase('failed');
+          setFailureMessage(result.message || 'Payment could not be completed.');
+        }
+      } finally {
+        if (!silent) setCheckingStatus(false);
+      }
+    },
+    [navigateToSuccess, selectedMethod]
+  );
 
   useEffect(() => {
-    fetchWalletBalance();
+    let active = true;
+    (async () => {
+      const [cfg, balRes] = await Promise.all([
+        getPaymentConfig(),
+        apiClient.get('/wallet/balance').catch(() => ({ data: { balance: 0 } })),
+      ]);
+      if (!active) return;
+      setGatewayConfig({ ...cfg, loaded: true });
+      setWalletBalance(Number(balRes?.data?.balance || 0));
 
-    const sub = AppState.addEventListener('change', handleAppStateChange);
+      if (createdAppointmentId.current) {
+        const calc = await calculatePayment(createdAppointmentId.current);
+        if (active && calc.success) {
+          setServerBreakdown(calc);
+          if (typeof calc.walletBalance === 'number') setWalletBalance(calc.walletBalance);
+        }
+      }
+    })();
+
     return () => {
-      sub.remove();
-      if (pollingTimer.current) clearTimeout(pollingTimer.current);
+      active = false;
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
-    if (!loading) return;
-    const messages = [
-      'Initializing secure gateway...',
-      'Contacting trusted banking partners...',
-      'Encrypting payment transaction...',
-      'Confirming appointment token allocation...',
-      'Verifying payment status...',
-    ];
-   let idx = 0;
-   const interval = setInterval(() => {
-      idx = (idx + 1) % messages.length;
-      setLoadingMessage(messages[idx]);
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [loading]);
-
-  const handleAppStateChange = async (nextState) => {
-    if (appStateRef.current.match(/inactive|background/) && nextState === 'active') {
-
-
-      if (pendingOrderId.current && createdAppointmentId.current && !pollingInProgress.current) {
-        pollingInProgress.current = true;
-        console.log('🔄 App returned to foreground, polling UPI payment status...');
-       try {
-          await pollPaymentStatus(pendingOrderId.current);
-        } finally {
-          pollingInProgress.current = false;
-        }
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && checkoutPhase === 'pending' && createdAppointmentId.current) {
+        checkAppointmentStatus({ silent: true });
       }
-    }
-    appStateRef.current = nextState;
-  };
+    });
+    return () => sub.remove();
+  }, [checkoutPhase, checkAppointmentStatus]);
 
-  const pollPaymentStatus = async (orderId, attempt = 1) => {
-    const apptId = createdAppointmentId.current;
-    if (!orderId || !apptId) return;
-    try {
-      const res = await apiClient.post('/payments/verify-by-order', { orderId, appointmentId: apptId });
-     if (res.data.success) {
-        pendingOrderId.current = null;
-        setLoading(false);
-        navigation.replace('BookingConfirmation', {
-          booking: { id: apptId, doctor, date, time, queueNumber, consultationType, patient, amount: totalAmount, paymentMethod: 'upi' },
-        });
-      } else if (attempt < 5) {
-        pollingTimer.current = setTimeout(() => pollPaymentStatus(orderId, attempt + 1), 2000);
-      } else {
-        setLoading(false);
-        Alert.alert(
-          'Payment Pending',
-          'We could not confirm your payment yet. If money was deducted, it will be auto-confirmed within a few minutes.',
-          [{ text: 'OK', onPress: () => navigation.goBack() }]
-        );
-      }
-    } catch {
-      if (attempt < 5) {
-        pollingTimer.current = setTimeout(() => pollPaymentStatus(orderId, attempt + 1), 2000);
-      } else {
-        setLoading(false);
-      }
-    }
-  };
+  useEffect(() => {
+    if (checkoutPhase !== 'pending' || !createdAppointmentId.current) return undefined;
+    pollTimerRef.current = setTimeout(() => {
+      checkAppointmentStatus({ silent: true });
+    }, 5000);
+    return () => {
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+    };
+  }, [checkoutPhase, checkAppointmentStatus]);
 
-  const fetchWalletBalance = async () => {
-    try {
-      const res = await apiClient.get('/wallet/balance');
-      setWalletBalance(res.data?.balance || 0);
-    } catch {  }
-  };
-
-  const verifyPaymentCompletion = async (appointmentId) => {
-   if (!appointmentId) return false;
-    try {
-     const res = await apiClient.get(`/payments/status/${appointmentId}`);
-      const data = res.data || {};
-
-      if (data.paymentStatus === 'completed' || data.status === 'confirmed') {
-        console.log('✅ Payment verification successful for appointment:', appointmentId);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (checkoutPhase === 'processing') return true;
+      if (checkoutPhase === 'pending' || checkoutPhase === 'failed') {
+        setCheckoutPhase('checkout');
         return true;
       }
       return false;
-    } catch (err) {
-      console.warn('⚠️ Payment verification check failed:', err.message);
-     return false;
+    });
+    return () => sub.remove();
+  }, [checkoutPhase]);
+
+  const refreshServerCalculation = async (nextCouponCode, nextUseWallet) => {
+    if (!createdAppointmentId.current) return;
+    const calc = await calculatePayment(createdAppointmentId.current, {
+      couponCode: nextCouponCode,
+      useWallet: nextUseWallet,
+    });
+    if (calc.success) setServerBreakdown(calc);
+  };
+
+  const handleApplyCoupon = async () => {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) {
+      setCouponError('Please enter a coupon code.');
+      return;
     }
-  };
-
-  useEffect(() => {
-    const checkPendingPayment = async () => {
-      if (!createdAppointmentId.current && appointmentId) {
-        const isConfirmed = await verifyPaymentCompletion(appointmentId);
-        if (isConfirmed) {
-          navigation.replace('BookingConfirmation', {
-            booking: {
-              id: appointmentId,
-              doctor,
-              date,
-              time,
-              queueNumber,
-              consultationType,
-              patient,
-              amount: totalAmount,
-              paymentMethod: selectedMethod,
-            },
-          });
-        }
-     }
-    };
-    checkPendingPayment();
-  }, [appointmentId]);
-
-  const ensureFreshToken = async () => {
-    const currentToken = await getAuthToken();
-    if (currentToken) return true;
-    await ensureFreshSession();
-    return true;
-  };
-
-  const createAppointmentNow = async () => {
-    if (createdAppointmentId.current) return createdAppointmentId.current;
-
-    if (!pendingBooking) return null;
-   await ensureFreshToken();
-
-
-
-
-    const rawMethod = selectedMethod || 'upi';
-    const backendPaymentMethod = rawMethod === 'wallet'
-      ? 'wallet'
-      : rawMethod === 'upi'
-        ? 'upi'
-        : rawMethod === 'netbanking'
-          ? 'netbanking'
-          : 'card';
-
-   const extractId = (obj) => {
-      if (!obj) return '';
-     if (typeof obj === 'string') return String(obj).trim();
-      if (typeof obj === 'object' && (obj._id || obj.id)) {
-       return String(obj._id || obj.id).trim();
-      }
-     return '';
-    };
-
-    const cleanUserId = extractId(pendingBooking.userId || user?.id || user?._id || user?.userId);
-   const cleanDoctorId = extractId(pendingBooking.doctorId || doctor?._id || doctor?.id);
-    const cleanClinicId = extractId(pendingBooking.clinicId || doctor?.clinicId?._id || doctor?.clinicId) || null;
-
-    const selectedTime = pendingBooking.time || time || '12:30 PM';
-    const cleanSlotId = pendingBooking.slotId || null;
-
-   const bookingFeeBreakdown = calculateFeeBreakdown(
-     pendingBooking.consultationFee ?? resolveDoctorFee(doctor, pendingBooking.consultationType || consultationType).amount
-   );
-   if (!bookingFeeBreakdown.valid) {
-     throw new Error('Consultation fee is unavailable for this doctor.');
-   }
-   const consultationFee = bookingFeeBreakdown.consultationFee;
-   const platformFee =
-     pendingBooking.platformFee !== undefined && pendingBooking.platformFee !== null
-       ? Number(pendingBooking.platformFee)
-       : bookingFeeBreakdown.platformFee;
-   const totalAmount =
-     pendingBooking.amount !== undefined && pendingBooking.amount !== null
-       ? Number(pendingBooking.amount)
-       : consultationFee + platformFee;
-
-    const bookingPayload = {
-      userId: cleanUserId,
-      doctorId: cleanDoctorId,
-      clinicId: cleanClinicId,
-
-      date: pendingBooking.date || date,
-      time: selectedTime,
-
-      ...(cleanSlotId ? { slotId: cleanSlotId } : {}),
-      slotType: pendingBooking.slotType || (pendingBooking.consultationType === 'online' ? 'online' : 'clinic'),
-
-      reason: pendingBooking.reason || 'General Consultation',
-      consultationType: pendingBooking.consultationType || 'in_person',
-      urgencyLevel: pendingBooking.urgencyLevel || 'normal',
-
-      status: 'pending_payment',
-      paymentStatus: 'pending',
-      paymentMethod: backendPaymentMethod,
-      amount: Number(totalAmount),
-      amountInPaisa: Number(totalAmount * 100),
-      consultationFee: Number(consultationFee),
-      platformFee: Number(platformFee),
-      gst: 0,
-
-      reminderPreference: 'email',
-     sendEstimatedTimeEmail: false,
-    };
-
-   console.log('QUEUE BOOKING PAYLOAD', JSON.stringify(bookingPayload, null, 2));
-
-    const res = await apiClient.post('/appointments/queue-booking', bookingPayload);
-
-    console.log('QUEUE BOOKING RESPONSE', res.data);
-
-    const id = res.data?._id || res.data?.id || res.data?.appointmentId
-      || res.data?.appointment?._id || res.data?.appointment?.id;
-    createdAppointmentId.current = id;
-    if (res.data?.queueNumber) {
-      confirmedQueueRef.current = res.data.queueNumber;
-    }
-    if (res.data?.estimatedTime || res.data?.time) {
-      confirmedTimeRef.current = res.data.estimatedTime || res.data.time;
-    }
-    return id;
-  };
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-   const [y, m, d] = dateStr.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' });
-  };
-
-  const validateCoupon = async () => {
-
-    if (!couponCode.trim()) { setCouponError('Enter a coupon code'); return; }
     setCouponLoading(true);
     setCouponError('');
     try {
-      const res = await apiClient.post('/coupons/validate', { code: couponCode.trim(), amount: subtotal });
-      if (res.data.success) {
-        setAppliedCoupon(res.data.coupon);
-
-        setCouponDiscount(res.data.discount);
+      const res = await validateCoupon(code, consultationFee + platformFee + gstAmount);
+      if (res.success && res.coupon) {
+        setAppliedCoupon(res.coupon);
+        setCouponDiscount(Number(res.discount || 0));
+        await refreshServerCalculation(res.coupon.code, useWallet);
+      } else {
+        setCouponError(res.error || 'Coupon is invalid or expired.');
       }
-    } catch (e) {
-     setCouponError(e?.response?.data?.message || 'Invalid coupon code');
     } finally {
       setCouponLoading(false);
     }
   };
 
-  const removeCoupon = () => {
+  const handleRemoveCoupon = async () => {
     setAppliedCoupon(null);
-   setCouponDiscount(0);
+    setCouponDiscount(0);
     setCouponCode('');
     setCouponError('');
+    await refreshServerCalculation(null, useWallet);
+  };
+
+  const handleToggleWallet = async () => {
+    const next = !useWallet;
+    setUseWallet(next);
+    await refreshServerCalculation(appliedCoupon?.code || null, next);
+  };
+
+  const ensureAppointmentCreated = async (userId) => {
+    if (createdAppointmentId.current) {
+      return createdAppointmentId.current;
+    }
+
+    const docId = doctor?._id || doctor?.id || pendingBooking?.doctorId;
+    const clinicId =
+      doctor?.clinicId?._id || doctor?.clinicId || pendingBooking?.clinicId;
+
+    if (!docId || !clinicId) {
+      throw new Error('Doctor or clinic information is incomplete.');
+    }
+
+    const res = await apiClient.post('/appointments', {
+      userId,
+      doctorId: docId,
+      clinicId,
+      date: date || pendingBooking?.date,
+      time: time || pendingBooking?.time || '09:00',
+      reason: reason || pendingBooking?.reason || 'General Consultation',
+      consultationType: consultationType || pendingBooking?.consultationType || 'in_person',
+      patient,
+    });
+
+    const created = res?.data;
+    const newId = created?._id || created?.id || created?.appointment?._id;
+    if (!newId) {
+      throw new Error(created?.message || 'Unable to reserve appointment slot.');
+    }
+
+    createdAppointmentId.current = newId;
+    confirmedQueueRef.current = created?.queueNumber || created?.tokenNumber || confirmedQueueRef.current;
+    confirmedTimeRef.current = created?.time || confirmedTimeRef.current;
+    return newId;
+  };
+
+  const handleShareCrossDeviceLink = async (url) => {
+    if (!url) return;
+    try {
+      await Share.share({
+        message: `Complete your HealthSync consultation payment securely: ${url}`,
+        url,
+      });
+    } catch {
+      // cancelled
+    }
   };
 
   const handlePayment = async () => {
-    if (!pendingBooking && !createdAppointmentId.current) {
-      Alert.alert('Error', 'Appointment info missing. Please try again.');
-      return;
-   }
-
-
-
-
-
-
-
-    try {
-      await ensureFreshToken();
-    } catch (sessionErr) {
-      Alert.alert(
-        'Session Expired',
-        sessionErr.message || 'Your session has expired. Please log in again.',
-        [{ text: 'Log In', onPress: () => navigation.navigate('Welcome') }]
-      );
-     return;
-    }
-
+    if (payingRef.current || loading) return;
 
     const userId = user?.id || user?._id || user?.userId;
-
     if (!userId) {
-      console.error('❌ PaymentScreen - No userId found. User object:', user);
+      Alert.alert('Session Required', 'Please sign in again to complete your booking.');
+      return;
+    }
 
+    if (totalPayable > 0 && gatewayConfig.loaded && !gatewayConfig.paymentsEnabled) {
       Alert.alert(
-        'Session Error',
-        'Unable to identify user. Please logout and login again.',
-       [
-          { text: 'OK', onPress: () => navigation.navigate('Profile') }
-        ]
+        'Payments Unavailable',
+        'Online payments are temporarily unavailable. Please try again later.'
       );
       return;
     }
 
-    console.log('✅ PaymentScreen - Proceeding with userId:', userId);
-
+    payingRef.current = true;
     setLoading(true);
-    let activeAppointmentId;
+    setFailureMessage('');
+
     try {
-      activeAppointmentId = await createAppointmentNow();
-      if (!activeAppointmentId) throw new Error('Failed to create appointment. Please try again.');
-    } catch (e) {
-      setLoading(false);
-     Alert.alert('Booking Failed', e?.response?.data?.message || e?.message || 'Could not create appointment.');
-      return;
-    }
+      await ensureFreshSession();
+      const activeApptId = await ensureAppointmentCreated(userId);
 
-    if (totalAmount === 0) {
-      setLoading(false);
-      navigation.replace('BookingConfirmation', {
-        booking: {
-          id: activeAppointmentId,
-          doctor,
-          date,
-          time: confirmedTimeRef.current || time,
-          consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
-          queueNumber: confirmedQueueRef.current || queueNumber,
-          consultationType,
-          patient,
-          amount: 0,
-          paymentMethod: 'free',
-        },
-      });
-      return;
-    }
-
-    if (selectedMethod === 'wallet') {
-      if (walletBalance < totalAmount) {
-        Alert.alert('Insufficient Balance', `Wallet balance ₹${walletBalance} is less than ₹${totalAmount}.`);
-        setLoading(false);
+      if (selectedMethod === 'cross_device') {
+        const linkRes = await createCrossDevicePaymentLink(
+          activeApptId,
+          appliedCoupon?.code || null
+        );
+        if (!linkRes.success) {
+          throw new Error(linkRes.error || 'Could not create payment link');
+        }
+        if (linkRes.freeConsultation || linkRes.paidByWallet) {
+          navigateToSuccess(linkRes, 'wallet');
+          return;
+        }
+        setShareableLinkUrl(linkRes.url);
+        setCheckoutPhase('pending');
+        await handleShareCrossDeviceLink(linkRes.url);
         return;
       }
-      try {
-        const res = await apiClient.post('/wallet/pay', { amount: totalAmount, appointmentId: activeAppointmentId });
-        if (res.data.success) {
-          navigation.replace('BookingConfirmation', {
-            booking: {
-              id: activeAppointmentId,
-              doctor,
-              date,
-              time: confirmedTimeRef.current || time,
-              consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
-              queueNumber: confirmedQueueRef.current || queueNumber,
-              consultationType,
-              patient,
-              amount: totalAmount,
-              paymentMethod: 'wallet',
+
+      const orderRes = await createOrder(activeApptId, userId, {
+        couponCode: appliedCoupon?.code || null,
+        useWallet,
+        idempotencyKey: idempotencyKeyRef.current,
+        channel: isNativeRazorpayAvailable() ? 'native_sdk' : 'webview',
+      });
+
+      if (!orderRes.success) {
+        throw new Error(orderRes.error || 'Could not initiate payment order');
+      }
+
+      if (orderRes.freeConsultation || orderRes.paidByWallet) {
+        navigateToSuccess(
+          {
+            appointment: { queueNumber: confirmedQueueRef.current },
+            paymentDetails: {
+              amount: orderRes.amount || 0,
+              method: orderRes.freeConsultation ? 'free' : 'wallet',
+              paidAt: new Date().toISOString(),
             },
+          },
+          orderRes.freeConsultation ? 'free' : 'wallet'
+        );
+        return;
+      }
+
+      if (isNativeRazorpayAvailable()) {
+        setCheckoutPhase('processing');
+        const checkoutResult = await openNativeCheckout({
+          keyId: orderRes.keyId,
+          orderId: orderRes.orderId,
+          amountInPaise: orderRes.amountInPaise,
+          currency: orderRes.currency,
+          prefill: orderRes.prefill,
+          doctorName: doctor?.name || '',
+          upiApp: selectedMethod === 'upi' ? selectedUpiApp : null,
+        });
+
+        if (checkoutResult.status === 'GATEWAY_CALLBACK_RECEIVED') {
+          const verifiedRes = await verifyPayment({
+            appointmentId: activeApptId,
+            razorpay_order_id: checkoutResult.razorpay_order_id,
+            razorpay_payment_id: checkoutResult.razorpay_payment_id,
+            razorpay_signature: checkoutResult.razorpay_signature,
           });
 
+          if (verifiedRes.verified) {
+            if (verifiedRes.slotExpiredNeedsResolution) {
+              setCheckoutPhase('failed');
+              setFailureMessage(
+                'Payment was captured after the slot expired. Please contact support or request an immediate refund.'
+              );
+              return;
+            }
+            navigateToSuccess(verifiedRes, selectedMethod);
+            return;
+          }
+
+          if (verifiedRes.pending) {
+            setCheckoutPhase('pending');
+            return;
+          }
+
+          setCheckoutPhase('failed');
+          setFailureMessage(
+            verifiedRes.error || 'Unable to verify payment signature. You can check status safely.'
+          );
+          return;
         }
-      } catch (e) {
-        Alert.alert('Payment Failed', e?.response?.data?.message || 'Wallet payment failed.');
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
 
-    try {
-     const orderRes = await apiClient.post('/payments/create-order', {
-        amount: totalAmount, appointmentId: activeAppointmentId, userId, couponCode: appliedCoupon?.code,
-      });
+        if (checkoutResult.status === PAYMENT_STATES.PENDING) {
+          setCheckoutPhase('pending');
+          return;
+        }
 
-      if (!orderRes.data.success) throw new Error(orderRes.data.message || 'Order creation failed');
-
-      if (orderRes.data.testMode) {
-        navigation.replace('BookingConfirmation', {
-          booking: {
-            id: activeAppointmentId,
-            doctor,
-            date,
-            time: confirmedTimeRef.current || time,
-            consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
-            queueNumber: confirmedQueueRef.current || queueNumber,
-            consultationType,
-            patient,
-            amount: totalAmount,
-            paymentMethod: selectedMethod,
-          },
-        });
-        setLoading(false);
+        setCheckoutPhase('failed');
+        setFailureMessage(checkoutResult.message || 'Payment was not completed.');
         return;
       }
 
-      const { orderId, keyId } = orderRes.data;
-
-      if (!keyId) {
-        throw new Error('Payment gateway configuration error. Please contact support.');
-      }
-
-      console.log('✅ Order created successfully:', { orderId, keyId: keyId?.substring(0, 15) + '...' });
-
-      if (selectedMethod === 'upi') {
-
-
-
-
-        console.log('🔍 UPI Payment - Routing through Razorpay WebView');
-
-        console.log('   Selected UPI App:', selectedUpiApp);
-        console.log('   Order ID:', orderId);
-        console.log('   Amount:', totalAmount);
-
-        pendingOrderId.current = null;
-        createdAppointmentId.current = null;
-
-        setLoading(false);
-        navigation.navigate('RazorpayPayment', {
-         orderId, keyId,
-          amount: totalAmount, appointmentId: activeAppointmentId, doctor, date,
-          time: confirmedTimeRef.current || time,
-          queueNumber: confirmedQueueRef.current || queueNumber,
-          consultationType, patient,
-          user: { email: user?.email, phone: user?.phone, name: user?.name },
-          method: 'upi',
-          upiApp: selectedUpiApp !== 'other' ? selectedUpiApp : null,
-        });
-
-      } else {
-
-        pendingOrderId.current = null;
-        createdAppointmentId.current = null;
-
-        setLoading(false);
-        navigation.navigate('RazorpayPayment', {
-          orderId, keyId,
-          amount: totalAmount, appointmentId: activeAppointmentId, doctor, date,
-          time: confirmedTimeRef.current || time,
-          queueNumber: confirmedQueueRef.current || queueNumber,
-          consultationType, patient,
-          user: { email: user?.email, phone: user?.phone, name: user?.name },
-          method: selectedMethod,
-        });
-      }
-    } catch (error) {
       setLoading(false);
-      Alert.alert('Payment Failed', error?.response?.data?.message || error?.message || 'Something went wrong.');
+      payingRef.current = false;
+      navigation.navigate('RazorpayPayment', {
+        orderId: orderRes.orderId,
+        keyId: orderRes.keyId,
+        amount: orderRes.amount,
+        appointmentId: activeApptId,
+        doctor,
+        date: date || pendingBooking?.date,
+        time: confirmedTimeRef.current || time || pendingBooking?.time,
+        consultationWindow: consultationWindow || pendingBooking?.consultationWindow,
+        queueNumber: confirmedQueueRef.current || queueNumber,
+        consultationType: consultationType || pendingBooking?.consultationType,
+        patient,
+        method: selectedMethod,
+        upiApp: selectedMethod === 'upi' ? selectedUpiApp : null,
+      });
+    } catch (error) {
+      setCheckoutPhase('failed');
+      setFailureMessage(
+        error?.response?.data?.message ||
+          error?.message ||
+          'Something went wrong initiating payment.'
+      );
+    } finally {
+      payingRef.current = false;
+      setLoading(false);
     }
   };
-  const buildUpiUrl = ({ orderId, amount, merchantName, merchantVpa, note, app }) => {
 
-    const params = [
-      `pa=${encodeURIComponent(merchantVpa)}`,
-      `pn=${encodeURIComponent(merchantName)}`,
-      `tr=${encodeURIComponent(orderId)}`,
-      `tn=${encodeURIComponent(note)}`,
-      `am=${amount}`,
-      `cu=INR`,
-    ].join('&');
-    const scheme = app?.scheme || 'upi://pay';
-    return `${scheme}?${params}`;
-  };
+  if (checkoutPhase === 'processing') {
+    return <PaymentProcessingScreen />;
+  }
 
-  const insets = useSafeAreaInsets();
-  const payBtnScale = useRef(new Animated.Value(1)).current;
-  const walletShortfall = Math.max(0, totalAmount - walletBalance);
-
-  const animatePayBtn = () => {
-    Animated.sequence([
-      Animated.timing(payBtnScale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
-      Animated.timing(payBtnScale, { toValue: 1, duration: 120, useNativeDriver: true }),
-    ]).start();
-  };
-
-  const getPayBtnLabel = () => {
-    if (loading) return 'Securely Processing...';
-    if (selectedMethod === 'wallet') return `🔒 Pay ₹${totalAmount} from Wallet`;
-    if (selectedMethod === 'upi') {
-      if (selectedUpiApp === 'other') return `🔒 Pay ₹${totalAmount} via UPI`;
-      const appLabel = UPI_APPS.find(a => a.id === selectedUpiApp)?.label || 'UPI';
-      return `🔒 Pay ₹${totalAmount} via ${appLabel}`;
-    }
-    if (selectedMethod === 'card') return `🔒 Pay ₹${totalAmount} via Card`;
-    return `🔒 Pay ₹${totalAmount} securely`;
-  };
-
-  const renderMethodCard = (id, icon, iconBg, title, subtitle, extra) => {
-    const active = selectedMethod === id;
-   const activeColor = colors.primary;
+  if (checkoutPhase === 'pending') {
     return (
-      <TouchableOpacity
-        key={id}
-       style={[
-          styles.methodCard,
-          {
-            backgroundColor: colors.surface,
-            borderColor: active ? activeColor : 'transparent',
-            borderWidth: active ? 2 : 0,
-          },
-          shadows.md,
-        ]}
-        onPress={() => setSelectedMethod(id)}
-        activeOpacity={0.85}
-      >
-        <View style={styles.methodCardRow}>
-          <View style={[styles.methodIconBox, { backgroundColor: iconBg }]}>
-            {icon}
-          </View>
-          <View style={styles.methodInfo}>
-            <View style={styles.methodTitleRow}>
-              <Text style={[styles.methodTitle, { color: colors.textPrimary }]}>{title}</Text>
-              {id === 'upi' ? (
-                <View style={[styles.recommendedBadge, { backgroundColor: colors.primary + '12' }]}>
-                  <Text style={[styles.recommendedText, { color: colors.primary }]}>Recommended</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={[styles.methodSub, { color: active ? colors.primary : colors.textMuted }]}>{subtitle}</Text>
-          </View>
-          <View style={[styles.checkCircle, { borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.1)' : palette.line), backgroundColor: active ? colors.primary : 'transparent' }]}>
-            {active ? <Text style={styles.checkMark}>✓</Text> : null}
-          </View>
-        </View>
-        {extra ? extra : null}
-      </TouchableOpacity>
+      <PaymentPendingScreen
+        amount={totalPayable}
+        checking={checkingStatus}
+        onCheckStatus={() => checkAppointmentStatus({ silent: false })}
+        onShareLink={shareableLinkUrl ? () => handleShareCrossDeviceLink(shareableLinkUrl) : null}
+        onRetry={() => {
+          if (shareableLinkUrl) {
+            openExternalPaymentLink(shareableLinkUrl);
+          } else {
+            setCheckoutPhase('checkout');
+          }
+        }}
+        onGoBack={() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })}
+      />
     );
+  }
+
+  if (checkoutPhase === 'failed') {
+    return (
+      <PaymentFailureScreen
+        message={failureMessage}
+        onRetry={() => {
+          setCheckoutPhase('checkout');
+          handlePayment();
+        }}
+        onCheckStatus={
+          createdAppointmentId.current ? () => checkAppointmentStatus({ silent: false }) : null
+        }
+        onGoBack={() => setCheckoutPhase('checkout')}
+      />
+    );
+  }
+
+  const formatDateLabel = (dateStr) => {
+    if (!dateStr) return '';
+    const parsed = new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return String(dateStr);
+    return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} style={[styles.trustHeader, { paddingTop: insets.top + spacing.md }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backIconWhite}>←</Text>
+    <View style={[styles.container, { backgroundColor: t.background }]}>
+      <StatusBar
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor={t.background}
+      />
+
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: t.card,
+            borderBottomColor: t.border,
+            paddingTop: Math.max(insets.top, 16) + 6,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: t.cardAlt, borderColor: t.border }]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={20} color={t.heading} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Secure Checkout</Text>
-          <Text style={styles.headerSub}>🔒 RBI Compliant · 256-Bit SSL Encryption</Text>
+          <Text style={[styles.headerTitle, { color: t.heading }]}>Secure Checkout</Text>
+          <View style={styles.secureRow}>
+            <Ionicons name="shield-checkmark" size={13} color={t.success} />
+            <Text style={[styles.secureLabel, { color: t.success }]}>Razorpay Verified</Text>
+          </View>
         </View>
-        <View style={{ width: 36 }} />
-      </LinearGradient>
-      <View style={[styles.trustBadgesRow, { backgroundColor: colors.success + '08', borderBottomWidth: 1, borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.wash }]}>
-        <View style={styles.trustBadge}><Text style={[styles.trustBadgeText, { color: colors.success }]}>🛡️ SSL Secured</Text></View>
-       <View style={styles.trustDot} />
-        <View style={styles.trustBadge}><Text style={[styles.trustBadgeText, { color: colors.success }]}>⚡ Razorpay Verified</Text></View>
-        <View style={styles.trustDot} />
-        <View style={styles.trustBadge}><Text style={[styles.trustBadgeText, { color: colors.success }]}>🏦 RBI Approved</Text></View>
+        <View style={{ width: 48 }} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <LinearGradient colors={colors.gradientSecondary || [palette.iris, palette.deepIris]} style={styles.amountHero}>
-          <Text style={styles.amountLabel}>Total Payable Amount</Text>
-          <Text style={styles.amountValue}>₹{totalAmount.toLocaleString('en-IN')}</Text>
-          <Text style={styles.amountSub}>
-            {doctor?.name?.startsWith('Dr.') ? doctor?.name : `Dr. ${doctor?.name || 'Doctor'}`} · {formatDate(date)}{consultationWindow || pendingBooking?.consultationWindow ? ` · ${consultationWindow || pendingBooking?.consultationWindow}` : ''}
-          </Text>
-          <View style={styles.amountBadgesRow}>
-           <View style={styles.amountBadge}><Text style={styles.amountBadgeText}>Token #{queueNumber || '—'}</Text></View>
-            <View style={styles.amountBadge}><Text style={styles.amountBadgeText}>⚡ Instant Booking</Text></View>
-          </View>
-        </LinearGradient>
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Select Payment Option</Text>
-        {renderMethodCard(
-          'upi',
-          <UpiLogo size={32} />,
-          isDarkMode ? 'rgba(255, 107, 0, 0.1)' : '#FFF3E0',
-          'UPI Payment',
-          'Google Pay, PhonePe, Paytm, BHIM',
-          selectedMethod === 'upi' ? (
-            <View style={styles.upiAppsGrid}>
-              {UPI_APPS.map((app) => {
-                const active = selectedUpiApp === app.id;
-                return (
-                 <TouchableOpacity
-
-                    key={app.id}
-                    style={[
-                      styles.upiAppCard,
-                      {
-                       borderColor: active ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line),
-                        backgroundColor: active ? (isDarkMode ? 'rgba(0, 212, 170, 0.08)' : '#E8F5E9') : colors.backgroundCard,
-                      }
-                    ]}
-                    onPress={() => setSelectedUpiApp(app.id)}
-                    activeOpacity={0.8}
-                  >
-                    <UpiAppIcon appId={app.id} size={36} />
-                    <Text style={[styles.upiAppLabel, { color: active ? colors.primary : colors.textSecondary }]}>{app.label}</Text>
-                    {active ? (
-                      <View style={[styles.upiCheck, { backgroundColor: colors.primary }]}>
-                        <Text style={styles.upiCheckText}>✓</Text>
-                      </View>
-                    ) : null}
-                  </TouchableOpacity>
-               );
-              })}
-              <TouchableOpacity
-                style={[
-                  styles.upiAppCard,
-                  {
-                    borderColor: selectedUpiApp === 'other' ? colors.primary : (isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line),
-                    backgroundColor: selectedUpiApp === 'other' ? (isDarkMode ? 'rgba(0, 212, 170, 0.08)' : '#E8F5E9') : colors.backgroundCard,
-                  }
-                ]}
-                onPress={() => setSelectedUpiApp('other')}
-                activeOpacity={0.8}
-              >
-               <View style={[styles.moreAppsIcon, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.canvas }]}>
-                  <Text style={[styles.moreAppsEmoji, { color: colors.textSecondary }]}>⋯</Text>
-                </View>
-                <Text style={[styles.upiAppLabel, { color: selectedUpiApp === 'other' ? colors.primary : colors.textSecondary }]}>Other UPI</Text>
-                {selectedUpiApp === 'other' ? (
-                  <View style={[styles.upiCheck, { backgroundColor: colors.primary }]}>
-                    <Text style={styles.upiCheckText}>✓</Text>
-                  </View>
-                ) : null}
-              </TouchableOpacity>
-            </View>
-          ) : null
-        )}
-        {renderMethodCard(
-          'card',
-          <Text style={styles.methodIconText}>💳</Text>,
-          isDarkMode ? 'rgba(59, 130, 246, 0.1)' : '#E3F2FD',
-          'Credit / Debit Card',
-          'Visa, Mastercard, RuPay & Diner\'s Club',
-         selectedMethod === 'card' ? (
-            <View style={styles.cardLogosRow}>
-              <View style={[styles.cardLogoPill, { backgroundColor: '#1A1F71' }]}><Text style={styles.cardLogoText}>VISA</Text></View>
-             <View style={[styles.cardLogoPill, { backgroundColor: '#EB001B' }]}><Text style={styles.cardLogoText}>MC</Text></View>
-              <View style={[styles.cardLogoPill, { backgroundColor: '#FF6600' }]}><Text style={styles.cardLogoText}>RuPay</Text></View>
-            </View>
-          ) : null
-        )}
-        {renderMethodCard(
-          'netbanking',
-          <Text style={styles.methodIconText}>🏦</Text>,
-         isDarkMode ? 'rgba(16, 185, 129, 0.1)' : '#E8F5E9',
-          'Net Banking',
-          'Direct login for 50+ major Indian banks',
-          null
-        )}
-        {renderMethodCard(
-          'wallet',
-          <Text style={styles.methodIconText}>💰</Text>,
-         isDarkMode ? 'rgba(139, 92, 246, 0.1)' : '#F3E5F5',
-          'HealthSync Balance',
-          `Available balance: ₹${walletBalance.toLocaleString('en-IN')}`,
-          <View style={styles.walletDetailsContainer}>
-           {walletBalance < totalAmount ? (
-              <View style={styles.walletShortfallContainer}>
-                <View style={[styles.shortfallBadge, { backgroundColor: '#FEF2F2' }]}>
-                  <Text style={styles.shortfallBadgeText}>Shortfall of ₹{walletShortfall.toLocaleString('en-IN')}</Text>
-                </View>
-                <TouchableOpacity
-                  style={[styles.addMoneyBtn, { backgroundColor: colors.primary + '12', borderColor: colors.primary }]}
-                  onPress={() => navigation.navigate('Wallet')}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.addMoneyText, { color: colors.primary }]}>+ Top-up Wallet</Text>
-                </TouchableOpacity>
-              </View>
-           ) : (
-              <View style={styles.walletSuccessContainer}>
-                <View style={[styles.shortfallBadge, { backgroundColor: '#ECFDF5' }]}>
-                  <Text style={[styles.shortfallBadgeText, { color: '#059669' }]}>Full amount covered ✓</Text>
-                </View>
-              </View>
-            )}
-          </View>
-        )}
-        <View style={[styles.couponCard, { backgroundColor: colors.surface }, shadows.md]}>
-          <TouchableOpacity style={styles.couponHeader} onPress={() => setShowCoupon(!showCoupon)} activeOpacity={0.75}>
-            <View style={[styles.methodIconBox, { backgroundColor: isDarkMode ? 'rgba(16, 185, 129, 0.1)' : '#EBFDF5' }]}>
-              <Text style={styles.methodIconText}>🏷️</Text>
-            </View>
-            <View style={styles.methodInfo}>
-              <Text style={[styles.methodTitle, { color: colors.textPrimary }]}>
-               {appliedCoupon ? `Promo Code "${appliedCoupon.code}"` : 'Apply Coupon'}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom, 16) + 110 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {gatewayConfig.loaded && !gatewayConfig.paymentsEnabled && totalPayable > 0 ? (
+            <View
+              style={[styles.alertBanner, { backgroundColor: t.errorBg, borderColor: t.error }]}
+            >
+              <Ionicons name="warning-outline" size={20} color={t.error} />
+              <Text style={[styles.alertText, { color: t.error }]}>
+                Online payments are temporarily unavailable. Please try again later.
               </Text>
-              <Text style={[styles.methodSub, { color: appliedCoupon ? colors.success : colors.textMuted }]}>
-               {appliedCoupon ? `Saved ₹${couponDiscount} on consultation` : 'Tap to enter discount/referral code'}
-             </Text>
             </View>
-            <Text style={[styles.chevron, { color: colors.textMuted }]}>{showCoupon ? '▲' : '▼'}</Text>
-          </TouchableOpacity>
+          ) : null}
 
-          {showCoupon && (
-            <View style={[styles.couponBox, { borderTopColor: isDarkMode ? 'rgba(255,255,255,0.04)' : palette.wash }]}>
-              <View style={[styles.couponRow, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.03)' : palette.canvas, borderColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line }]}>
-                <TextInput
-                  style={[styles.couponInput, { color: colors.textPrimary }]}
-                  placeholder="Enter code (e.g. HEALTH10)"
-                  placeholderTextColor={colors.textMuted}
-                  value={couponCode}
-                  onChangeText={setCouponCode}
-                  editable={!appliedCoupon}
-                  autoCapitalize="characters"
-                />
-                <TouchableOpacity
-                  style={[styles.couponBtn, { backgroundColor: colors.primary }, couponLoading && { opacity: 0.6 }]}
-                  onPress={appliedCoupon ? removeCoupon : validateCoupon}
-                  disabled={couponLoading}
-                >
-                  {couponLoading ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <Text style={styles.couponBtnText}>{appliedCoupon ? 'Remove' : 'Apply'}</Text>
-                 )}
-                </TouchableOpacity>
-              </View>
-              {couponError ? <Text style={[styles.couponMsg, { color: colors.error }]}>{couponError}</Text> : null}
-              {appliedCoupon ? <Text style={[styles.couponMsg, { color: colors.success }]}>✓ Code applied successfully!</Text> : null}
-            </View>
+          <PaymentSummaryCard
+            title={
+              doctor?.name?.startsWith('Dr.')
+                ? doctor.name
+                : `Dr. ${doctor?.name || 'Doctor'}`
+            }
+            subtitle={doctor?.specialization || 'Medical Consultation'}
+            dateLabel={formatDateLabel(date || pendingBooking?.date)}
+            timeLabel={confirmedTimeRef.current || time || pendingBooking?.time}
+            consultationType={consultationType || pendingBooking?.consultationType}
+            clinicName={doctor?.clinicId?.name || doctor?.clinicName}
+            patientName={patient?.name || user?.name}
+            queueNumber={confirmedQueueRef.current || queueNumber}
+          />
 
-          )}
-        </View>
-        <View style={[styles.billCard, { backgroundColor: colors.surface }, shadows.md]}>
-         <Text style={[styles.breakdownTitle, { color: colors.textPrimary }]}>Detailed Invoice Summary</Text>
+          <FeeBreakdown
+            consultationFee={consultationFee}
+            platformFee={platformFee}
+            gst={gstAmount}
+            discount={discountAmount}
+            walletDeduction={walletDeduction}
+            finalPayable={totalPayable}
+          />
 
-          <View style={styles.breakdownRow}>
-           <Text style={[styles.breakdownLabel, { color: colors.textSecondary }]}>Doctor Consultation Fee</Text>
-            <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>
-              {feeBreakdown.valid ? formatFeeAmount(consultationFee) : 'Fee unavailable'}
-            </Text>
-          </View>
+          <CouponInput
+            code={couponCode}
+            onChangeCode={setCouponCode}
+            appliedCoupon={appliedCoupon}
+            discount={discountAmount}
+            loading={couponLoading}
+            error={couponError}
+            onApply={handleApplyCoupon}
+            onRemove={handleRemoveCoupon}
+          />
 
-          <View style={styles.breakdownRow}>
-            <Text style={[styles.breakdownLabel, { color: colors.textSecondary }]}>HealthSync Booking Fee</Text>
-           <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>
-              {feeBreakdown.valid ? (platformFee === 0 ? '₹0' : formatFeeAmount(platformFee)) : '—'}
-           </Text>
-          </View>
+          {walletBalance > 0 ? (
+            <WalletBalanceCard
+              balance={walletBalance}
+              useWallet={useWallet}
+              onToggleWallet={handleToggleWallet}
+              payableAmount={subtotalBeforeWallet}
+            />
+          ) : null}
 
-          {couponDiscount > 0 && (
-            <View style={styles.breakdownRow}>
-              <Text style={[styles.breakdownLabel, { color: colors.success }]}>Coupon Discount Applied</Text>
-              <Text style={[styles.breakdownValue, { color: colors.success }]}>-₹{couponDiscount.toLocaleString('en-IN')}</Text>
-            </View>
-         )}
+          <Text style={[styles.sectionTitle, { color: t.heading }]}>Choose Payment Method</Text>
 
-          <View style={[styles.breakdownDivider, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.line }]} />
-
-          <View style={styles.breakdownRow}>
-            <Text style={[styles.breakdownTotal, { color: colors.textPrimary }]}>Total Payable</Text>
-            <Text style={[styles.breakdownTotalValue, { color: colors.primary }]}>
-              {feeBreakdown.valid ? formatFeeAmount(totalAmount) : 'Fee unavailable'}
-            </Text>
-          </View>
-
-          <View style={styles.refundNote}>
-            <Text style={[styles.refundNoteText, { color: colors.textMuted }]}>
-             🛡️ Cancellation Policy: 100% refund up to 2 hours before the slot.
-            </Text>
-          </View>
-        </View>
-
-        <View style={{ height: 160 }} />
-      </ScrollView>
-      <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: isDarkMode ? 'rgba(255,255,255,0.06)' : palette.wash, paddingBottom: insets.bottom + spacing.md }]}>
-        <Animated.View style={{ transform: [{ scale: payBtnScale }] }}>
-          <TouchableOpacity
-            style={[styles.payBtn, { opacity: loading ? 0.8 : 1 }]}
-            onPress={() => { animatePayBtn(); handlePayment(); }}
-            disabled={loading}
-            activeOpacity={0.9}
+          <PaymentMethodCard
+            iconName="phone-portrait-outline"
+            title="UPI Apps (Instant)"
+            subtitle="Google Pay, PhonePe, Paytm, BHIM or any UPI ID"
+            badge="Zero Fee"
+            selected={selectedMethod === 'upi'}
+            onPress={() => setSelectedMethod('upi')}
           >
-           <LinearGradient colors={colors.gradientPrimary || [palette.mint, palette.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.payBtnGradient}>
-             {loading ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Text style={styles.payBtnText}>{getPayBtnLabel()}</Text>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
-        </Animated.View>
-        <Text style={[styles.secureNote, { color: colors.textMuted }]}>
-          🔒 Secure 256-bit SSL encrypted connection provided by Razorpay
-        </Text>
-      </View>
-      {loading && (
-        <View style={[StyleSheet.absoluteFillObject, styles.loadingOverlay]}>
-          <View style={[styles.loadingBox, { backgroundColor: colors.surface }, shadows.xl]}>
-            <View style={styles.spinnerContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-            </View>
-            <Text style={[styles.loadingMsgText, { color: colors.textPrimary }]}>{loadingMessage}</Text>
-            <Text style={[styles.loadingSubText, { color: colors.textMuted }]}>Please do not close this screen or press back</Text>
+            {selectedMethod === 'upi' ? (
+              <View style={styles.upiGrid}>
+                {UPI_APPS.map((app) => {
+                  const active = selectedUpiApp === app.id;
+                  return (
+                    <TouchableOpacity
+                      key={app.id}
+                      style={[
+                        styles.upiChip,
+                        {
+                          borderColor: active ? t.primary : t.border,
+                          backgroundColor: active ? t.primaryTint : t.cardAlt,
+                        },
+                      ]}
+                      onPress={() => setSelectedUpiApp(app.id)}
+                      accessibilityRole="button"
+                    >
+                      <UpiAppIcon appId={app.id} size={28} />
+                      <Text
+                        style={[
+                          styles.upiLabel,
+                          { color: active ? t.primary : t.heading },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {app.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : null}
+          </PaymentMethodCard>
 
-            <View style={styles.loadingFooter}>
-              <Text style={styles.loadingFooterLock}>🔒</Text>
-              <Text style={styles.loadingFooterText}>PCI-DSS Bank Grade Security</Text>
-            </View>
+          <PaymentMethodCard
+            iconName="card-outline"
+            title="Cards & Net Banking"
+            subtitle="Debit Card, Credit Card, Netbanking & Wallets"
+            selected={selectedMethod === 'razorpay'}
+            onPress={() => setSelectedMethod('razorpay')}
+          />
+
+          <PaymentMethodCard
+            iconName="share-social-outline"
+            title="Pay on Another Device"
+            subtitle="Generate a secure payment link for family or another phone"
+            badge="Cross-Device"
+            selected={selectedMethod === 'cross_device'}
+            onPress={() => setSelectedMethod('cross_device')}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <View
+        style={[
+          styles.stickyFooter,
+          {
+            backgroundColor: t.card,
+            borderTopColor: t.border,
+            paddingBottom: Math.max(insets.bottom, 16),
+          },
+        ]}
+      >
+        <View style={styles.footerTop}>
+          <View>
+            <Text style={[styles.footerLabel, { color: t.secondaryText }]}>Final Payable</Text>
+            <Text style={[styles.footerAmount, { color: t.heading }]}>
+              {formatINR(totalPayable)}
+            </Text>
+          </View>
+          <View style={styles.footerSecurePill}>
+            <Ionicons name="lock-closed" size={14} color={t.primary} />
+            <Text style={[styles.footerSecureText, { color: t.secondaryText }]}>
+              256-bit TLS
+            </Text>
           </View>
         </View>
-      )}
+
+        <PaymentActionButton
+          label={
+            selectedMethod === 'cross_device'
+              ? `Create Payment Link (${formatINR(totalPayable)})`
+              : totalPayable === 0
+                ? 'Confirm Booking'
+                : `Pay ${formatINR(totalPayable)}`
+          }
+          loading={loading}
+          disabled={
+            loading || (totalPayable > 0 && gatewayConfig.loaded && !gatewayConfig.paymentsEnabled)
+          }
+          iconName={selectedMethod === 'cross_device' ? 'link-outline' : 'lock-closed-outline'}
+          onPress={handlePayment}
+        />
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-
-  trustHeader: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.lg,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backIconWhite: { fontSize: 18, color: '#fff', fontWeight: '700' },
-  headerCenter: { flex: 1, alignItems: 'center' },
-  headerTitle: { color: '#fff', ...typography.headlineMedium, fontWeight: '800' },
-  headerSub: { color: 'rgba(255,255,255,0.75)', ...typography.labelSmall, marginTop: 2, fontSize: 10 },
-
-  trustBadgesRow: {
-   flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: spacing.lg,
-  },
-  trustBadge: {},
-  trustBadgeText: { fontSize: 11, fontWeight: '700' },
-  trustDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: palette.positive, opacity: 0.3, marginHorizontal: 12 },
-
-  scrollContent: { paddingBottom: 20 },
-
-  amountHero: {
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.lg,
-    marginBottom: spacing.xl,
-    borderRadius: borderRadius.xl,
-    padding: spacing.xl,
-    alignItems: 'center',
-  },
-  amountLabel: { fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
-  amountValue: { fontSize: 40, fontWeight: '700', color: '#fff', letterSpacing: -1 },
-  amountSub: { fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: spacing.sm, textAlign: 'center', fontWeight: '500' },
-  amountBadgesRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  amountBadge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 },
-  amountBadgeText: { fontSize: 11, color: '#fff', fontWeight: '700' },
-
-  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginHorizontal: spacing.xl, marginBottom: spacing.md, marginTop: spacing.sm },
-
-  methodCard: {
-    marginHorizontal: spacing.xl,
-   marginBottom: spacing.md,
-    borderRadius: borderRadius.xl,
-    overflow: 'hidden',
-  },
-  methodCardRow: {
+  headerCenter: { alignItems: 'center' },
+  headerTitle: { fontSize: 17, fontWeight: '700' },
+  secureRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  secureLabel: { fontSize: 12, fontWeight: '600' },
+  scrollContent: { padding: 16 },
+  alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.lg,
-  },
-  methodIconBox: { width: 52, height: 44, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-  methodIconText: { fontSize: 20 },
-  methodInfo: { flex: 1 },
-  methodTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  methodTitle: { ...typography.bodyLarge, fontWeight: '700' },
-  methodSub: { ...typography.labelSmall, marginTop: 2 },
-  recommendedBadge: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 },
-  recommendedText: { fontSize: 9, fontWeight: '800' },
-  checkCircle: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  checkMark: { color: '#fff', fontSize: 11, fontWeight: '900' },
-
-  upiAppsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
-    gap: spacing.sm,
-    justifyContent: 'space-between',
-  },
-  upiAppCard: {
-    width: '23%',
-    alignItems: 'center',
-    borderRadius: borderRadius.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
-    borderWidth: 1.5,
-    position: 'relative',
-  },
-  upiAppLabel: { ...typography.labelSmall, textAlign: 'center', marginTop: spacing.xs, fontSize: 9, fontWeight: '600' },
-  upiCheck: { position: 'absolute', top: -4, right: -4, width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  upiCheckText: { color: '#fff', fontSize: 9, fontWeight: 'bold' },
-  moreAppsIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  moreAppsEmoji: { fontSize: 18, fontWeight: '900' },
-
-  cardLogosRow: { flexDirection: 'row', gap: 8, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, marginTop: -4 },
-  cardLogoPill: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
-  cardLogoText: { color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
-
-  walletDetailsContainer: {
-    paddingHorizontal: spacing.lg,
-   paddingBottom: spacing.lg,
-    marginTop: -4,
-  },
-  walletShortfallContainer: {
-   flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  walletSuccessContainer: {
-    flexDirection: 'row',
-  },
-  shortfallBadge: {
-    borderRadius: 8,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-  },
-  shortfallBadgeText: { fontSize: 11, color: palette.critical, fontWeight: '700' },
-  addMoneyBtn: {
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 10,
+    borderRadius: 14,
     borderWidth: 1,
+    padding: 14,
+    marginBottom: 16,
   },
-  addMoneyText: { fontSize: 11, fontWeight: '700' },
-
-  couponCard: {
-    marginHorizontal: spacing.xl,
-    marginBottom: spacing.md,
-   borderRadius: borderRadius.xl,
-    overflow: 'hidden',
-  },
-  couponHeader: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg },
-  chevron: { fontSize: 10 },
-  couponBox: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, borderTopWidth: 1, paddingTop: spacing.md },
-  couponRow: {
+  alertText: { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', marginTop: 4, marginBottom: 12 },
+  upiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  upiChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: borderRadius.lg,
+    gap: 8,
     borderWidth: 1,
-    overflow: 'hidden',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    minWidth: '47%',
+    flexGrow: 1,
   },
-  couponInput: { flex: 1, ...typography.bodyMedium, paddingHorizontal: spacing.md, paddingVertical: spacing.md, fontSize: 13, height: 48 },
-  couponBtn: { paddingHorizontal: spacing.lg, height: 48, alignItems: 'center', justifyContent: 'center', minWidth: 80 },
-  couponBtnText: { ...typography.labelMedium, color: '#fff', fontWeight: '800' },
-  couponMsg: { fontSize: 11, fontWeight: '600', marginTop: spacing.xs, paddingLeft: 2 },
-
-  billCard: {
-    marginHorizontal: spacing.xl,
-    marginBottom: spacing.md,
-    borderRadius: borderRadius.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.lg,
-  },
-  breakdownTitle: { ...typography.bodyLarge, fontWeight: '700', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  breakdownLabel: { ...typography.bodyMedium, fontSize: 13 },
-  breakdownValue: { ...typography.bodyMedium, fontWeight: '600', fontSize: 13 },
-  breakdownDivider: { height: 1, marginHorizontal: spacing.lg, marginVertical: spacing.md },
-  breakdownTotal: { ...typography.bodyLarge, fontWeight: '700', fontSize: 16 },
-  breakdownTotalValue: { fontSize: 22, fontWeight: '700' },
-  refundNote: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  refundNoteText: { fontSize: 11, fontWeight: '500', lineHeight: 16 },
-
-  bottomBar: {
+  upiLabel: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  stickyFooter: {
     position: 'absolute',
-    bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
+    bottom: 0,
     borderTopWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
-  payBtn: { borderRadius: borderRadius.xl, overflow: 'hidden' },
-  payBtnGradient: { paddingVertical: spacing.lg, alignItems: 'center', justifyContent: 'center' },
-  payBtnText: { color: '#fff', fontWeight: '800', fontSize: 16, letterSpacing: 0.2 },
-  secureNote: { textAlign: 'center', fontSize: 10, marginTop: spacing.sm, fontWeight: '500' },
-
-  loadingOverlay: {
-
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 99999,
-  },
-  loadingBox: {
-    width: '82%',
-
-   borderRadius: borderRadius.xl,
-    paddingVertical: spacing.xxl,
-    paddingHorizontal: spacing.xl,
-    alignItems: 'center',
-  },
-  spinnerContainer: {
-    width: 64,
-
-    height: 64,
-   borderRadius: 32,
-   backgroundColor: 'rgba(0, 212, 170, 0.08)',
-   alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-  },
-  loadingMsgText: {
-    ...typography.bodyLarge,
-    fontWeight: '800',
-    textAlign: 'center',
-    marginBottom: spacing.xs,
-  },
-  loadingSubText: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: spacing.xl,
-  },
-  loadingFooter: {
+  footerTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingTop: spacing.md,
-   borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
-    width: '100%',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
-  loadingFooterLock: { fontSize: 12 },
-  loadingFooterText: { fontSize: 11, color: palette.nightMuted, fontWeight: '600' },
+  footerLabel: { fontSize: 12 },
+  footerAmount: { fontSize: 20, fontWeight: '700' },
+  footerSecurePill: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  footerSecureText: { fontSize: 12, fontWeight: '600' },
 });
 
 export default PaymentScreen;
- 

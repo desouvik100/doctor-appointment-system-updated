@@ -1,1105 +1,640 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const razorpayService = require('../services/razorpayService');
 const Appointment = require('../models/Appointment');
-const { USE_RAZORPAY_PAYMENTS, RAZORPAY_KEY_ID, FRONTEND_URL, BACKEND_URL } = require('../config/paymentConfig');
-const { verifyToken } = require('../middleware/auth');
-const { invalidateQueueCache } = require('../services/unifiedQueueService');
+const User = require('../models/User');
+const Coupon = require('../models/Coupon');
+const PaymentTransaction = require('../models/PaymentTransaction');
+const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
+const { requireCompletedPatientProfile } = require('../middleware/profileCompletionMiddleware');
+const { resolveDoctorConsultationFee } = require('../utils/consultationFee');
+const { PAYMENT_STATES } = require('../utils/paymentStates');
+const labCatalog = require('../config/patientLabCatalog');
 
+const LAB_CATALOG_ITEMS = [...(labCatalog.tests || []), ...(labCatalog.packages || [])];
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
+function resolveRequesterId(user) {
+  return String(user?.id || user?.userId || user?._id || '');
+}
 
-const processedWebhookEvents = new Map();
-setInterval(() => {
-  let cutoff = Date.now() - 24 * 60 * 60 * 1000;
-  for (const [id, ts] of processedWebhookEvents.entries()) {
-    if (ts < cutoff) processedWebhookEvents.delete(id);
+function handleRouteError(res, error, fallbackMessage) {
+  const statusCode = error?.statusCode || 500;
+  return res.status(statusCode).json({
+    success: false,
+    code: error?.code || 'PAYMENT_ERROR',
+    message: statusCode >= 500 ? fallbackMessage : error?.message || fallbackMessage,
+  });
+}
+
+async function dispatchPostVerificationComms(appointmentId, result) {
+  if (!result?.success || result?.alreadyCompleted || result?.slotExpiredNeedsResolution) return;
+  try {
+    const { generateAndSendInvoice } = require('../services/invoiceService');
+    const populatedAppointment = await Appointment.findById(appointmentId)
+      .populate('userId', 'name email phone')
+      .populate('doctorId', 'name specialization consultationFee consultationSettings email')
+      .populate('clinicId', 'name address');
+
+    if (!populatedAppointment) return;
+
+    try {
+      const { emitAppointmentUpdated } = require('../services/socketManager');
+      emitAppointmentUpdated(populatedAppointment);
+    } catch {
+      // non-fatal
+    }
+
+    if (populatedAppointment.userId?.email) {
+      const breakdown = razorpayService.calculatePaymentBreakdown(
+        populatedAppointment.payment?.consultationFee ??
+          result.paymentDetails?.amount ??
+          0
+      );
+      const invoiceResult = await generateAndSendInvoice(
+        populatedAppointment,
+        populatedAppointment.userId,
+        populatedAppointment.doctorId,
+        populatedAppointment.clinicId,
+        {
+          consultationFee: breakdown.consultationFee,
+          platformFee: breakdown.platformFee,
+          tax: breakdown.gst,
+          totalAmount: result.paymentDetails?.amount || breakdown.total,
+          status: 'paid',
+          paymentMethod: result.paymentDetails?.method || 'Razorpay',
+          transactionId: result.paymentDetails?.paymentId,
+        }
+      );
+
+      if (invoiceResult?.success && invoiceResult?.invoiceNumber) {
+        populatedAppointment.invoiceNumber = invoiceResult.invoiceNumber;
+        await populatedAppointment.save();
+      }
+    }
+  } catch (err) {
+    console.error('Post-verification notification error:', err.message);
   }
-}, 60 * 60 * 1000);
+}
 
+router.post('/webhook', express.raw({ type: 'application/json', limit: '256kb' }), async (req, res) => {
+  try {
+    if (!Buffer.isBuffer(req.body)) {
+      return res.status(400).json({ error: 'Raw JSON payload required' });
+    }
+    const signature = req.get('X-Razorpay-Signature') || '';
+    const result = await razorpayService.handleWebhook(req.body, signature, req.headers);
+    return res.status(200).json({ status: 'ok', ...result });
+  } catch (error) {
+    const statusCode = error?.statusCode || (error instanceof SyntaxError ? 400 : 500);
+    console.error('❌ Webhook error:', error.message);
+    return res.status(statusCode).json({ error: error.message || 'Webhook processing failed' });
+  }
+});
+
+router.get('/config', (_req, res) => {
+  res.json(razorpayService.getConfig());
+});
 
 router.get('/calculate/:appointmentId', verifyToken, async (req, res) => {
   try {
     const { appointmentId } = req.params;
-    const { resolveDoctorConsultationFee } = require('../utils/consultationFee');
+    const { couponCode, useWallet } = req.query;
 
     const appointment = await Appointment.findById(appointmentId).populate('doctorId');
     if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
     }
 
-    if (req.user.role === 'patient' && appointment.userId.toString() !== req.user.id.toString()) {
-      return res.status(403).json({ message: 'Access denied - you do not own this appointment' });
+    const requesterId = resolveRequesterId(req.user);
+    if (req.user.role === 'patient' && String(appointment.userId) !== requesterId) {
+      return res.status(403).json({ success: false, message: 'Access denied - you do not own this appointment' });
     }
 
     const feeResult = resolveDoctorConsultationFee(appointment.doctorId, appointment.consultationType);
     if (!feeResult.valid) {
-      return res.status(400).json({ message: 'Doctor consultation fee is invalid or unavailable' });
-    }
-    const breakdown = razorpayService.calculatePaymentBreakdown(feeResult.amount);
-
-    res.json({
-      success: true,
-      paymentsEnabled: USE_RAZORPAY_PAYMENTS,
-      testMode: !USE_RAZORPAY_PAYMENTS,
-      appointmentId,
-      doctorName: appointment.doctorId.name,
-      ...breakdown
-    });
-  } catch (error) {
-    console.error('Payment calculation error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
-  }
-});
-
-router.post('/create-lab-order', verifyToken, async (req, res) => {
-  try {
-    const { amount, description } = req.body;
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ success: false, message: 'Valid amount is required' });
+      return res.status(400).json({ success: false, message: 'Doctor consultation fee is invalid or unavailable' });
     }
 
-    const Razorpay = require('razorpay');
-    const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } = require('../config/paymentConfig');
-
-    if (!RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
-      return res.status(500).json({ success: false, message: 'Razorpay not configured' });
-    }
-
-    const rzp = new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET });
-    const order = await rzp.orders.create({
-      amount: Math.round(amount * 100),
-      currency: 'INR',
-      receipt: `lab_${Date.now()}`,
-      notes: { description: description || 'Lab Test Home Collection' },
-    });
-
-    res.json({
-      success: true,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      keyId: RAZORPAY_KEY_ID,
-    });
-  } catch (error) {
-    console.error('Lab order creation error:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to create order' });
-  }
-});
-
-router.post('/create-order', verifyToken, async (req, res) => {
-  try {
-    const { appointmentId, userId, couponCode } = req.body;
-
-    if (!appointmentId || !userId) {
-      return res.status(400).json({ message: 'Appointment ID and User ID are required' });
-    }
-
-    const appointment = await Appointment.findById(appointmentId);
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-
-    if (req.user.role === 'patient') {
-      if (appointment.userId.toString() !== req.user.id.toString()) {
-        return res.status(403).json({ message: 'Access denied - you do not own this appointment' });
-      }
-      if (userId.toString() !== req.user.id.toString()) {
-        return res.status(403).json({ message: 'Access denied - userId mismatch' });
-      }
-    }
-
-
-    if (appointment.razorpayOrderId) {
-      console.log(`♻️ Returning existing Razorpay order for appointment ${appointmentId}: ${appointment.razorpayOrderId}`);
-      return res.json({
-        success: true,
-        message: 'Existing order returned (idempotent)',
-        orderId: appointment.razorpayOrderId,
-        keyId: RAZORPAY_KEY_ID,
-        amount: appointment.payment?.totalAmount || 0,
-        currency: 'INR',
-        appointmentId,
-      });
-    }
-
-
-    if (!USE_RAZORPAY_PAYMENTS) {
-      if (process.env.NODE_ENV === 'production') {
-        console.error(`🚨 SECURITY WARNING: Attempted test mode payment bypass in production for appointment ${appointmentId}`);
-        return res.status(400).json({
-          success: false,
-          message: 'Razorpay payments are required in production'
-        });
-      }
-      if (appointment) {
-        appointment.paymentStatus = 'completed';
-        appointment.status = 'confirmed';
-        appointment.paymentDetails = {
-          testMode: true,
-          amount: 0,
-          paidAt: new Date()
-        };
-        await appointment.save();
-
-        try {
-          const { awardLoyaltyPoints } = require('../utils/loyaltyHelper');
-          await invalidateQueueCache(appointment.doctorId, appointment.date);
-          await awardLoyaltyPoints(userId, 'appointment', appointment._id, null, `Booked appointment (Test Mode)`);
-        } catch (loyaltyErr) {
-          console.error('Error awarding loyalty points in test mode:', loyaltyErr.message);
+    const baseBreakdown = razorpayService.calculatePaymentBreakdown(feeResult.amount);
+    let discount = 0;
+    if (typeof couponCode === 'string' && couponCode.trim()) {
+      const coupon = await Coupon.findOne({ code: couponCode.trim().toUpperCase() });
+      if (coupon) {
+        const validation = coupon.isValid(appointment.userId, baseBreakdown.total);
+        if (validation.valid) {
+          discount = coupon.calculateDiscount(baseBreakdown.total);
         }
       }
-
-      return res.json({
-        success: true,
-        testMode: true,
-        message: 'Razorpay disabled - appointment confirmed in test mode',
-        appointmentId
-      });
     }
 
-    const orderData = await razorpayService.createOrder(appointmentId, userId, couponCode);
+    let walletDeduction = 0;
+    let walletBalance = 0;
+    if (useWallet === 'true' || useWallet === '1') {
+      const user = await User.findById(appointment.userId).select('walletBalance').lean();
+      walletBalance = Number(user?.walletBalance || 0);
+      const afterDiscount = razorpayService.calculatePaymentBreakdown(feeResult.amount, { discount });
+      walletDeduction = Math.min(walletBalance, afterDiscount.total);
+    }
+
+    const finalBreakdown = razorpayService.calculatePaymentBreakdown(feeResult.amount, {
+      discount,
+      walletDeduction,
+    });
+    const cfg = razorpayService.getConfig();
 
     res.json({
       success: true,
-      message: 'Order created successfully',
-      ...orderData
+      paymentsEnabled: cfg.paymentsEnabled,
+      testMode: cfg.testMode,
+      liveMode: cfg.liveMode,
+      appointmentId,
+      doctorName: appointment.doctorId?.name,
+      walletBalance,
+      ...finalBreakdown,
     });
   } catch (error) {
-    console.error('Order creation error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to create order',
-      error: error.message
+    return handleRouteError(res, error, 'Failed to calculate payment breakdown');
+  }
+});
+
+router.post('/create-lab-order', verifyToken, requireCompletedPatientProfile, async (req, res) => {
+  try {
+    const { itemIds, idempotencyKey } = req.body || {};
+    if (
+      !Array.isArray(itemIds) ||
+      itemIds.length === 0 ||
+      new Set(itemIds).size !== itemIds.length ||
+      itemIds.some((id) => !LAB_CATALOG_ITEMS.some((item) => item._id === id))
+    ) {
+      return res.status(400).json({ success: false, message: 'Valid lab catalog itemIds are required' });
+    }
+
+    const totalInPaise = itemIds.reduce((sum, id) => {
+      const item = LAB_CATALOG_ITEMS.find((entry) => entry._id === id);
+      return sum + Math.round(Number(item.price) * 100);
+    }, 0);
+
+    if (totalInPaise < 100) {
+      return res.status(400).json({ success: false, message: 'Order total must be at least ₹1' });
+    }
+
+    const cfg = razorpayService.getRuntimeConfig ? razorpayService.getRuntimeConfig() : razorpayService.getConfig();
+    if (!cfg.paymentsEnabled && !cfg.useRazorpay) {
+      return res.status(503).json({
+        success: false,
+        code: 'PAYMENT_GATEWAY_UNAVAILABLE',
+        message: 'Online payments are temporarily unavailable. Please try again later.',
+      });
+    }
+
+    const userId = resolveRequesterId(req.user);
+    const keyHash = idempotencyKey
+      ? `lab_${userId}_${idempotencyKey}`
+      : undefined;
+
+    if (keyHash) {
+      const existing = await PaymentTransaction.findOne({ idempotencyKey: keyHash });
+      if (existing && existing.razorpayOrderId) {
+        return res.json({
+          success: true,
+          transactionId: String(existing._id),
+          orderId: existing.razorpayOrderId,
+          amount: existing.amount,
+          amountInPaise: existing.amountInPaise,
+          currency: existing.currency,
+          keyId: cfg.keyId,
+        });
+      }
+    }
+
+    const rzp = razorpayService.getGatewayClient();
+
+    const receipt = `lab_${userId.slice(-8)}_${Date.now().toString(36)}`;
+    const order = await rzp.orders.create({
+      amount: totalInPaise,
+      currency: 'INR',
+      receipt,
+      notes: {
+        purpose: 'lab',
+        userId,
+        itemIds: itemIds.join(','),
+      },
     });
+
+    const tx = await PaymentTransaction.create({
+      purpose: 'lab',
+      userId,
+      idempotencyKey: keyHash,
+      receipt,
+      razorpayOrderId: order.id,
+      amountInPaise: totalInPaise,
+      amount: totalInPaise / 100,
+      currency: 'INR',
+      status: PAYMENT_STATES.CREATED,
+      metadata: { itemIds },
+    });
+
+    res.json({
+      success: true,
+      transactionId: String(tx._id),
+      orderId: order.id,
+      amount: totalInPaise / 100,
+      amountInPaise: totalInPaise,
+      currency: order.currency || 'INR',
+      keyId: cfg.keyId || process.env.RAZORPAY_KEY_ID,
+    });
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to create lab order');
+  }
+});
+
+router.post('/create-order', verifyToken, requireCompletedPatientProfile, async (req, res) => {
+  try {
+    const { appointmentId, userId, couponCode, useWallet = false, idempotencyKey = null, channel = 'native_sdk' } = req.body || {};
+    const requesterId = resolveRequesterId(req.user);
+
+    if (!appointmentId) {
+      return res.status(400).json({ success: false, message: 'Appointment ID is required' });
+    }
+
+    if (req.user.role === 'patient' && userId && String(userId) !== requesterId) {
+      return res.status(403).json({ success: false, message: 'Access denied - userId mismatch' });
+    }
+
+    const effectiveUserId = userId && req.user.role !== 'patient' ? String(userId) : requesterId;
+    const orderData = await razorpayService.createOrder(appointmentId, effectiveUserId, couponCode, {
+      useWallet: Boolean(useWallet),
+      idempotencyKey,
+      channel,
+    });
+
+    res.json(orderData);
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to create payment order');
+  }
+});
+
+router.post('/create-payment-link', verifyToken, requireCompletedPatientProfile, async (req, res) => {
+  try {
+    const { appointmentId, couponCode = null } = req.body || {};
+    if (!appointmentId) {
+      return res.status(400).json({ success: false, message: 'Appointment ID is required' });
+    }
+    const requesterId = resolveRequesterId(req.user);
+    const result = await razorpayService.createCrossDevicePaymentLink(
+      appointmentId,
+      requesterId,
+      couponCode
+    );
+    res.json(result);
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to create cross-device payment link');
   }
 });
 
 router.post('/verify', verifyToken, async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, appointmentId } = req.body;
-
-    const appointment = await Appointment.findById(appointmentId);
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-
-    if (req.user.role === 'patient' && appointment.userId.toString() !== req.user.id.toString()) {
-      return res.status(403).json({ message: 'Access denied - you do not own this appointment' });
-    }
-
-    if (!USE_RAZORPAY_PAYMENTS) {
-      if (process.env.NODE_ENV === 'production') {
-        console.error(`🚨 SECURITY WARNING: Attempted test mode payment verification bypass in production for appointment ${appointmentId}`);
-        return res.status(400).json({
-          success: false,
-          message: 'Razorpay payments are required in production'
-        });
-      }
-      return res.json({
-        success: true,
-        testMode: true,
-        message: 'Razorpay disabled - payment verification skipped in test mode'
-      });
-    }
-
-    const result = await razorpayService.verifyPayment({
-      razorpay_order_id,
-
-      razorpay_payment_id,
-      razorpay_signature,
-      appointmentId
-    });
-    if (result.success && appointmentId) {
-      await invalidateQueueCache(appointment.doctorId, appointment.date);
-      try {
-        const { generateAndSendInvoice } = require('../services/invoiceService');
-
-        const { resolveDoctorConsultationFee, calculateAuthoritativeAmounts } = require('../utils/consultationFee');
-        const populatedAppointment = await Appointment.findById(appointmentId)
-          .populate('userId', 'name email phone')
-          .populate('doctorId', 'name specialization consultationFee consultationSettings email')
-          .populate('clinicId', 'name address');
-
-        if (populatedAppointment && populatedAppointment.userId?.email) {
-          const paymentDetails = result.paymentDetails || populatedAppointment.paymentDetails;
-          const feeResult = resolveDoctorConsultationFee(
-            populatedAppointment.doctorId,
-            populatedAppointment.consultationType
-          );
-          const feeAmounts = feeResult.valid
-            ? calculateAuthoritativeAmounts(feeResult.amount)
-            : calculateAuthoritativeAmounts(populatedAppointment.payment?.consultationFee ?? 0);
-          const { consultationFee, platformFee, total: totalAmount } = feeAmounts;
-
-          const invoiceResult = await generateAndSendInvoice(
-            populatedAppointment,
-            populatedAppointment.userId,
-            populatedAppointment.doctorId,
-            populatedAppointment.clinicId,
-            {
-              consultationFee,
-              platformFee,
-              tax: 0,
-              totalAmount,
-              status: 'paid',
-              paymentMethod: paymentDetails?.method || 'Razorpay',
-              transactionId: razorpay_payment_id
-            }
-          );
-
-          if (invoiceResult?.success) {
-            console.log(`✅ Invoice ${invoiceResult.invoiceNumber} sent to ${populatedAppointment.userId.email}`);
-
-            populatedAppointment.invoiceNumber = invoiceResult.invoiceNumber;
-            await populatedAppointment.save();
-
-            if (populatedAppointment.userId?.phone) {
-              try {
-                const whatsappService = require('../services/whatsappService');
-                const appointmentDate = new Date(populatedAppointment.date).toLocaleDateString('en-IN', {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
-                });
-                await whatsappService.sendPaymentConfirmation(populatedAppointment.userId.phone, {
-                  patientName: populatedAppointment.userId.name,
-                  amount: totalAmount,
-                  transactionId: razorpay_payment_id,
-                  appointmentDate: appointmentDate,
-                  doctorName: populatedAppointment.doctorId?.name
-                });
-                console.log(`✅ WhatsApp payment confirmation sent to ${populatedAppointment.userId.phone}`);
-              } catch (whatsappError) {
-                console.error('❌ WhatsApp payment confirmation failed:', whatsappError.message);
-              }
-            }
-          } else {
-            console.error('❌ Invoice sending failed:', invoiceResult?.error);
-          }
-        }
-      } catch (invoiceError) {
-        console.error('❌ Error sending invoice after payment:', invoiceError.message);
-
-      }
-    }
-
+    const result = await razorpayService.verifyPayment(req.body, req.user);
+    await dispatchPostVerificationComms(req.body?.appointmentId, result);
     res.json({
-      success: result.success,
-      message: result.success ? 'Payment verified successfully' : 'Payment verification failed',
-      ...result
+      ...result,
+      message: result.slotExpiredNeedsResolution
+        ? 'Payment captured after slot expiry. Please contact support or request an immediate refund.'
+        : result.success
+          ? 'Payment verified successfully'
+          : result.message || 'Payment verification pending',
     });
   } catch (error) {
-    console.error('Payment verification error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Payment verification failed',
-      error: error.message
-    });
-  }
-});
-
-router.get('/history', verifyToken, async (req, res) => {
-  try {
-
-    const userId = req.user.id || req.user.userId;
-    const paymentHistory = await razorpayService.getPaymentHistory(userId);
-    res.json({ success: true, payments: paymentHistory });
-  } catch (error) {
-    console.error('Payment history error:', error);
-    res.status(500).json({ success: false, message: 'Failed to fetch payment history', error: error.message });
-  }
-});
-
-router.get('/history/:userId', verifyToken, async (req, res) => {
-  if (req.user.role === 'patient' && String(req.user.id) !== req.params.userId) return res.sendStatus(403);
-  try {
-    const { userId } = req.params;
-    const paymentHistory = await razorpayService.getPaymentHistory(userId);
-
-    res.json({
-      success: true,
-      payments: paymentHistory
-    });
-  } catch (error) {
-    console.error('Payment history error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch payment history',
-      error: error.message
-    });
-  }
-});
-
-router.post('/refund', verifyToken, async (req, res) => {
-  try {
-    const { appointmentId, reason } = req.body;
-
-    if (!appointmentId) {
-      return res.status(400).json({ message: 'Appointment ID is required' });
-    }
-
-    const result = await razorpayService.processRefund(appointmentId, reason);
-
-    res.json({
-      success: true,
-      message: 'Refund processed successfully',
-      ...result
-    });
-  } catch (error) {
-
-    console.error('Refund processing error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to process refund',
-      error: error.message
-    });
-  }
-});
-
-router.get('/config', (req, res) => {
-  const config = razorpayService.getConfig();
-  res.json(config);
-});
-router.get('/status/:appointmentId', verifyToken, async (req, res) => {
-  try {
-    const { appointmentId } = req.params;
-
-    const appointment = await Appointment.findById(appointmentId)
-      .select('paymentStatus status paymentDetails razorpayOrderId razorpayPaymentId');
-
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-
-    res.json({
-      success: true,
-      appointmentId,
-      paymentStatus: appointment.paymentStatus,
-      status: appointment.status,
-      paidAt: appointment.paymentDetails?.paidAt
-    });
-  } catch (error) {
-    console.error('Payment status error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    return handleRouteError(res, error, 'Payment verification failed');
   }
 });
 
 router.post('/verify-by-order', verifyToken, async (req, res) => {
   try {
-    const { orderId, appointmentId } = req.body;
-    if (!orderId || !appointmentId) {
-      return res.status(400).json({ success: false, message: 'orderId and appointmentId required' });
+    const { appointmentId } = req.body || {};
+    if (!appointmentId) {
+      return res.status(400).json({ success: false, message: 'appointmentId is required' });
     }
-
-    const appointment = await Appointment.findById(appointmentId).select('paymentStatus status razorpayOrderId razorpayPaymentId userId');
-    if (!appointment) return res.status(404).json({ success: false, message: 'Appointment not found' });
-
-    if (req.user.role === 'patient' && appointment.userId.toString() !== req.user.id.toString()) {
-      return res.status(403).json({ success: false, message: 'Access denied - you do not own this appointment' });
-    }
-
-    if (appointment.paymentStatus === 'completed') {
-      return res.json({ success: true, alreadyVerified: true, message: 'Payment already confirmed' });
-    }
-
-    if (!USE_RAZORPAY_PAYMENTS) {
-      if (process.env.NODE_ENV === 'production') {
-        console.error(`🚨 SECURITY WARNING: Attempted test mode payment verification by order bypass in production for appointment ${appointmentId}`);
-        return res.status(400).json({
-          success: false,
-          message: 'Razorpay payments are required in production'
-        });
-      }
-      appointment.paymentStatus = 'completed';
-      appointment.status = 'confirmed';
-      await appointment.save();
-
-      try {
-        const { awardLoyaltyPoints } = require('../utils/loyaltyHelper');
-        await awardLoyaltyPoints(appointment.userId, 'appointment', appointment._id, null, `Booked appointment (Test Mode)`);
-      } catch (loyaltyErr) {
-        console.error('Error awarding loyalty points in test mode:', loyaltyErr.message);
-      }
-
-      return res.json({ success: true, testMode: true });
-    }
-
-    const Razorpay = require('razorpay');
-    const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } = require('../config/paymentConfig');
-    const rzp = new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET });
-
-    const order = await rzp.orders.fetch(orderId);
-    if (order.status === 'paid') {
-
-      const payments = await rzp.orders.fetchPayments(orderId);
-      const payment = payments.items?.find(p => p.status === 'captured');
-      if (payment) {
-        appointment.paymentStatus = 'completed';
-        appointment.status = 'confirmed';
-        appointment.razorpayPaymentId = payment.id;
-        appointment.paymentDetails = {
-          razorpayOrderId: orderId,
-          razorpayPaymentId: payment.id,
-          amount: payment.amount / 100,
-          method: payment.method,
-          paidAt: new Date()
-        };
-        await appointment.save();
-
-        try {
-          const { awardLoyaltyPoints } = require('../utils/loyaltyHelper');
-          const populatedApt = await Appointment.findById(appointmentId).populate('doctorId');
-          await invalidateQueueCache(appointment.doctorId, appointment.date);
-          await awardLoyaltyPoints(
-            appointment.userId,
-            'appointment',
-            appointmentId,
-            null,
-            `Booked appointment with Dr. ${populatedApt.doctorId?.name || 'Doctor'}`
-          );
-        } catch (loyaltyErr) {
-          console.error('❌ Failed to award loyalty points in verify-by-order:', loyaltyErr.message);
-        }
-
-
-        return res.json({ success: true, paymentId: payment.id });
-      }
-    }
-
-    res.json({ success: false, orderStatus: order.status, message: 'Payment not yet captured' });
+    const result = await razorpayService.reconcileAppointmentPayment(appointmentId, req.user);
+    await dispatchPostVerificationComms(appointmentId, result);
+    return res.json(result);
   } catch (error) {
-    console.error('verify-by-order error:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return handleRouteError(res, error, 'Payment reconciliation failed');
   }
 });
-router.get('/razorpay-callback', async (req, res) => {
+
+router.post('/:appointmentId/reconcile', verifyToken, async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, appointmentId } = req.query;
-
-    console.log('📱 Razorpay callback received:', { razorpay_order_id, razorpay_payment_id, appointmentId });
-
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-
-      return res.redirect(`healthsync://payment-failed?error=Missing payment details&appointmentId=${appointmentId || ''}`);
-    }
-
-    const result = await razorpayService.verifyPayment({
-      razorpay_order_id,
-
-      razorpay_payment_id,
-      razorpay_signature,
-      appointmentId
-    });
-
-    if (result.success) {
-
-      const successUrl = `healthsync://payment-success?razorpay_order_id=${razorpay_order_id}&razorpay_payment_id=${razorpay_payment_id}&razorpay_signature=${razorpay_signature}&appointmentId=${appointmentId || ''}`;
-
-      console.log('✅ Payment verified, redirecting to:', successUrl);
-      return res.redirect(successUrl);
-    } else {
-      return res.redirect(`healthsync://payment-failed?error=Payment verification failed&appointmentId=${appointmentId || ''}`);
-    }
+    const { appointmentId } = req.params;
+    const result = await razorpayService.reconcileAppointmentPayment(appointmentId, req.user);
+    await dispatchPostVerificationComms(appointmentId, result);
+    return res.json(result);
   } catch (error) {
-    console.error('❌ Razorpay callback error:', error);
-    return res.redirect(`healthsync://payment-failed?error=${encodeURIComponent(error.message)}&appointmentId=${req.query.appointmentId || ''}`);
+    return handleRouteError(res, error, 'Payment reconciliation failed');
   }
 });
 
-router.get('/razorpay-cancel', async (req, res) => {
-  const { appointmentId } = req.query;
-  console.log('📱 Razorpay payment cancelled for appointment:', appointmentId);
-  return res.redirect(`healthsync://payment-failed?error=Payment cancelled by user&appointmentId=${appointmentId || ''}`);
+router.get('/status/:appointmentId', verifyToken, async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+    const appointment = await Appointment.findById(appointmentId)
+      .select(
+        'userId doctorId paymentStatus canonicalPaymentStatus status queueNumber tokenNumber paymentDetails payment razorpayOrderId razorpayPaymentId razorpayPaymentLinkId latePaymentNeedsResolution'
+      )
+      .lean();
+
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+
+    const requesterId = resolveRequesterId(req.user);
+    if (req.user.role === 'patient' && String(appointment.userId) !== requesterId) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
+    const tx = await PaymentTransaction.findOne({ appointmentId, purpose: 'appointment' })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({
+      success: true,
+      appointmentId,
+      canonicalStatus:
+        tx?.status || appointment.canonicalPaymentStatus || PAYMENT_STATES.CREATED,
+      paymentStatus: appointment.paymentStatus,
+      status: appointment.status,
+      queueNumber: appointment.queueNumber || appointment.tokenNumber || null,
+      orderId: tx?.razorpayOrderId || appointment.razorpayOrderId || null,
+      paymentId: tx?.razorpayPaymentId || appointment.razorpayPaymentId || null,
+      amount: appointment.paymentDetails?.amount ?? appointment.payment?.totalAmount ?? tx?.amount ?? 0,
+      currency: appointment.paymentDetails?.currency || tx?.currency || 'INR',
+      method: tx?.method || appointment.paymentDetails?.method || null,
+      paidAt: tx?.capturedAt || appointment.paymentDetails?.paidAt || null,
+      slotExpiredNeedsResolution: Boolean(
+        appointment.latePaymentNeedsResolution || tx?.slotExpiredDuringPayment
+      ),
+    });
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to fetch payment status');
+  }
 });
 
+router.get('/receipt/:appointmentId', verifyToken, async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+    const appointment = await Appointment.findById(appointmentId)
+      .populate('userId', 'name email phone')
+      .populate('doctorId', 'name specialization')
+      .populate('clinicId', 'name address')
+      .lean();
 
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Receipt not found' });
+    }
+
+    const requesterId = resolveRequesterId(req.user);
+    if (
+      req.user.role === 'patient' &&
+      String(appointment.userId?._id || appointment.userId) !== requesterId
+    ) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
+    const tx = await PaymentTransaction.findOne({ appointmentId, purpose: 'appointment' })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({
+      success: true,
+      receipt: {
+        receiptNumber: tx?.receipt || appointment.invoiceNumber || `HS-${String(appointmentId).slice(-8).toUpperCase()}`,
+        appointmentId: String(appointment._id),
+        status: tx?.status || appointment.canonicalPaymentStatus || appointment.paymentStatus,
+        orderId: tx?.razorpayOrderId || appointment.razorpayOrderId || null,
+        paymentId: tx?.razorpayPaymentId || appointment.razorpayPaymentId || null,
+        method: tx?.method || appointment.paymentDetails?.method || 'Razorpay',
+        currency: 'INR',
+        amount: tx?.amount ?? appointment.paymentDetails?.amount ?? appointment.payment?.totalAmount ?? 0,
+        breakdown: {
+          consultationFee:
+            (tx?.breakdown?.consultationFeePaise ?? 0) / 100 || appointment.payment?.consultationFee || 0,
+          platformFee:
+            (tx?.breakdown?.platformFeePaise ?? 0) / 100 || appointment.payment?.platformFee || 0,
+          gst: (tx?.breakdown?.gstPaise ?? 0) / 100 || appointment.payment?.gst || 0,
+          discount: (tx?.breakdown?.discountPaise ?? 0) / 100 || 0,
+          walletDeduction: (tx?.breakdown?.walletDeductionPaise ?? 0) / 100 || 0,
+        },
+        paidAt: tx?.capturedAt || appointment.paymentDetails?.paidAt || null,
+        doctorName: appointment.doctorId?.name || 'Doctor',
+        specialization: appointment.doctorId?.specialization || '',
+        clinicName: appointment.clinicId?.name || 'HealthSync Clinic',
+        patientName: appointment.userId?.name || 'Patient',
+        date: appointment.date,
+        time: appointment.time,
+        queueNumber: appointment.queueNumber || appointment.tokenNumber || null,
+      },
+    });
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to fetch receipt');
+  }
+});
+
+router.get('/history', verifyToken, async (req, res) => {
+  try {
+    const userId = resolveRequesterId(req.user);
+    const payments = await razorpayService.getPaymentHistory(userId);
+    res.json({ success: true, payments });
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to fetch payment history');
+  }
+});
+
+router.get('/history/:userId', verifyToken, async (req, res) => {
+  const requesterId = resolveRequesterId(req.user);
+  if (
+    !['admin', 'superadmin'].includes(req.user.role) &&
+    requesterId !== String(req.params.userId)
+  ) {
+    return res.sendStatus(403);
+  }
+  try {
+    const payments = await razorpayService.getPaymentHistory(req.params.userId);
+    res.json({ success: true, payments });
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to fetch payment history');
+  }
+});
+
+router.post('/refund', verifyTokenWithRole(['admin', 'receptionist']), async (req, res) => {
+  try {
+    const { appointmentId, reason, amountInPaise } = req.body || {};
+    if (!appointmentId) {
+      return res.status(400).json({ success: false, message: 'Appointment ID is required' });
+    }
+    const result = await razorpayService.processRefund(appointmentId, reason, {
+      amountInPaise,
+      requestedBy: resolveRequesterId(req.user),
+    });
+    res.json({
+      message: 'Refund initiated successfully',
+      ...result,
+    });
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to process refund');
+  }
+});
+
+router.get('/razorpay-cancel', (req, res) => {
+  const { appointmentId } = req.query;
+  return res.redirect(
+    `healthsync://payment-failed?error=${encodeURIComponent('Payment cancelled')}&appointmentId=${encodeURIComponent(appointmentId || '')}`
+  );
+});
 
 router.get('/mobile-checkout/:orderId', verifyToken, async (req, res) => {
   try {
     const { orderId } = req.params;
-    const { appointmentId, amount, name, email, contact, doctorName, method, upiApp } = req.query;
+    const { appointmentId, doctorName, method, upiApp } = req.query;
 
-
-
-    if (appointmentId) {
-      const appt = await Appointment.findById(appointmentId).select('userId razorpayOrderId').lean();
-      if (!appt) {
-        return res.status(404).json({ error: 'Appointment not found' });
-      }
-      const tokenUserId = req.user?.id?.toString() || req.user?.userId?.toString();
-      if (tokenUserId && appt.userId?.toString() !== tokenUserId) {
-        console.error(`❌ Checkout ownership mismatch: token=${tokenUserId} appt.userId=${appt.userId}`);
-        return res.status(403).json({ error: 'Access denied — appointment does not belong to this user' });
-      }
-
-      if (appt.razorpayOrderId && appt.razorpayOrderId !== orderId) {
-        console.error(`❌ Checkout orderId mismatch: param=${orderId} stored=${appt.razorpayOrderId}`);
-        return res.status(403).json({ error: 'Order ID mismatch' });
-      }
+    const cfg = razorpayService.getConfig();
+    if (!cfg.paymentsEnabled || !cfg.keyId) {
+      return res.status(503).send('Online payments are temporarily unavailable.');
     }
 
+    const tx = await PaymentTransaction.findOne({ razorpayOrderId: orderId }).lean();
+    const appt = appointmentId
+      ? await Appointment.findById(appointmentId)
+          .populate('userId', 'name email phone')
+          .populate('doctorId', 'name')
+          .lean()
+      : null;
 
+    if (!appt && !tx) {
+      return res.status(404).send('Order not found');
+    }
+
+    const ownerId = String(tx?.userId || appt?.userId?._id || appt?.userId || '');
+    const requesterId = resolveRequesterId(req.user);
+    if (req.user.role === 'patient' && ownerId !== requesterId) {
+      return res.status(403).send('Access denied');
+    }
+
+    if (appt?.razorpayOrderId && appt.razorpayOrderId !== orderId) {
+      return res.status(403).send('Order ID mismatch');
+    }
+
+    const amountPaise = tx?.amountInPaise ?? Math.round((appt?.payment?.totalAmount || 0) * 100);
+    const displayDoctor = escapeHtml(
+      appt?.doctorId?.name || doctorName || 'Doctor'
+    );
+    const authToken = req.headers.authorization || '';
+    const safeOrderId = escapeHtml(orderId);
+    const safeApptId = escapeHtml(appointmentId || tx?.appointmentId || '');
+    const safeKeyId = escapeHtml(cfg.keyId);
+    const safeName = escapeHtml(appt?.userId?.name || '');
+    const safeEmail = escapeHtml(appt?.userId?.email || '');
+    const safeContact = escapeHtml(appt?.userId?.phone || '');
+    const preferredMethod = escapeHtml(method || '');
     const upiAppMap = { gpay: 'google_pay', phonepe: 'phonepe', paytm: 'paytm', bhim: 'bhim' };
-    const razorpayUpiApp = upiApp ? (upiAppMap[upiApp] || upiApp) : null;
+    const preferredUpiApp = escapeHtml(upiAppMap[upiApp] || '');
 
-    console.log('📱 Mobile checkout page requested for order:', orderId);
-    console.log('   Appointment ID:', appointmentId);
-    console.log('   Amount:', amount);
-    console.log('   Key ID:', RAZORPAY_KEY_ID ? RAZORPAY_KEY_ID.substring(0, 15) + '...' : 'NOT SET');
-
-    const html = `
-<!DOCTYPE html>
+    const html = `<!DOCTYPE html>
 <html>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>HealthSync Payment</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HealthSync Secure Checkout</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
-      min-height: 100vh;
-      display: flex;
- 
-     flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .card {
-      background: white;
- 
-      border-radius: 20px;
-      padding: 30px;
-      max-width: 400px;
-      width: 100%;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-      text-align: center;
-    }
-    .logo {
-      font-size: 28px;
-      font-weight: 700;
-      color: #0ea5e9;
-      margin-bottom: 20px;
-    }
-    .amount {
-      font-size: 36px;
-      font-weight: 700;
-     color: #1e293b;
-      margin: 20px 0;
-    }
-    .doctor {
-      color: #64748b;
-      font-size: 16px;
-      margin-bottom: 30px;
-   }
-    .pay-btn {
-     background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
-      color: white;
-      border: none;
-      padding: 18px 40px;
-      font-size: 18px;
-      font-weight: 600;
-      border-radius: 12px;
-      cursor: pointer;
-      width: 100%;
-      margin-bottom: 15px;
-      transition: transform 0.2s;
-    }
-    .pay-btn:active { transform: scale(0.98); }
-    .pay-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-   .cancel-btn {
-      background: transparent;
-      color: #64748b;
-      border: 2px solid #e2e8f0;
-      padding: 14px 40px;
-      font-size: 16px;
-      border-radius: 12px;
-      cursor: pointer;
-      width: 100%;
-    }
-    .loading {
-      display: block;
-      color: #64748b;
-      margin-top: 20px;
-    }
-    .spinner {
-      width: 40px;
-      height: 40px;
-      border: 4px solid #e2e8f0;
-      border-top-color: #0ea5e9;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 0 auto 10px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .secure {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      color: #22c55e;
- 
-      font-size: 14px;
-      margin-top: 20px;
-    }
-   .error-msg {
-      background: #fef2f2;
-      color: #dc2626;
-      padding: 12px;
-      border-radius: 8px;
-      margin-top: 15px;
-      font-size: 14px;
-      display: none;
-    }
-    .result-page {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-     justify-content: center;
-      padding: 20px;
-   }
-    .result-card {
-      background: white;
-      border-radius: 24px;
-      padding: 40px;
-      max-width: 400px;
-      width: 100%;
-      text-align: center;
-     box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-    }
-    .result-icon { font-size: 64px; margin-bottom: 20px; }
-    .result-title { font-size: 24px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
-    .result-message { color: #64748b; margin-bottom: 30px; }
-    .return-btn {
-      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
-     color: white;
-      border: none;
-      padding: 16px 40px;
-      font-size: 16px;
-      font-weight: 600;
-      border-radius: 12px;
-     cursor: pointer;
-      width: 100%;
-      margin-bottom: 12px;
-    }
-    .return-hint { color: #94a3b8; font-size: 12px; }
-    .debug-info { font-size: 10px; color: #94a3b8; margin-top: 10px; word-break: break-all; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #F8FAFC; color: #102A2A; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+    .card { background: #fff; border-radius: 16px; padding: 24px; max-width: 400px; width: 100%; border: 1px solid #E2E8F0; text-align: center; }
+    .brand { color: #00796B; font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .doc { color: #64748B; font-size: 14px; margin-bottom: 16px; }
+    .amt { font-size: 32px; font-weight: 700; color: #102A2A; margin-bottom: 20px; }
+    .btn { background: #00796B; color: #fff; border: none; border-radius: 12px; width: 100%; height: 54px; font-size: 16px; font-weight: 600; cursor: pointer; }
+    .btn-sec { background: transparent; color: #64748B; border: 1px solid #CBD5E1; border-radius: 12px; width: 100%; height: 48px; font-size: 15px; margin-top: 12px; cursor: pointer; }
+    .msg { color: #DC2626; font-size: 13px; margin-top: 12px; min-height: 18px; }
   </style>
 </head>
 <body>
-  <div class="card" id="paymentCard">
-    <div class="logo">🏥 HealthSync Pro</div>
-    <div class="doctor">Consultation with ${decodeURIComponent(doctorName || 'Doctor')}</div>
-    <div class="amount">₹${parseInt(amount || 0) / 100}</div>
-    <button class="pay-btn" id="payBtn" onclick="startPayment()" style="display:none;">Pay Now</button>
-    <button class="cancel-btn" onclick="cancelPayment()" style="display:none;" id="cancelBtn">Cancel</button>
-    <div class="loading" id="loading">
-      <div class="spinner"></div>
-      <p id="loadingText">Loading payment gateway...</p>
-    </div>
-   <div class="error-msg" id="errorMsg"></div>
-    <div class="secure">🔒 Secured by Razorpay</div>
+  <div class="card">
+    <div class="brand">HealthSync Checkout</div>
+    <div class="doc">Consultation with ${displayDoctor}</div>
+    <div class="amt">₹${(amountPaise / 100).toFixed(2).replace(/\\.00$/, '')}</div>
+    <button class="btn" id="payBtn" onclick="startCheckout()">Pay Securely</button>
+    <button class="btn-sec" onclick="window.location.href='healthsync://payment-failed?error=cancelled&appointmentId=${safeApptId}'">Cancel</button>
+    <div class="msg" id="errMsg"></div>
   </div>
-  
   <script>
-    const orderId = '${orderId}';
-    const appointmentId = '${appointmentId || ''}';
-    const keyId = '${RAZORPAY_KEY_ID}';
-    const backendUrl = '${BACKEND_URL}';
-   let paymentInProgress = false;
-    let razorpayLoaded = false;
-    let loadAttempts = 0;
-    const maxLoadAttempts = 3;
-    
-    function log(msg) {
-      console.log('[HealthSync Pay] ' + msg);
-   }
-    
-    function showError(msg) {
-     document.getElementById('errorMsg').textContent = msg;
-      document.getElementById('errorMsg').style.display = 'block';
-      document.getElementById('loading').style.display = 'none';
-      document.getElementById('payBtn').style.display = 'block';
-      document.getElementById('cancelBtn').style.display = 'block';
-    }
-    
-    function showLoading(message) {
-      document.getElementById('loadingText').textContent = message;
-      document.getElementById('loading').style.display = 'block';
-     document.getElementById('payBtn').style.display = 'none';
-      document.getElementById('errorMsg').style.display = 'none';
-    }
-    
-    function hideLoading() {
-      document.getElementById('loading').style.display = 'none';
-      document.getElementById('payBtn').style.display = 'block';
-     document.getElementById('cancelBtn').style.display = 'block';
-   }
-    
- 
-    function showResultPage(success, title, message) {
-      const bgColor = success ? '#10b981, #059669' : '#ef4444, #dc2626';
-      document.body.innerHTML = 
-        '<div class="result-page" style="background: linear-gradient(135deg, ' + bgColor + ');">' +
-          '<div class="result-card">' +
-            '<div class="result-icon">' + (success ? '✅' : '❌') + '</div>' +
-            '<h1 class="result-title">' + title + '</h1>' +
-            '<p class="result-message">' + (message || (success ? 'Your appointment is confirmed!' : 'Please try again')) + '</p>' +
-            '<button class="return-btn" onclick="returnToApp(' + success + ')">' +
-              'Return to HealthSync App' +
-            '</button>' +
-            '<p class="return-hint">Tap the button above to go back to the app</p>' +
-          '</div>' +
-        '</div>';
-
-     setTimeout(function() { returnToApp(success); }, 3000);
-    }
-    
-    function returnToApp(success) {
-      var deepLink = success 
-        ? 'healthsync://payment-success?verified=true&appointmentId=' + encodeURIComponent(appointmentId)
-        : 'healthsync://payment-failed?error=' + encodeURIComponent('Payment failed') + '&appointmentId=' + encodeURIComponent(appointmentId);
-      
-      log('Redirecting to: ' + deepLink);
-      window.location.href = deepLink;
-      
-      setTimeout(function() {
-       window.location.replace(deepLink);
-     }, 500);
-      
-      setTimeout(function() {
-        if (document.body) {
-          var hint = document.querySelector('.return-hint');
-          if (hint) {
-            hint.innerHTML = '<strong>If the app did not open, please open HealthSync manually.</strong>';
-            hint.style.color = '#f59e0b';
-          }
-        }
-      }, 2000);
-    }
-    
-    function verifyAndComplete(response) {
-      showLoading('Verifying payment...');
-      
-      fetch(backendUrl + '/api/payments/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          razorpay_order_id: response.razorpay_order_id,
-         razorpay_payment_id: response.razorpay_payment_id,
-          razorpay_signature: response.razorpay_signature,
-          appointmentId: appointmentId
-        })
-      })
-      .then(function(res) { return res.json(); })
-     .then(function(result) {
-        log('Verification result: ' + JSON.stringify(result));
-        if (result.success) {
-          showResultPage(true, 'Payment Successful!', 'Your appointment has been confirmed.');
-       } else {
-          throw new Error(result.message || 'Verification failed');
-        }
-      })
-      .catch(function(error) {
-        log('Verification error: ' + error.message);
-        showResultPage(false, 'Verification Failed', error.message || 'Please contact support if amount was deducted.');
-      });
-    }
-    
-    function loadRazorpayScript() {
-      return new Promise(function(resolve, reject) {
-        if (window.Razorpay) {
-          log('Razorpay already loaded');
-          resolve();
-          return;
-       }
-        
-        loadAttempts++;
-        log('Loading Razorpay SDK (attempt ' + loadAttempts + ')...');
-        
-        var script = document.createElement('script');
-       script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-        script.async = true;
-        
-        script.onload = function() {
-          log('Script loaded, checking Razorpay object...');
-
-          setTimeout(function() {
-            if (window.Razorpay) {
-              log('Razorpay SDK ready');
-             razorpayLoaded = true;
-              resolve();
-            } else {
-              log('Razorpay object not found after script load');
-              if (loadAttempts < maxLoadAttempts) {
-                script.remove();
-                loadRazorpayScript().then(resolve).catch(reject);
-              } else {
-               reject(new Error('Razorpay SDK failed to initialize'));
-              }
-            }
-          }, 1000);
-        };
-        
-        script.onerror = function() {
-          log('Script load error');
-          if (loadAttempts < maxLoadAttempts) {
- 
-            setTimeout(function() {
-              script.remove();
-              loadRazorpayScript().then(resolve).catch(reject);
-            }, 1000);
-          } else {
-            reject(new Error('Failed to load Razorpay SDK'));
-          }
-        };
-        
-        document.head.appendChild(script);
-      });
-    }
-    
-    function startPayment() {
-      if (paymentInProgress) {
-        log('Payment already in progress');
-       return;
-      }
-      
-      if (!razorpayLoaded || !window.Razorpay) {
-        showError('Payment gateway not loaded. Please wait or refresh the page.');
-        return;
-     }
-      
-      if (!keyId || keyId === 'undefined' || keyId === 'null') {
-        showError('Payment configuration error. Please contact support.');
-        return;
-      }
- 
-      
-      paymentInProgress = true;
-      showLoading('Opening payment options...');
-      
-      log('Starting payment with key: ' + keyId.substring(0, 15) + '...');
-      log('Order ID: ' + orderId);
-      log('Amount: ' + ${amount || 0});
-      log('Full Razorpay options:', JSON.stringify({
-        key: keyId,
-        amount: ${amount || 0},
-        currency: 'INR',
-       order_id: orderId,
-        prefill_name: '${decodeURIComponent(name || '').replace(/'/g, "\\'")}',
-        prefill_email: '${decodeURIComponent(email || '').replace(/'/g, "\\'")}',
- 
-        prefill_contact: '${decodeURIComponent(contact || '').replace(/'/g, "\\'")}'
-      }));
-      
+    function showErr(m) { document.getElementById('errMsg').textContent = m; }
+    function startCheckout() {
+      if (typeof Razorpay === 'undefined') { showErr('Unable to load Razorpay Checkout.'); return; }
       var options = {
-       key: keyId,
-        amount: ${amount || 0},
+        key: '${safeKeyId}',
+        amount: ${amountPaise},
         currency: 'INR',
-        name: 'HealthSync Pro',
-        description: 'Consultation with ${decodeURIComponent(doctorName || 'Doctor').replace(/'/g, "\\'")}',
-        order_id: orderId,
-        prefill: {
-          name: '${decodeURIComponent(name || '').replace(/'/g, "\\'")}',
-          email: '${decodeURIComponent(email || '').replace(/'/g, "\\'")}',
-          contact: '${decodeURIComponent(contact || '').replace(/'/g, "\\'")}'
-        },
-        method: {
-          upi: true,
-          card: true,
-          netbanking: true,
-          wallet: true,
-         emi: false
-        },
-        theme: { 
-          color: '#6C63FF',
-          backdrop_color: 'rgba(0, 0, 0, 0.6)'
-        },
-        handler: function(response) {
-          log('Payment success: ' + JSON.stringify(response));
-          verifyAndComplete(response);
+        name: 'HealthSync',
+        description: 'Medical Consultation',
+        order_id: '${safeOrderId}',
+        prefill: { name: '${safeName}', email: '${safeEmail}', contact: '${safeContact}' },
+        theme: { color: '#00796B' },
+        handler: function (response) {
+          fetch('/api/payments/verify', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': ${JSON.stringify(authToken)}
+            },
+            body: JSON.stringify({
+              appointmentId: '${safeApptId}',
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            })
+          })
+          .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+          .then(function(res) {
+            if (res.ok && res.d && res.d.verified) {
+              window.location.href = 'healthsync://payment-success?appointmentId=${safeApptId}&verified=1';
+            } else {
+              window.location.href = 'healthsync://payment-pending?appointmentId=${safeApptId}';
+            }
+          })
+          .catch(function() {
+            window.location.href = 'healthsync://payment-pending?appointmentId=${safeApptId}';
+          });
         },
         modal: {
-          ondismiss: function() {
-            log('Payment modal dismissed');
-            paymentInProgress = false;
-            hideLoading();
-          },
-          escape: false,
-          backdropclose: false,
-          confirm_close: true
-        },
-        retry: {
-          enabled: true,
-          max_count: 3
+          ondismiss: function () {
+            window.location.href = 'healthsync://payment-failed?error=cancelled&appointmentId=${safeApptId}';
+          }
         }
       };
-      
-      try {
-        log('Creating Razorpay instance...');
-        console.log('RAZORPAY OPTIONS:', options);
-       var rzp = new window.Razorpay(options);
-        
-        rzp.on('payment.failed', function(response) {
-          log('Payment failed: ' + JSON.stringify(response.error));
-          paymentInProgress = false;
-          showResultPage(false, 'Payment Failed', response.error.description || 'Please try again');
-        });
-        
-        log('Opening Razorpay checkout...');
-       rzp.open();
-        log('Razorpay.open() called');
-      } catch (error) {
-       log('Razorpay error: ' + error.message);
-        paymentInProgress = false;
-        showError('Could not open payment gateway: ' + error.message);
-      }
-   }
-    
-    function cancelPayment() {
-      showResultPage(false, 'Payment Cancelled', 'You cancelled the payment.');
+      var rzp = new Razorpay(options);
+      rzp.on('payment.failed', function (resp) {
+        showErr((resp && resp.error && resp.error.description) || 'Payment failed');
+      });
+      rzp.open();
     }
-
-    document.addEventListener('DOMContentLoaded', function() {
-     log('Page loaded, initializing...');
-      log('Key ID: ' + (keyId ? keyId.substring(0, 15) + '...' : 'NOT SET'));
-      log('Order ID: ' + orderId);
-      log('Backend URL: ' + backendUrl);
-      
-      showLoading('Loading payment gateway...');
-      
-      loadRazorpayScript()
-        .then(function() {
-          log('Ready to start payment');
-          showLoading('Starting payment...');
-          setTimeout(startPayment, 500);
-        })
-        .catch(function(error) {
-          log('Failed to load Razorpay: ' + error.message);
-          showError('Failed to load payment gateway. Please check your internet connection and try again.');
-        });
-    });
+    window.addEventListener('load', function() { setTimeout(startCheckout, 250); });
   </script>
 </body>
-</html>
-    `;
+</html>`;
 
     res.setHeader('Content-Type', 'text/html');
     res.send(html);
   } catch (error) {
-    console.error('❌ Mobile checkout error:', error);
-    res.redirect(`healthsync://payment-failed?error=${encodeURIComponent(error.message)}`);
-  }
-});
-router.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
-  try {
-    const crypto = require('crypto');
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
-
-    const signature = req.headers['x-razorpay-signature'];
-
-    if (webhookSecret && signature) {
-      const expectedSignature = crypto
-        .createHmac('sha256', webhookSecret)
-        .update(JSON.stringify(req.body))
-        .digest('hex');
-
-      if (signature !== expectedSignature) {
-        console.error('❌ Webhook signature verification failed');
-        return res.status(400).json({ error: 'Invalid signature' });
-      }
-    }
-
-
-
-
-    const eventId = req.body?.id;
-    if (eventId) {
-      if (processedWebhookEvents.has(eventId)) {
-        console.warn(`⚠️ Webhook replay blocked: event ${eventId} already processed`);
-        return res.status(200).json({ received: true, duplicate: true });
-      }
-
-      processedWebhookEvents.set(eventId, Date.now());
-    }
-
-
-    const event = req.body;
-    console.log('📥 Razorpay webhook received:', event.event);
-
-    switch (event.event) {
-      case 'payment.captured':
-        const payment = event.payload.payment.entity;
-        const orderId = payment.order_id;
-
-        const appointment = await Appointment.findOne({ razorpayOrderId: orderId });
-        if (appointment && appointment.paymentStatus !== 'completed') {
-          appointment.paymentStatus = 'completed';
-          appointment.status = 'confirmed';
-          appointment.razorpayPaymentId = payment.id;
-          appointment.paymentDetails = {
-            razorpayOrderId: orderId,
-            razorpayPaymentId: payment.id,
-            amount: payment.amount / 100,
-            currency: payment.currency,
-            method: payment.method,
-            status: 'captured',
-            paidAt: new Date()
-          };
-          await appointment.save();
-          console.log(`✅ Webhook: Payment confirmed for appointment ${appointment._id}`);
-        }
-        break;
-
-      case 'payment.failed':
-        const failedPayment = event.payload.payment.entity;
-        const failedOrderId = failedPayment.order_id;
-
-        const failedAppointment = await Appointment.findOne({ razorpayOrderId: failedOrderId });
-        if (failedAppointment && failedAppointment.status === 'pending_payment') {
-          failedAppointment.paymentStatus = 'failed';
-          failedAppointment.status = 'cancelled';
-          failedAppointment.cancellationReason = 'Payment failed';
-          failedAppointment.cancelledBy = 'system';
-          failedAppointment.cancelledAt = new Date();
-          await failedAppointment.save();
-          console.log(`❌ Webhook: Payment failed for appointment ${failedAppointment._id}`);
-        }
-        break;
-
-      case 'refund.created':
-      case 'refund.processed':
-        const refund = event.payload.refund.entity;
-        console.log(`💰 Refund ${event.event}: ${refund.id} for payment ${refund.payment_id}`);
-
-        const refundAppointment = await Appointment.findOne({ razorpayPaymentId: refund.payment_id });
-        if (refundAppointment) {
-          refundAppointment.paymentStatus = 'refunded';
-          refundAppointment.refundDetails = {
-            refundId: refund.id,
-            amount: refund.amount / 100,
-            status: refund.status,
-            refundedAt: new Date()
-          };
-          await refundAppointment.save();
-          console.log(`✅ Refund updated for appointment ${refundAppointment._id}`);
-        }
-        break;
-
-      default:
-        console.log(`📌 Unhandled webhook event: ${event.event}`);
-    }
-
-    res.json({ status: 'ok' });
-  } catch (error) {
-    console.error('❌ Webhook error:', error);
-    res.status(500).json({ error: 'Webhook processing failed' });
+    return handleRouteError(res, error, 'Failed to render checkout');
   }
 });
 

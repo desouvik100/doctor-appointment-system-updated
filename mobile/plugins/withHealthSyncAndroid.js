@@ -56,6 +56,10 @@ function withQueriesAndApplicationFlags(config) {
       'com.google.android.apps.nbu.paisa.user',
       'net.one97.paytm',
       'com.phonepe.app',
+      'in.org.npci.upiapp',
+      'com.slicepay.app',
+      'com.dreamplug.androidapp',
+      'com.mobikwik_new',
     ];
     queryBlock.package = queryBlock.package || [];
     for (const pkgName of packagesToEnsure) {

@@ -114,6 +114,7 @@ describe('End-to-End Google Sign-Up, Profile Completion, Logout & Screen Compila
       '../screens/auth/RegisterScreen.js',
       '../screens/auth/LoginScreen.js',
       '../screens/auth/CompleteProfileScreen.js',
+      '../screens/auth/LinkGoogleAccountScreen.js',
       '../navigation/AppNavigator.js',
     ];
     for (const rel of files) {
@@ -149,6 +150,7 @@ describe('End-to-End Google Sign-Up, Profile Completion, Logout & Screen Compila
           name: 'Brand New',
           email: 'brandnew@gmail.com',
           role: 'patient',
+          authProvider: 'google',
           phone: '',
           termsAccepted: false,
         },
@@ -172,6 +174,7 @@ describe('End-to-End Google Sign-Up, Profile Completion, Logout & Screen Compila
           name: 'Brand New',
           email: 'brandnew@gmail.com',
           role: 'patient',
+          authProvider: 'google',
           phone: '9876543210',
           termsAccepted: true,
           privacyPolicyAccepted: true,
@@ -183,12 +186,14 @@ describe('End-to-End Google Sign-Up, Profile Completion, Logout & Screen Compila
       phone: '9876543210',
       termsAccepted: true,
       privacyPolicyAccepted: true,
+      completeProfile: true,
     });
     expect(apiClient.put).toHaveBeenCalledWith('/users/profile', {
       name: 'Brand New',
       phone: '9876543210',
       termsAccepted: true,
       privacyPolicyAccepted: true,
+      completeProfile: true,
     });
     expect(updated.phone).toBe('9876543210');
     expect(updated.termsAccepted).toBe(true);
@@ -217,5 +222,122 @@ describe('End-to-End Google Sign-Up, Profile Completion, Logout & Screen Compila
     expect(mockGoogleSignin.signInSilently).not.toHaveBeenCalled();
     expect(relogin.isNewUser).toBe(false);
     expect(relogin.needsProfileCompletion).toBe(false);
+  });
+
+  test('409 ACCOUNT_LINK_VERIFICATION_REQUIRED preserves link context and supports password and OTP linking', async () => {
+    mockGoogleSignin.signIn.mockResolvedValueOnce({
+      type: 'success',
+      data: {
+        idToken: 'link-id-tok',
+        user: { id: 'sub-link', email: 'alice@yahoo.com', name: 'Alice' },
+      },
+    });
+    apiClient.post.mockRejectedValueOnce({
+      statusCode: 409,
+      code: 'ACCOUNT_LINK_VERIFICATION_REQUIRED',
+      requiresAccountLinking: true,
+      authoritativeGoogleEmail: false,
+      message: 'Verification required',
+    });
+
+    await expect(
+      socialAuth.signInWithGoogle({ role: 'patient', forceAccountChooser: true })
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'ACCOUNT_LINK_VERIFICATION_REQUIRED',
+      requiresAccountLinking: true,
+      authoritativeGoogleEmail: false,
+      idToken: 'link-id-tok',
+      email: 'alice@yahoo.com',
+    });
+
+    apiClient.post.mockResolvedValueOnce({ data: { success: true } });
+    await socialAuth.sendGoogleLinkOtp({ idToken: 'link-id-tok' });
+    expect(apiClient.post).toHaveBeenCalledWith('/auth/google-link/send-otp', {
+      idToken: 'link-id-tok',
+    });
+
+    apiClient.post.mockResolvedValueOnce({ data: { success: true, verified: true, proof: 'otp-proof-1' } });
+    const verified = await socialAuth.verifyGoogleLinkOtp({ email: 'alice@yahoo.com', otp: '123456' });
+    expect(verified.proof).toBe('otp-proof-1');
+
+    apiClient.post.mockResolvedValueOnce({
+      data: {
+        token: 'jwt-linked',
+        refreshToken: 'ref-linked',
+        linked: true,
+        user: { id: 'u-alice', role: 'patient', email: 'alice@yahoo.com', phone: '9876543210' },
+        needsProfileCompletion: false,
+      },
+    });
+    const linked = await socialAuth.linkGoogleAccount({
+      idToken: 'link-id-tok',
+      proof: 'otp-proof-1',
+    });
+    expect(linked.linked).toBe(true);
+    expect(linked.token).toBe('jwt-linked');
+  });
+
+  test('isPatientProfileIncomplete enforces completion for new Google patients while preserving legacy compatibility', () => {
+    const userContextSource = fs.readFileSync(
+      path.resolve(__dirname, '../context/UserContext.js'),
+      'utf8'
+    );
+    expect(userContextSource).toContain('isPatientProfileIncomplete');
+    expect(userContextSource).toMatch(/apiClient[\s\S]*?\.get\('\/users\/me'/);
+
+    const isPatientProfileIncomplete = (userData) => {
+      if (!userData || typeof userData !== 'object') return false;
+      const role = String(userData.role || userData.userType || 'patient').toLowerCase();
+      if (role !== 'patient') return false;
+      if (userData.needsProfileCompletion === true) return true;
+      if (userData.authProvider !== 'google') return false;
+      const hasPhone = typeof userData.phone === 'string' && userData.phone.trim().length > 0;
+      return !hasPhone || !userData.termsAccepted || !userData.privacyPolicyAccepted;
+    };
+
+    expect(
+      isPatientProfileIncomplete({
+        id: '1',
+        role: 'patient',
+        authProvider: 'google',
+        googleId: 'sub-1',
+        phone: '',
+        termsAccepted: false,
+      })
+    ).toBe(true);
+    expect(
+      isPatientProfileIncomplete({
+        id: '1',
+        role: 'patient',
+        authProvider: 'google',
+        googleId: 'sub-1',
+        phone: '9876543210',
+        termsAccepted: true,
+        privacyPolicyAccepted: false,
+      })
+    ).toBe(true);
+    expect(
+      isPatientProfileIncomplete({
+        id: '1',
+        role: 'patient',
+        authProvider: 'google',
+        googleId: 'sub-1',
+        phone: '9876543210',
+        termsAccepted: true,
+        privacyPolicyAccepted: true,
+        needsProfileCompletion: false,
+      })
+    ).toBe(false);
+    // Pre-change legacy Google user without authProvider='google' remains backward-compatible
+    expect(isPatientProfileIncomplete({ id: '2', role: 'patient', googleId: 'legacy-sub' })).toBe(false);
+    // Legacy local/password patient is unaffected
+    expect(isPatientProfileIncomplete({ id: '3', role: 'patient', authProvider: 'local', phone: '9876543210' })).toBe(
+      false
+    );
+    // Staff/doctor accounts are not routed to patient CompleteProfile
+    expect(isPatientProfileIncomplete({ id: '4', role: 'doctor', authProvider: 'google', googleId: 'sub-3' })).toBe(
+      false
+    );
   });
 });

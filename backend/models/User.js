@@ -216,6 +216,19 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google'],
+      default: 'local'
+    },
+    profileCompleted: {
+      type: Boolean,
+      default: false
+    },
+    profileCompletedAt: {
+      type: Date,
+      default: null
+    },
 
     emrPlan: {
       type: String,

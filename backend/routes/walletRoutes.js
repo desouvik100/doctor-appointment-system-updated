@@ -5,7 +5,8 @@ const Doctor = require('../models/Doctor');
 const User = require('../models/User');
 const aiSecurityService = require('../services/aiSecurityService');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
-const { emitWalletTransaction } = require('../services/socketManager');
+const { emitWalletTransaction } = require('../services/socketManager');
+
 const logFinancialActivity = async (req, action, details) => {
   try {
     let doctor = req.doctor || await Doctor.findById(req.params.doctorId);
@@ -27,10 +28,12 @@ const logFinancialActivity = async (req, action, details) => {
   } catch (error) {
     console.error('Security logging error:', error);
   }
-};
+};
+
 
 router.get('/balance', verifyToken, async (req, res, next) => {
-  try {    const user = await User.findById(req.user.id).select('walletBalance');
+  try {
+    const user = await User.findById(req.user.id).select('walletBalance');
     if (!user) return res.sendStatus(404);
     res.json({ success: true, balance: user.walletBalance ?? 0, currency: 'INR' });
   } catch (error) { next(error); }
@@ -90,7 +93,21 @@ router.post('/add/create-order', verifyToken, async (req, res) => {
     }
 
     const Razorpay = require('razorpay');
-    const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, USE_RAZORPAY_PAYMENTS } = require('../config/paymentConfig');
+    const {
+      RAZORPAY_KEY_ID,
+      RAZORPAY_KEY_SECRET,
+      USE_RAZORPAY_PAYMENTS,
+      IS_LIVE_MODE,
+      ENABLE_LIVE_WALLET_TOPUP,
+    } = require('../config/paymentConfig');
+
+    if (IS_LIVE_MODE && !ENABLE_LIVE_WALLET_TOPUP) {
+      return res.status(403).json({
+        success: false,
+        code: 'WALLET_TOPUP_DISABLED',
+        message: 'Live wallet funding requires verified merchant wallet eligibility.',
+      });
+    }
 
     if (!USE_RAZORPAY_PAYMENTS || !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
       return res.status(503).json({ success: false, message: 'Payment gateway not configured' });
@@ -134,14 +151,9 @@ router.post('/add/verify', verifyToken, async (req, res) => {
     }
 
     const { RAZORPAY_KEY_SECRET } = require('../config/paymentConfig');
-    const crypto = require('crypto');
+    const razorpayService = require('../services/razorpayService');
 
-   const expectedSignature = crypto
-     .createHmac('sha256', RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest('hex');
-
-    if (expectedSignature !== razorpay_signature) {
+    if (!razorpayService.verifyPaymentSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, RAZORPAY_KEY_SECRET)) {
       return res.status(400).json({ success: false, message: 'Payment verification failed — invalid signature' });
     }
 
@@ -174,7 +186,8 @@ router.post('/add/verify', verifyToken, async (req, res) => {
    console.error('Error verifying wallet top-up:', error);
     res.status(500).json({ success: false, message: error.message }); 
   }
-});
+});
+
 router.post('/pay', verifyToken, async (req, res) => {
   try {
     const rawAmount = Number(req.body?.amount);
@@ -237,7 +250,8 @@ router.post('/pay', verifyToken, async (req, res) => {
       createdAt: new Date()
     });
     
-    // Debited atomically above
+    // Debited atomically above
+
     emitWalletTransaction(req.user.id, {
       type: 'debit',
       amount: -amount,
@@ -254,9 +268,11 @@ router.post('/pay', verifyToken, async (req, res) => {
     console.error('Error paying from wallet:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/loyalty-points', async (req, res) => {
-  try {
+  try {
+
     res.json({
       success: true,
       points: 0,
@@ -272,9 +288,12 @@ router.get('/loyalty-points', async (req, res) => {
       tier: 'Bronze'
     });
   }
-});
+});
+
+
 router.get('/doctor/:doctorId', verifyToken, async (req, res) => {
-  try {
+  try {
+
     if (
       req.user.role !== 'admin' &&
       req.user.role !== 'superadmin' &&
@@ -303,7 +322,8 @@ router.get('/doctor/:doctorId', verifyToken, async (req, res) => {
     console.error('Error fetching wallet:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/doctor/:doctorId/transactions', verifyToken, async (req, res) => {
   try {
     if (
@@ -371,7 +391,9 @@ router.put('/doctor/:doctorId/bank-details', verifyToken, async (req, res) => {
     console.error('Error updating bank details:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
+
 router.post('/doctor/:doctorId/withdraw', verifyToken, async (req, res) => {
   try {
     if (
@@ -382,14 +404,26 @@ router.post('/doctor/:doctorId/withdraw', verifyToken, async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not authorized to create withdrawal requests for this doctor' });
     }
 
-    const { amount, method, notes } = req.body;
-    
+    const { IS_LIVE_MODE, ENABLE_LIVE_DOCTOR_PAYOUTS } = require('../config/paymentConfig');
+    if (IS_LIVE_MODE && !ENABLE_LIVE_DOCTOR_PAYOUTS) {
+      return res.status(403).json({
+        success: false,
+        code: 'PAYOUTS_DISABLED',
+        message: 'Live doctor withdrawals are disabled until merchant payout eligibility is verified.',
+      });
+    }
+
+    const rawAmount = Number(req.body?.amount);
+    const { method, notes } = req.body;
+    const amount = Math.round(rawAmount * 100) / 100;
+
     if (!Number.isFinite(rawAmount) || amount <= 0) {
       return res.status(400).json({ success: false, message: 'Invalid withdrawal amount' });
     }
     
     const wallet = await DoctorWallet.getOrCreateWallet(req.params.doctorId);
-   const doctor = await Doctor.findById(req.params.doctorId);
+   const doctor = await Doctor.findById(req.params.doctorId);
+
     if (!wallet.bankDetails?.accountNumber && method === 'bank_transfer') {
       return res.status(400).json({ 
         success: false, 
@@ -398,7 +432,8 @@ router.post('/doctor/:doctorId/withdraw', verifyToken, async (req, res) => {
     }
     
     const request = wallet.createWithdrawalRequest(amount, method || 'bank_transfer', notes);
-    await wallet.save();
+    await wallet.save();
+
     await logFinancialActivity(req, 'withdrawal_request', { amount, method });
     
     console.log(`💸 Withdrawal request created by Dr. ${doctor?.name}: ₹${amount}`);
@@ -412,7 +447,8 @@ router.post('/doctor/:doctorId/withdraw', verifyToken, async (req, res) => {
     console.error('Error creating withdrawal request:', error);
     res.status(400).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/doctor/:doctorId/withdrawals', verifyToken, async (req, res) => {
   try {
     const wallet = await DoctorWallet.getOrCreateWallet(req.params.doctorId);
@@ -429,7 +465,8 @@ router.get('/doctor/:doctorId/withdrawals', verifyToken, async (req, res) => {
     console.error('Error fetching withdrawal requests:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.delete('/doctor/:doctorId/withdraw/:requestId', verifyToken, async (req, res) => {
   try {
     const wallet = await DoctorWallet.getOrCreateWallet(req.params.doctorId);
@@ -454,7 +491,9 @@ router.delete('/doctor/:doctorId/withdraw/:requestId', verifyToken, async (req, 
     console.error('Error cancelling withdrawal:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
+
 router.get('/admin/withdrawals', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
     const wallets = await DoctorWallet.find({
@@ -474,7 +513,8 @@ router.get('/admin/withdrawals', verifyTokenWithRole(['admin', 'superadmin']), a
             walletBalance: wallet.pendingAmount
           });
         });
-    });
+    });
+
     pendingRequests.sort((a, b) => new Date(b.requestedAt) - new Date(a.requestedAt));
     
     res.json({
@@ -487,7 +527,8 @@ router.get('/admin/withdrawals', verifyTokenWithRole(['admin', 'superadmin']), a
     console.error('Error fetching pending withdrawals:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.put('/admin/withdrawals/:walletId/:requestId', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
     const { action, reference, rejectionReason, adminId } = req.body;
@@ -511,7 +552,8 @@ router.put('/admin/withdrawals/:walletId/:requestId', verifyTokenWithRole(['admi
       rejectionReason
     );
     
-    await wallet.save();
+    await wallet.save();
+
     try {
       const { sendEmail } = require('../services/emailService');
       const doctor = wallet.doctorId;
@@ -568,7 +610,8 @@ router.put('/admin/withdrawals/:walletId/:requestId', verifyTokenWithRole(['admi
     console.error('Error processing withdrawal:', error);
     res.status(400).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/admin/all', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
     const wallets = await DoctorWallet.find()
@@ -601,9 +644,18 @@ router.get('/admin/all', verifyTokenWithRole(['admin', 'superadmin']), async (re
     console.error('Error fetching all wallets:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.post('/admin/payout', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
+    const { IS_LIVE_MODE, ENABLE_LIVE_DOCTOR_PAYOUTS } = require('../config/paymentConfig');
+    if (IS_LIVE_MODE && !ENABLE_LIVE_DOCTOR_PAYOUTS) {
+      return res.status(403).json({
+        success: false,
+        code: 'PAYOUTS_DISABLED',
+        message: 'Live automated doctor payouts are disabled until merchant payout eligibility is verified.',
+      });
+    }
    const { doctorId, amount, method, reference, adminId } = req.body;
     
     if (!doctorId || !amount || !method) {
@@ -640,7 +692,8 @@ router.post('/admin/payout', verifyTokenWithRole(['admin', 'superadmin']), async
     console.error('Error processing payout:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.put('/admin/commission/:doctorId', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
     const { commissionRate } = req.body;
@@ -665,7 +718,8 @@ router.put('/admin/commission/:doctorId', verifyTokenWithRole(['admin', 'superad
    console.error('Error updating commission:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.post('/admin/bonus', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
    const { doctorId, amount, description, adminId } = req.body;
@@ -707,13 +761,15 @@ router.post('/admin/bonus', verifyTokenWithRole(['admin', 'superadmin']), async 
     console.error('Error adding bonus:', error);
     res.status(500).json({ success: false, message: error.message });
   }
-});
+});
+
 router.get('/admin/stats', verifyTokenWithRole(['admin', 'superadmin']), async (req, res) => {
   try {
     const wallets = await DoctorWallet.find().populate('doctorId', 'name');
     
     const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
     let thisMonthEarnings = 0;
     let thisMonthPayouts = 0;
     
@@ -727,7 +783,8 @@ router.get('/admin/stats', verifyTokenWithRole(['admin', 'superadmin']), async (
           }
         }
       });
-    });
+    });
+
     const topDoctors = wallets
       .sort((a, b) => b.totalEarnings - a.totalEarnings)
       .slice(0, 5)

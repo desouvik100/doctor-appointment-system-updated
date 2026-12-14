@@ -219,10 +219,33 @@ let appointmentSchema = new mongoose.Schema(
      type: String,
       index: true
     },
+    razorpayPaymentLinkId: {
+      type: String,
+      index: true
+    },
     paymentStatus: {
       type: String,
       enum: ["pending", "completed", "failed", "refunded", "refund_requested", "not_required"],
       default: "pending"
+    },
+    canonicalPaymentStatus: {
+      type: String,
+      enum: [
+        "CREATED",
+        "PENDING",
+        "AUTHORIZED",
+        "CAPTURED",
+        "FAILED",
+        "CANCELLED",
+        "REFUND_PENDING",
+        "PARTIALLY_REFUNDED",
+        "REFUNDED"
+      ],
+      default: "CREATED"
+    },
+    latePaymentNeedsResolution: {
+      type: Boolean,
+      default: false
     },
     paymentDetails: { 
      payuTxnId: String,
