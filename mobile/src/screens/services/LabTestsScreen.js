@@ -249,7 +249,7 @@ const LabTestsScreen = ({ navigation }) => {
                     <Text style={styles.testEmoji}>{getTestIcon(test)}</Text>
                   </View>
                   <View style={styles.testInfo}>
-                    <Text style={styles.testName}>{test.name}</Text>
+                    <Text style={styles.testName} numberOfLines={2}>{test.name}</Text>
                     <View style={styles.testPriceRow}>
                       <Text style={styles.testOriginalPrice}>₹{test.originalPrice}</Text>
                       <Text style={styles.testPrice}>₹{test.price}</Text>
@@ -261,6 +261,9 @@ const LabTestsScreen = ({ navigation }) => {
                   <TouchableOpacity
                     style={[styles.testAddBtn, isInCart(test._id) && styles.testAddedBtn]}
                     onPress={() => isInCart(test._id) ? removeFromCart(test._id) : addToCart(test)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={isInCart(test._id) ? `Remove ${test.name} from cart` : `Add ${test.name} to cart`}
                   >
                     <Text style={[styles.testAddBtnText, isInCart(test._id) && styles.testAddedBtnText]}>
                       {isInCart(test._id) ? '✓' : '+'}
@@ -420,7 +423,7 @@ const makeStyles = (colors) => StyleSheet.create({
   testPrice: { ...typography.bodyMedium, color: colors.textPrimary, fontWeight: '600', marginRight: spacing.sm },
   testDiscount: { backgroundColor: 'rgba(16, 185, 129, 0.15)', paddingHorizontal: spacing.xs, paddingVertical: 1, borderRadius: borderRadius.sm },
   testDiscountText: { ...typography.labelSmall, color: colors.success, fontSize: 10 },
-  testAddBtn: { width: 36, height: 36, borderRadius: borderRadius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  testAddBtn: { width: 48, height: 48, minWidth: 48, minHeight: 48, borderRadius: borderRadius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   testAddedBtn: { backgroundColor: colors.success },
   testAddBtnText: { fontSize: 20, color: colors.textInverse, fontWeight: '300' },
   testAddedBtnText: { fontSize: 16 },

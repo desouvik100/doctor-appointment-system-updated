@@ -177,10 +177,10 @@ export const resetPassword = async (email, otp, newPassword) => {
 
 export const googleLogin = async (idToken) => {
   try {
-    const response = await apiClient.post('/auth/google', { idToken });
+    const response = await apiClient.post('/auth/google-signin', { idToken });
     const data = response?.data || {};
 
-   if (!data.token || !data.user) {
+    if (!data.token || !data.user) {
       throw new Error('Invalid Google login response from server');
     }
 
@@ -192,7 +192,7 @@ export const googleLogin = async (idToken) => {
     }
     await saveUserLocal(user);
 
-    return { token, refreshToken: refreshToken || null, user };
+    return { token, refreshToken: refreshToken || null, user, isNewUser: Boolean(data.isNewUser) };
   } catch (error) {
     console.error('Google login failed:', error?.statusCode || error?.code || 'AUTH_ERROR');
     throw error;
@@ -256,7 +256,7 @@ export const getCurrentUser = async () => {
 
 export const updateProfile = async (profileData) => {
   try {
-    const response = await apiClient.put('/auth/profile', profileData);
+    const response = await apiClient.put('/users/profile', profileData);
     const data = response?.data || {};
 
     if (!data.user) {
@@ -265,10 +265,10 @@ export const updateProfile = async (profileData) => {
 
     const { user } = data;
     await saveUserLocal(user);
-   return user;
+    return user;
   } catch (error) {
-    console.error('Update profile error:', error);
-   throw error;
+    console.error('Update profile error:', error?.statusCode || error?.message || error);
+    throw error;
   }
 };
 

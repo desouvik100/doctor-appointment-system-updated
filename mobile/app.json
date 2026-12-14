@@ -7,11 +7,6 @@
     "scheme": "healthsync",
     "icon": "./src/assets/logo_icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./src/assets/logo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.healthsync.app"
@@ -36,6 +31,14 @@
       ]
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./src/assets/logo.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
       "expo-font",
       "expo-secure-store",
       "expo-local-authentication",
@@ -60,7 +63,8 @@
         }
       ],
       "@react-native-google-signin/google-signin",
-      "./plugins/withHealthSyncAndroid"
+      "./plugins/withHealthSyncAndroid",
+      "expo-status-bar"
     ]
   }
 }

@@ -14,7 +14,8 @@ module.exports = function authRateLimiter({ scope, windowMs, perIdentity, perIp,
     const expiresAt = new Date((Math.floor(now / windowMs) + 1) * windowMs);
     const input = req.body?.email ?? req.body?.phone;
     const identity = typeof input === 'string' ? input.trim().toLowerCase().slice(0, 254) : '';
-    const keys = [req.ip, [req.ip, identity]].map((key) =>
+    const keyInputs = identity ? [req.ip, [req.ip, identity]] : [req.ip];
+    const keys = keyInputs.map((key) =>
       createHash('sha256').update(JSON.stringify([scope, expiresAt, key])).digest('hex')
     );
 
@@ -22,7 +23,7 @@ module.exports = function authRateLimiter({ scope, windowMs, perIdentity, perIp,
       const counts = await Promise.all(keys.map((_id) => Counter.findOneAndUpdate(
         { _id }, { $inc: { count: 1 }, $setOnInsert: { expiresAt } }, { upsert: true, new: true }
       ).lean()));
-      if (counts[0].count > perIp || counts[1].count > perIdentity) {
+      if (counts[0].count > perIp || (counts[1] && counts[1].count > perIdentity)) {
         res.set('Retry-After', String(Math.ceil((expiresAt - now) / 1000)));
         return res.status(429).json({ success: false, code: 'RATE_LIMITED', message });
       }

@@ -1,21 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  AuthLayout,
+  AuthHeader,
+  AuthTextInput,
+  PasswordInput,
+  PrimaryButton,
+  OTPInput,
+  InlineError,
+} from '../../components/auth';
 import { useTheme } from '../../context/ThemeContext';
-import Input from '../../components/common/Input';
-import BaseButton from '../../components/common/Button';
 import apiClient from '../../services/api/apiClient';
 
 const portals = { patient: 'Login', doctor: 'DoctorLogin', staff: 'StaffLogin', admin: 'AdminLogin' };
-const Button = ({ title, ...props }) => <BaseButton style={{ marginBottom: 12 }} {...props}>{title}</BaseButton>;
 
 export default function AccountFlowScreen({ navigation, route }) {
   const role = route.params?.role || 'patient';
   const registering = route.params?.mode === 'registration';
   const supported = Object.hasOwn(portals, role) && (!registering || ['doctor', 'staff'].includes(role));
-  const { colors } = useTheme();
+  const { colors, isDarkMode } = useTheme();
+
   const [step, setStep] = useState('details');
-  const [fields, setFields] = useState({ email: '', name: '', phone: '', clinicName: '', clinicId: '', specialization: '', qualification: '', registrationNumber: '', password: '', confirmPassword: '' });
+  const [fields, setFields] = useState({
+    email: '',
+    name: '',
+    phone: '',
+    clinicName: '',
+    clinicId: '',
+    specialization: '',
+    qualification: '',
+    registrationNumber: '',
+    password: '',
+    confirmPassword: '',
+  });
   const [code, setCode] = useState('');
   const [proof, setProof] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,9 +42,15 @@ export default function AccountFlowScreen({ navigation, route }) {
   const [clinics, setClinics] = useState([]);
   const [clinicError, setClinicError] = useState('');
   const [loadingClinics, setLoadingClinics] = useState(false);
+
   const email = fields.email.trim().toLowerCase();
   const path = `/auth/account/${role}/${registering ? 'registration' : 'reset'}`;
-  const update = key => value => setFields(previous => ({ ...previous, [key]: value }));
+
+  const update = (key) => (value) => {
+    setFields((previous) => ({ ...previous, [key]: value }));
+    setError('');
+  };
+
   const loadClinics = async () => {
     setLoadingClinics(true);
     setClinicError('');
@@ -35,111 +58,396 @@ export default function AccountFlowScreen({ navigation, route }) {
       const response = await apiClient.get('/clinics');
       if (!Array.isArray(response.data)) throw new Error('Unable to load clinics');
       setClinics(response.data);
-    } catch (failure) { setClinicError('Clinics could not be loaded. Tap to retry.'); }
-    finally { setLoadingClinics(false); }
+    } catch {
+      setClinicError('Clinics could not be loaded. Tap to retry.');
+    } finally {
+      setLoadingClinics(false);
+    }
   };
+
   useEffect(() => {
     if (registering) loadClinics();
   }, [registering, role]);
+
   useEffect(() => {
     if (!seconds) return undefined;
-    const timer = setTimeout(() => setSeconds(value => Math.max(0, value - 1)), 1000);
+    const timer = setTimeout(() => setSeconds((value) => Math.max(0, value - 1)), 1000);
     return () => clearTimeout(timer);
   }, [seconds]);
 
-  const run = async operation => {
+  const run = async (operation) => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
     setError('');
-    try { await operation(); }
-    catch (failure) { setError(failure.response?.data?.message || failure.message || 'Please try again.'); }
-    finally { lock.current = false; setBusy(false); }
-  };
-  const validatePassword = () => {
-    const bytes = Array.from(fields.password).reduce((total, character) => total + (character.codePointAt(0) <= 0x7f ? 1 : character.codePointAt(0) <= 0x7ff ? 2 : character.codePointAt(0) <= 0xffff ? 3 : 4), 0);
-    if (fields.password.length < 8 || bytes > 72) throw new Error('Use at least 8 characters and no more than 72 bytes for your password.');
-    if (fields.password !== fields.confirmPassword) throw new Error('Passwords do not match.');
-  };
-  const send = () => run(async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
-    if (registering) {
-      validatePassword();
-      const required = role === 'doctor' ? ['name', 'phone', 'specialization', 'qualification', 'registrationNumber', 'clinicId'] : ['name', 'phone', 'clinicName', 'clinicId'];
-      if (required.some(key => !fields[key].trim())) throw new Error('Complete all fields before requesting a code.');
+    try {
+      await operation();
+    } catch (failure) {
+      setError(failure.response?.data?.message || failure.message || 'Please try again.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
-    await apiClient.post(`${path}/send`, { email });
-    setProof(''); setCode(''); setSeconds(60); setStep('code');
-  });
-  const verify = () => run(async () => {
-    if (!/^\d{6}$/.test(code)) throw new Error('Enter the six-digit code.');
-    const response = await apiClient.post(`${path}/verify`, { email, otp: code });
-    if (!response.data?.proof) throw new Error('Verification failed. Request a new code.');
-    setProof(response.data.proof); setStep('complete');
-  });
-  const complete = () => run(async () => {
-    validatePassword();
-    if (registering) {
-      const endpoint = role === 'doctor' ? `${path}/complete` : '/auth/receptionist/register';
-      await apiClient.post(endpoint, { ...fields, email, proof });
-    } else {
-      await apiClient.post(`${path}/complete`, { email, proof, newPassword: fields.password });
-    }
-    setProof(''); setFields(previous => ({ ...previous, password: '', confirmPassword: '' }));
-    setStep('done');
-  });
-  const backToLogin = () => navigation.reset({ index: 0, routes: [{ name: portals[role] || 'RoleSelection' }] });
-  const input = (key, label, extra = {}) => <Input key={key} label={label} value={fields[key]} onChangeText={update(key)} disabled={busy} {...extra} />;
-  const title = registering ? `${role === 'doctor' ? 'Doctor' : 'Staff'} registration` : 'Reset your password';
-  if (!supported) return <View><Text>This account flow is unavailable.</Text><Button title="Go back" onPress={() => navigation.goBack()} /></View>;
+  };
 
-  return <KeyboardAvoidingView style={[styles.root, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <TouchableOpacity accessibilityLabel="Back" disabled={busy} onPress={() => navigation.goBack()} style={styles.back}><Ionicons name="arrow-back" size={24} color={colors.textPrimary} /></TouchableOpacity>
-      <Text style={[styles.portal, { color: colors.primary }]}>{role.toUpperCase()} PORTAL</Text>
-      <Text style={[styles.title, { color: colors.textPrimary }]}>{step === 'done' ? (registering ? 'Application submitted' : 'Password updated') : title}</Text>
-      <Text style={[styles.body, { color: colors.textSecondary }]}>{step === 'done'
-        ? (registering ? 'Your email is verified. Your administrator must approve your application before you can sign in. Contact your clinic for updates.' : 'Sign in to your portal with your new password. Previous sessions have been revoked.')
-        : registering ? 'Verify your email and submit your details for administrator approval.' : `Use the email registered with your ${role} account.`}</Text>
-      {step === 'details' && <>
-        {input('email', 'Email address', { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'email' })}
-        {registering && <>
-          {input('name', 'Full name')}{input('phone', 'Phone number', { keyboardType: 'phone-pad' })}
-          {role === 'doctor' && <>
-            {input('specialization', 'Specialization')}{input('qualification', 'Qualification')}{input('registrationNumber', 'Medical registration number')}
-          </>}
-            <Text style={[styles.body, { color: colors.textPrimary }]}>Select your clinic</Text>
-            {loadingClinics && <Text style={{ color: colors.textSecondary }}>Loading clinics…</Text>}
-            {!!clinicError && <Button title={clinicError} onPress={loadClinics} />}
-            {!loadingClinics && !clinicError && !clinics.length && <Text style={{ color: colors.textSecondary }}>No clinics are available. Contact your administrator to add your clinic.</Text>}
-            {clinics.map(clinic => <TouchableOpacity key={clinic._id} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: fields.clinicId === clinic._id }} style={[styles.clinic, { borderColor: fields.clinicId === clinic._id ? colors.primary : colors.textSecondary }]} onPress={() => setFields(previous => ({ ...previous, clinicId: clinic._id, clinicName: clinic.name }))}><Text style={{ color: colors.textPrimary }}>{clinic.name}{clinic.city ? ` · ${clinic.city}` : ''}</Text></TouchableOpacity>)}
-          {input('password', 'Password', { secureTextEntry: true, autoComplete: 'new-password' })}{input('confirmPassword', 'Confirm password', { secureTextEntry: true })}
-        </>}
-        <Button title="Send verification code" loading={busy} disabled={busy} onPress={send} />
-      </>}
-      {step === 'code' && <>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>{registering ? `Enter the code sent to ${email}.` : `If a ${role} account exists for ${email}, a code has been sent. Check your spam folder too.`} Codes expire after 10 minutes.</Text>
-        <Input label="Verification code" value={code} onChangeText={value => setCode(value.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} disabled={busy} />
-        <Button title="Verify email" loading={busy} disabled={busy} onPress={verify} />
-        <Button title={seconds ? `Resend in ${seconds}s` : 'Resend code'} disabled={busy || seconds > 0} onPress={send} />
-        <Button title="Change email or details" disabled={busy} onPress={() => { setStep('details'); setProof(''); setError(''); }} />
-      </>}
-      {step === 'complete' && <>
-        {registering ? <Text style={[styles.body, { color: colors.textPrimary }]}>Email verified. Submit your application to request access.</Text> : <>{input('password', 'New password', { secureTextEntry: true, autoComplete: 'new-password' })}{input('confirmPassword', 'Confirm new password', { secureTextEntry: true })}</>}
-        <Button title={registering ? 'Submit application' : 'Save password'} loading={busy} disabled={busy} onPress={complete} />
-        <Button title="Verify again / edit details" disabled={busy} onPress={() => { setProof(''); setStep('details'); setError(''); }} />
-      </>}
-      {!!error && <Text accessibilityRole="alert" style={[styles.body, { color: colors.error || '#b42318' }]}>{error}</Text>}
-      {step === 'done' && <Button title="Back to sign in" onPress={backToLogin} />}
-    </ScrollView>
-  </KeyboardAvoidingView>;
+  const validatePassword = () => {
+    if (fields.password.length < 8) {
+      throw new Error('Password must be at least 8 characters long.');
+    }
+    if (fields.password !== fields.confirmPassword) {
+      throw new Error('Passwords do not match.');
+    }
+  };
+
+  const send = () =>
+    run(async () => {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error('Enter a valid email address.');
+      }
+      if (registering) {
+        validatePassword();
+        const required =
+          role === 'doctor'
+            ? ['name', 'phone', 'specialization', 'qualification', 'registrationNumber', 'clinicId']
+            : ['name', 'phone', 'clinicName', 'clinicId'];
+        if (required.some((key) => !fields[key].trim())) {
+          throw new Error('Complete all fields before requesting a verification code.');
+        }
+      }
+      await apiClient.post(`${path}/send`, { email });
+      setProof('');
+      setCode('');
+      setSeconds(60);
+      setStep('code');
+    });
+
+  const verify = () =>
+    run(async () => {
+      if (!/^\d{6}$/.test(code)) throw new Error('Enter the 6-digit verification code.');
+      const response = await apiClient.post(`${path}/verify`, { email, otp: code });
+      if (!response.data?.proof) throw new Error('Verification failed. Request a new code.');
+      setProof(response.data.proof);
+      setStep('complete');
+    });
+
+  const complete = () =>
+    run(async () => {
+      validatePassword();
+      if (registering) {
+        const endpoint = role === 'doctor' ? `${path}/complete` : '/auth/receptionist/register';
+        await apiClient.post(endpoint, { ...fields, email, proof });
+      } else {
+        await apiClient.post(`${path}/complete`, { email, proof, newPassword: fields.password });
+      }
+      setProof('');
+      setFields((previous) => ({ ...previous, password: '', confirmPassword: '' }));
+      setStep('done');
+    });
+
+  const backToLogin = () =>
+    navigation.reset({ index: 0, routes: [{ name: portals[role] || 'RoleSelection' }] });
+
+  if (!supported) {
+    return (
+      <AuthLayout>
+        <AuthHeader onBack={() => navigation.goBack()} title="Flow Unavailable" subtitle="" />
+        <InlineError message="This account flow is currently unavailable." />
+        <PrimaryButton title="Go Back" onPress={() => navigation.goBack()} />
+      </AuthLayout>
+    );
+  }
+
+  const title = registering
+    ? `${role === 'doctor' ? 'Doctor' : 'Staff'} Registration`
+    : 'Reset Password';
+
+  return (
+    <AuthLayout>
+      <AuthHeader
+        onBack={() => navigation.goBack()}
+        title={
+          step === 'done'
+            ? registering
+              ? 'Application Submitted'
+              : 'Password Updated'
+            : title
+        }
+        subtitle={
+          step === 'done'
+            ? registering
+              ? 'Your email is verified. Your administrator must approve your account before you can sign in.'
+              : 'Your password has been reset successfully. Sign in with your new password.'
+            : registering
+            ? 'Submit your profile details for clinic administration approval.'
+            : `Enter the email address registered with your ${role} account.`
+        }
+        badge={role.toUpperCase()}
+      />
+
+      <InlineError message={error} onDismiss={() => setError('')} />
+
+      {step === 'details' && (
+        <View style={styles.form}>
+          <AuthTextInput
+            label="Email address"
+            iconName="mail-outline"
+            placeholder="Enter registered email"
+            value={fields.email}
+            onChangeText={update('email')}
+            keyboardType="email-address"
+            disabled={busy}
+          />
+
+          {registering && (
+            <>
+              <AuthTextInput
+                label="Full Name"
+                iconName="person-outline"
+                placeholder="Enter full name"
+                value={fields.name}
+                onChangeText={update('name')}
+                disabled={busy}
+              />
+              <AuthTextInput
+                label="Phone Number"
+                iconName="call-outline"
+                placeholder="10-digit phone number"
+                value={fields.phone}
+                onChangeText={update('phone')}
+                keyboardType="phone-pad"
+                maxLength={10}
+                disabled={busy}
+              />
+
+              {role === 'doctor' && (
+                <>
+                  <AuthTextInput
+                    label="Specialization"
+                    iconName="medkit-outline"
+                    placeholder="e.g. Cardiology"
+                    value={fields.specialization}
+                    onChangeText={update('specialization')}
+                    disabled={busy}
+                  />
+                  <AuthTextInput
+                    label="Qualification"
+                    iconName="school-outline"
+                    placeholder="e.g. MBBS, MD"
+                    value={fields.qualification}
+                    onChangeText={update('qualification')}
+                    disabled={busy}
+                  />
+                  <AuthTextInput
+                    label="Registration Number"
+                    iconName="document-text-outline"
+                    placeholder="Medical Council Registration ID"
+                    value={fields.registrationNumber}
+                    onChangeText={update('registrationNumber')}
+                    disabled={busy}
+                  />
+                </>
+              )}
+
+              <Text style={[styles.sectionLabel, { color: isDarkMode ? '#FFFFFF' : '#102A2A' }]}>
+                Select Assigned Clinic
+              </Text>
+              {loadingClinics && (
+                <Text style={[styles.infoText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+                  Loading clinics…
+                </Text>
+              )}
+              {!!clinicError && (
+                <TouchableOpacity onPress={loadClinics} style={styles.retryBtn}>
+                  <Text style={styles.retryText}>{clinicError}</Text>
+                </TouchableOpacity>
+              )}
+              {!loadingClinics && !clinicError && !clinics.length && (
+                <Text style={[styles.infoText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+                  No clinics found. Contact administrator.
+                </Text>
+              )}
+              {clinics.map((clinic) => (
+                <TouchableOpacity
+                  key={clinic._id}
+                  disabled={busy}
+                  style={[
+                    styles.clinicOption,
+                    {
+                      backgroundColor: isDarkMode ? colors.surface : '#FFFFFF',
+                      borderColor:
+                        fields.clinicId === clinic._id
+                          ? '#00796B'
+                          : isDarkMode
+                          ? 'rgba(255, 255, 255, 0.1)'
+                          : '#E2E8F0',
+                      borderWidth: fields.clinicId === clinic._id ? 1.5 : 1,
+                    },
+                  ]}
+                  onPress={() =>
+                    setFields((prev) => ({
+                      ...prev,
+                      clinicId: clinic._id,
+                      clinicName: clinic.name,
+                    }))
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.clinicName,
+                      { color: fields.clinicId === clinic._id ? '#00796B' : isDarkMode ? '#FFFFFF' : '#102A2A' },
+                    ]}
+                  >
+                    {clinic.name}
+                    {clinic.city ? ` · ${clinic.city}` : ''}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+
+              <PasswordInput
+                label="Password"
+                placeholder="Create password (min. 8 chars)"
+                value={fields.password}
+                onChangeText={update('password')}
+                disabled={busy}
+              />
+              <PasswordInput
+                label="Confirm Password"
+                placeholder="Confirm password"
+                value={fields.confirmPassword}
+                onChangeText={update('confirmPassword')}
+                disabled={busy}
+              />
+            </>
+          )}
+
+          <PrimaryButton
+            title="Send Verification Code"
+            onPress={send}
+            loading={busy}
+            disabled={busy}
+            style={{ marginTop: 8 }}
+          />
+        </View>
+      )}
+
+      {step === 'code' && (
+        <View style={styles.form}>
+          <Text style={[styles.infoText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+            Enter the 6-digit verification code sent to <Text style={{ fontWeight: '700' }}>{email}</Text>.
+          </Text>
+
+          <OTPInput length={6} value={code} onChangeText={setCode} disabled={busy} />
+
+          <PrimaryButton title="Verify Email" onPress={verify} loading={busy} disabled={busy} />
+
+          <TouchableOpacity
+            style={styles.secondaryAction}
+            onPress={send}
+            disabled={busy || seconds > 0}
+          >
+            <Text style={[styles.secondaryActionText, { color: seconds > 0 ? '#94A3B8' : '#00796B' }]}>
+              {seconds ? `Resend code in ${seconds}s` : 'Resend verification code'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.secondaryAction}
+            onPress={() => {
+              setStep('details');
+              setProof('');
+              setError('');
+            }}
+            disabled={busy}
+          >
+            <Text style={styles.secondaryActionText}>Edit email or details</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {step === 'complete' && (
+        <View style={styles.form}>
+          {registering ? (
+            <Text style={[styles.infoText, { color: isDarkMode ? '#FFFFFF' : '#102A2A', marginBottom: 16 }]}>
+              Email verified! Press submit below to request account authorization.
+            </Text>
+          ) : (
+            <>
+              <PasswordInput
+                label="New Password"
+                placeholder="Enter new password (min. 8 chars)"
+                value={fields.password}
+                onChangeText={update('password')}
+                disabled={busy}
+              />
+              <PasswordInput
+                label="Confirm New Password"
+                placeholder="Confirm new password"
+                value={fields.confirmPassword}
+                onChangeText={update('confirmPassword')}
+                disabled={busy}
+              />
+            </>
+          )}
+
+          <PrimaryButton
+            title={registering ? 'Submit Application' : 'Save New Password'}
+            onPress={complete}
+            loading={busy}
+            disabled={busy}
+          />
+        </View>
+      )}
+
+      {step === 'done' && (
+        <View style={styles.form}>
+          <PrimaryButton title="Return to Sign In" onPress={backToLogin} />
+        </View>
+      )}
+    </AuthLayout>
+  );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 }, content: { padding: 24, paddingTop: 56, paddingBottom: 48, flexGrow: 1 },
-  back: { width: 48, height: 48, justifyContent: 'center', marginBottom: 16 },
-  portal: { fontSize: 12, fontWeight: '700', letterSpacing: 2, marginBottom: 12 },
-  title: { fontSize: 30, fontWeight: '700', marginBottom: 12 },
-  body: { fontSize: 15, lineHeight: 23, marginBottom: 20 },
-  clinic: { padding: 16, borderWidth: 1, borderRadius: 12, marginBottom: 10 }
+  form: {
+    width: '100%',
+  },
+  sectionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  infoText: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  clinicOption: {
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  clinicName: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  retryBtn: {
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  retryText: {
+    color: '#DC2626',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  secondaryAction: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    marginTop: 4,
+  },
+  secondaryActionText: {
+    color: '#00796B',
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });

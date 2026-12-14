@@ -1,7 +1,4 @@
-
-
 import React, { useEffect, useRef } from 'react';
-// import { debounce } from '../utils/helpers';
 import {
   View,
   Text,
@@ -9,27 +6,27 @@ import {
   Modal,
   TouchableOpacity,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   PanResponder,
   TouchableWithoutFeedback,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-
 const BottomSheet = ({
   visible,
   onClose,
   title,
   children,
-  height = SCREEN_HEIGHT * 0.6,
+  height: propHeight,
   colors,
   showHandle = true,
 }) => {
+  const { height: screenHeight } = useWindowDimensions();
+  const height = propHeight || screenHeight * 0.6;
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(height)).current;
-  const backdropOpacity = useRef(new Animated.Value(0)).current
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
@@ -46,7 +43,7 @@ const BottomSheet = ({
           useNativeDriver: true,
         }),
       ]).start();
-   } else {
+    } else {
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: height,
@@ -54,13 +51,13 @@ const BottomSheet = ({
           useNativeDriver: true,
         }),
         Animated.timing(backdropOpacity, {
-          toValue: 0, 
+          toValue: 0,
           duration: 200,
           useNativeDriver: true,
         }),
       ]).start();
     }
-  }, [visible]);
+  }, [visible, height, translateY, backdropOpacity]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -70,12 +67,12 @@ const BottomSheet = ({
       },
       onPanResponderMove: (_, gestureState) => {
         if (gestureState.dy > 0) {
-          translateY.setValue(gestureState.dy)
+          translateY.setValue(gestureState.dy);
         }
-     },
+      },
       onPanResponderRelease: (_, gestureState) => {
         if (gestureState.dy > height * 0.3 || gestureState.vy > 0.5) {
-          onClose()
+          onClose();
         } else {
           Animated.spring(translateY, {
             toValue: 0,
@@ -101,7 +98,7 @@ const BottomSheet = ({
           <Animated.View
             style={[
               styles.backdrop,
-             {
+              {
                 opacity: backdropOpacity,
               },
             ]}
@@ -115,9 +112,9 @@ const BottomSheet = ({
               height: height + insets.bottom,
               backgroundColor: colors.surface,
               transform: [{ translateY }],
-           },
+            },
           ]}
-         {...panResponder.panHandlers}
+          {...panResponder.panHandlers}
         >
           {showHandle && (
             <View style={styles.handleContainer}>
@@ -133,12 +130,14 @@ const BottomSheet = ({
               <TouchableOpacity
                 onPress={onClose}
                 style={[styles.closeBtn, { backgroundColor: colors.background }]}
+                accessibilityRole="button"
+                accessibilityLabel="Close bottom sheet"
               >
                 <Text style={[styles.closeIcon, { color: colors.textSecondary }]}>
-                 ✕
+                  ✕
                 </Text>
               </TouchableOpacity>
-           </View>
+            </View>
           )}
 
           <View style={[styles.content, { paddingBottom: insets.bottom }]}>
@@ -153,7 +152,7 @@ const BottomSheet = ({
 const styles = StyleSheet.create({
   modalContainer: {
     flex: 1,
-   justifyContent: 'flex-end',
+    justifyContent: 'flex-end',
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
@@ -161,11 +160,11 @@ const styles = StyleSheet.create({
   },
   sheet: {
     borderTopLeftRadius: borderRadius.xxl,
-   borderTopRightRadius: borderRadius.xxl,
+    borderTopRightRadius: borderRadius.xxl,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
-   shadowRadius: 12,
+    shadowRadius: 12,
     elevation: 16,
   },
   handleContainer: {
@@ -194,7 +193,7 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     alignItems: 'center',
-   justifyContent: 'center',
+    justifyContent: 'center',
   },
   closeIcon: {
     fontSize: 18,

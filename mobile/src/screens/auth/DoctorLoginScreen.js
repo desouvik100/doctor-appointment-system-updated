@@ -1,495 +1,179 @@
-import { palette } from '../../theme/palette';
-
-
-import React, { useState, useEffect, useRef } from 'react';
-// import _ from 'lodash';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  StatusBar,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  Animated,
-  TextInput,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../../context/ThemeContext';
-import { typography, spacing, borderRadius } from '../../theme/typography';
-
+  AuthLayout,
+  AuthHeader,
+  AuthTextInput,
+  PasswordInput,
+  PrimaryButton,
+  InlineError,
+} from '../../components/auth';
 import { doctorLogin } from '../../services/api/authService';
 import { useUser } from '../../context/UserContext';
 import whatsappService from '../../services/whatsappService';
+import { useTheme } from '../../context/ThemeContext';
 
-const DoctorLoginScreen = ({ navigation })=>{
-  const { colors } = useTheme();
-  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+const DoctorLoginScreen = ({ navigation }) => {
+  const { isDarkMode } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const authBusyRef = useRef(false);
+  const mountedRef = useRef(true);
   const { login } = useUser();
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(30)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    Animated.loop(
-
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 1500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1500,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   const handleLogin = async () => {
-    if (loading) return;
+    if (authBusyRef.current) return;
     if (!email.trim() || !password) {
-      Alert.alert('Error', 'Please enter email and password');
+      setErrorMsg('Please enter your medical email address and password.');
       return;
     }
 
+    authBusyRef.current = true;
     setLoading(true);
-
-    const payload = {
-      email: email.trim().toLowerCase(),
-      password,
-    };
+    setErrorMsg('');
 
     try {
-      const { user, token, refreshToken } = await doctorLogin(payload);
+      const { user, token, refreshToken } = await doctorLogin({
+        email: email.trim().toLowerCase(),
+        password,
+      });
       await login(user, token, refreshToken);
+      if (!mountedRef.current) return;
       navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
     } catch (error) {
-      let message = 'Login failed. Please check your credentials.';
-      let title = 'Login Failed';
-
-      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-        title = 'Server Starting Up';
-        message = 'The server is waking up (free tier hosting). Please wait 30-60 seconds and try again.';
-      } else if (error.code === 'ERR_NETWORK' || error.statusCode === 0) {
-        title = 'Connection Error';
-        message = 'Cannot connect to server. The server may be starting up. Please wait a moment and try again.';
-      } else if (error.statusCode === 403) {
-        if (error.message?.includes('suspended')) {
-          title = 'Account Suspended';
-        } else if (error.message?.includes('pending')) {
-          title = 'Pending Approval';
-        } else if (error.message?.includes('rejected')) {
-          title = 'Account Rejected';
-        }
-        message = error.message;
+      if (!mountedRef.current) return;
+      let msg = 'Doctor portal sign in failed. Check your credentials.';
+      if (error.statusCode === 403) {
+        msg = error.message || 'Your doctor account is pending administrator approval.';
       } else if (error.message) {
-        message = error.message;
+        msg = error.message;
       }
-
-      Alert.alert(title, message);
+      setErrorMsg(msg);
     } finally {
-      setLoading(false);
+      authBusyRef.current = false;
+      if (mountedRef.current) setLoading(false);
     }
   };
 
-
-
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0A0A0F" />
-      <View style={styles.backgroundContainer}>
-        <LinearGradient
-          colors={['#0A0A0F', '#1A1A2E', '#0A0A0F']}
-          style={StyleSheet.absoluteFill}
-       />
-        <View style={[styles.orb, styles.orb1]}>
-          <LinearGradient
-            colors={['rgba(108, 92, 231, 0.4)', 'transparent']}
-            style={styles.orbGradient}
-          />
-        </View>
-        <View style={[styles.orb, styles.orb2]}>
-          <LinearGradient
-            colors={['rgba(162, 155, 254, 0.2)', 'transparent']}
-            style={styles.orbGradient}
-          />
-        </View>
-      </View>
+    <AuthLayout>
+      <AuthHeader
+        onBack={() => navigation.goBack()}
+        title="Doctor Portal"
+        subtitle="Sign in to access patient appointments, consultations, and EMR records."
+        badge="DOCTOR"
+        badgeColors={['#6C5CE7', '#8E44AD']}
+      />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-       style={styles.keyboardView}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+      <InlineError message={errorMsg} onDismiss={() => setErrorMsg('')} />
+
+      <View style={styles.form}>
+        <AuthTextInput
+          label="Medical Email"
+          iconName="medkit-outline"
+          placeholder="doctor@hospital.com"
+          value={email}
+          onChangeText={(val) => {
+            setEmail(val);
+            setErrorMsg('');
+          }}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+        />
+
+        <PasswordInput
+          label="Password"
+          placeholder="Enter doctor portal password"
+          value={password}
+          onChangeText={(val) => {
+            setPassword(val);
+            setErrorMsg('');
+          }}
+        />
+
+        <TouchableOpacity
+          style={styles.forgotBtn}
+          onPress={() => navigation.navigate('AccountFlow', { role: 'doctor' })}
+          accessibilityRole="button"
         >
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.backIcon}>←</Text>
-          </TouchableOpacity>
+          <Text style={styles.forgotText}>Forgot credentials?</Text>
+        </TouchableOpacity>
 
-          <Animated.View
-            style={[
-              styles.content,
-              {
-                opacity: fadeAnim,
-                transform: [{  translateY: slideAnim }],
-              },
-            ]}
-          >
-            <View style={styles.header}>
-              <Animated.View
-                style={[
-                  styles.iconContainer,
-                  {  transform: [{ scale: pulseAnim }] }
-                ]}
-              >
-                <LinearGradient
-                  colors={[palette.iris, palette.lavender]}
-                  style={styles.iconGradient}
-                >
-                 <Text style={styles.icon}>👨‍⚕️</Text>
-                </LinearGradient>
-                <View style={styles.iconRing} />
-                <View style={styles.iconRing2} />
-              </Animated.View>
+        <PrimaryButton
+          title="Sign in to Doctor Portal"
+          onPress={handleLogin}
+          loading={loading}
+          gradientColors={['#6C5CE7', '#8E44AD']}
+        />
 
-              <Text style={styles.title}>Doctor Portal</Text>
-              <Text style={styles.subtitle}>Access your medical dashboard</Text>
-              <View style={styles.statusBadge}>
-                <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Secure Connection</Text>
-              </View>
-            </View>
-            <View style={styles.formContainer}>
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Email address</Text>
-                <View style={styles.inputWrapper}>
-                  <Text style={styles.inputIcon}>📧</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="doctor@hospital.com"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
-                    value={email}
-                    onChangeText={setEmail}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                 />
-                </View>
-              </View>
+        <TouchableOpacity
+          style={styles.applyBtn}
+          onPress={() => navigation.navigate('AccountFlow', { role: 'doctor', mode: 'registration' })}
+          accessibilityRole="button"
+        >
+          <Text style={styles.applyText}>Apply for a new Doctor Account</Text>
+        </TouchableOpacity>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Password</Text>
-                <View style={styles.inputWrapper}>
-                  <Text style={styles.inputIcon}>🔒</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Enter your password"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry={!showPassword}
-                  />
-                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                    <Text style={styles.eyeIcon}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <TouchableOpacity style={styles.forgotPassword} onPress={() => navigation.navigate('AccountFlow', { role: 'doctor' })}>
-                <Text style={styles.forgotText}>Forgot credentials?</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.loginButton}
-                onPress={handleLogin}
-                disabled={loading}
-                activeOpacity={0.8}
-              >
-               <LinearGradient
-                  colors={loading ? ['#4A4A5A', '#3A3A4A'] : [palette.iris, palette.lavender]}
-                  start={{ x: 0, y: 0 }}
-                  end={{  x: 1, y: 0 }}
-                  style={styles.loginGradient}
-                >
-                  {loading ? (
-                    <Text style={styles.loginText}>Authenticating...</Text>
-                  ) : (
-                    <>
-                      <Text style={styles.loginText}>Access Dashboard</Text>
-                      <Text style={styles.loginArrow}>→</Text>
-                    </>
-                  )}
-                </LinearGradient>
-              </TouchableOpacity>
-              <View style={styles.quickActions}>
-                <TouchableOpacity style={styles.quickAction} onPress={() => navigation.navigate('AccountFlow', { role: 'doctor', mode: 'registration' })}>
-                 <Text style={styles.quickText}>Apply for a doctor account</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            <View style={styles.footer}>
-              <TouchableOpacity onPress={() => whatsappService.contactSupport('Hi! I need IT support for Doctor Portal.')}>
-                <Text style={styles.footerText}>
-                  Need help? Contact IT Support
-                </Text>
-              </TouchableOpacity>
-              <Text style={styles.versionText}>v2.0.0 • HIPAA Compliant</Text>
-            </View>
-          </Animated.View>
-        </ScrollView>
-     </KeyboardAvoidingView>
-    </View>
+        <TouchableOpacity
+          style={styles.supportBtn}
+          onPress={() => whatsappService.contactSupport('Hi! I need IT support for Doctor Portal.')}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.supportText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+            Need assistance? Contact IT Support
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </AuthLayout>
   );
 };
 
-const makeStyles = (colors) => StyleSheet.create({
-  container: {
-   flex: 1,
-   backgroundColor: '#0A0A0F',
-  },
-  backgroundContainer: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  orb: {
-    position: 'absolute',
-    borderRadius: 999,
-  },
-  orbGradient: {
+const styles = StyleSheet.create({
+  form: {
     width: '100%',
-    height: '100%',
-    borderRadius: 999,
   },
-  orb1: {
-    width: 350,
-   height: 350,
-    top: -100,
-    right: -150,
-  },
-  orb2: {
-    width: 250,
-    height: 250,
-    bottom: 100,
-    left: -100,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.huge,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xl,
-  },
-  backIcon: {
-    fontSize: 24,
-   color: '#fff',
-  },
-  content: {
-    flex: 1,
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: spacing.xxxl,
-  },
-  iconContainer: {
-    position: 'relative',
-    marginBottom: spacing.lg,
-  },
-  iconGradient: {
-    width: 100,
-   height: 100,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  icon: {
-    fontSize: 50,
-  },
-  iconRing: {
-    position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 36,
-    borderWidth: 2,
-    borderColor: 'rgba(108, 92, 231, 0.3)',
-    top: -10,
-    left: -10,
-  },
-  iconRing2: {
-    position: 'absolute',
-    width: 140,
-    height: 140,
-    borderRadius: 42,
-    borderWidth: 1,
-    borderColor: 'rgba(108, 92, 231, 0.15)',
-   top: -20,
-    left: -20,
-  },
-  title: {
-    fontSize: 32,
-   fontWeight: '700',
-    color: '#fff',
-    marginBottom: spacing.xs,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.6)',
-    marginBottom: spacing.md,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 212, 170, 0.15)',
-    paddingHorizontal: spacing.md,
-   paddingVertical: spacing.xs,
-   borderRadius: 20,
-  },
-  statusDot: {
-
-    width: 8,
-   height: 8,
-    borderRadius: 4,
-    backgroundColor: palette.mint,
-    marginRight: spacing.xs,
-  },
-  statusText: {
-   fontSize: 12,
-    color: palette.mint,
-    fontWeight: '500',
-  },
-  formContainer: {
-    flex: 1,
-  },
-  inputContainer: {
-    marginBottom: spacing.lg,
-  },
-  inputLabel: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.7)',
-    marginBottom: spacing.sm,
-    fontWeight: '500',
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: spacing.lg,
-  },
-  inputIcon: {
-    fontSize: 18,
-    marginRight: spacing.md,
-  },
-  input: {
-    flex: 1,
-    height: 56,
-   color: '#fff',
-    fontSize: 16,
-  },
-  eyeIcon: {
-    fontSize: 18,
-    padding: spacing.sm,
-  },
-  forgotPassword: {
-   alignSelf: 'flex-end',
-    marginBottom: spacing.xl,
+  forgotBtn: {
+    alignSelf: 'flex-end',
+    marginBottom: 20,
+    marginTop: 2,
   },
   forgotText: {
-    color: palette.lavender,
+    color: '#6C5CE7',
     fontSize: 14,
-    fontWeight: '500',
-  },
-  loginButton: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    marginBottom: spacing.xxl,
-  },
-  loginGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.lg,
-  },
-  loginText: {
-    color: '#fff',
-    fontSize: 18,
     fontWeight: '600',
   },
-  loginArrow: {
-    color: '#fff',
-    fontSize: 20,
-    marginLeft: spacing.sm,
-  },
-  quickActions: {
-
-   flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: spacing.xxl,
-  },
-  quickAction: {
-    alignItems: 'center',
-  },
-  quickIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 15,
+  applyBtn: {
+    minHeight: 50,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#6C5CE7',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
+    marginTop: 14,
   },
-  quickText: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
-  },
-  footer: {
-   alignItems: 'center',
-    paddingBottom: spacing.xxl,
-  },
-  footerText: {
+  applyText: {
+    color: '#6C5CE7',
     fontSize: 14,
-    color: 'rgba(255,255,255,0.4)',
-    marginBottom: spacing.xs,
+    fontWeight: '600',
   },
-  versionText: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.2)',
+  supportBtn: {
+    alignItems: 'center',
+    marginTop: 24,
+    paddingVertical: 10,
+  },
+  supportText: {
+    fontSize: 13,
   },
 });
 

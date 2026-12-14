@@ -893,100 +893,188 @@ function googleStaffLogin(Model, roles, responseKey) {
 router.post('/doctor/google-signin', loginLimiter, googleStaffLogin(Doctor, null, 'doctor'));
 router.post('/clinic/google-signin', loginLimiter, googleStaffLogin(User, ['receptionist', 'clinic'], 'user'));
 
-router.post('/google-signin', loginLimiter, async (req, res) => {
+function buildPatientAuthPayload(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    phone: user.phone || '',
+    profilePhoto: user.profilePhoto || null,
+    clinicId: user.clinicId || null,
+    locationCaptured: Boolean(user.locationCaptured),
+    termsAccepted: Boolean(user.termsAccepted),
+    privacyPolicyAccepted: Boolean(user.privacyPolicyAccepted)
+  };
+}
+
+async function linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profilePhoto) {
+  let user = await User.findOne({ googleId });
+  if (!user) {
+    user = await User.findOne({ email: normalizedEmail });
+  }
+  if (!user) return { user: null };
+
+  if (user.role !== 'patient') {
+    return {
+      errorStatus: 403,
+      errorBody: {
+        message: 'This email is registered to a staff or administrator account. Please sign in through the appropriate portal.',
+        code: 'ROLE_PORTAL_MISMATCH'
+      }
+    };
+  }
+
+  if (user.isActive === false) {
+    return {
+      errorStatus: 403,
+      errorBody: {
+        message: 'Your account has been suspended',
+        reason: user.suspendReason || 'Contact admin for more information',
+        suspended: true
+      }
+    };
+  }
+
+  if (user.googleId && user.googleId !== googleId) {
+    return {
+      errorStatus: 401,
+      errorBody: {
+        message: 'Google account does not match the linked identity',
+        code: 'GOOGLE_IDENTITY_MISMATCH'
+      }
+    };
+  }
+
+  let modified = false;
+  if (!user.googleId) {
+    user.googleId = googleId;
+    modified = true;
+  }
+  if (profilePhoto && !user.profilePhoto) {
+    user.profilePhoto = profilePhoto;
+    modified = true;
+  }
+  user.lastLogin = new Date();
+  if (modified || user.isModified('lastLogin')) {
+    await user.save();
+  }
+  return { user };
+}
+
+async function awardWelcomePointsOnce(userId) {
+  try {
+    const existingLoyalty = await LoyaltyPoints.findOne({ userId }).lean();
+    if (existingLoyalty) return;
+
+    const loyalty = new LoyaltyPoints({ userId });
+    loyalty.addPoints(100, 'earned', 'Welcome bonus: 100 points for signing up with Google!', userId);
+    await loyalty.save();
+    console.log(`🎁 Awarded 100 signup bonus points to new Google user ${userId}`);
+  } catch (loyaltyError) {
+    if (loyaltyError?.code !== 11000) {
+      console.error('Non-critical loyalty account error during Google signup:', loyaltyError?.message || loyaltyError);
+    }
+  }
+}
+
+async function handleGooglePatientAuth(req, res) {
   try {
     const authenticatedAt = new Date();
     const googleProfile = await verifiedGoogleProfile(req, res);
     if (!googleProfile) return;
+
     const normalizedEmail = googleProfile.email.toLowerCase().trim();
-    if (!normalizedEmail.endsWith('@gmail.com') && !googleProfile.hd) {
-      return res.status(401).json({ message: 'Use email and password for this address' });
-    }
-    const googleId = googleProfile.sub;
-    const name = googleProfile.name || normalizedEmail.split('@')[0]
-    const profilePhoto = googleProfile.picture || null;
+    const googleId = String(googleProfile.sub).trim();
+    const rawName = typeof googleProfile.name === 'string' ? googleProfile.name.trim() : '';
+    const name = rawName || normalizedEmail.split('@')[0] || 'HealthSync Patient';
+    const profilePhoto = typeof googleProfile.picture === 'string' && googleProfile.picture.trim()
+      ? googleProfile.picture.trim()
+      : null;
+
     let isNewUser = false;
-
-    let user = await User.findOne({ email: normalizedEmail, role: 'patient' });
-    if (user?.googleId && user.googleId !== googleId) {
-      return res.status(401).json({ message: 'Google account does not match the linked identity' });
+    const lookup = await linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profilePhoto);
+    if (lookup.errorStatus) {
+      return res.status(lookup.errorStatus).json(lookup.errorBody);
     }
 
-    if (user) {
-      if (!user.googleId) user.googleId = googleId;
-      if (profilePhoto && !user.profilePhoto) {
-        user.profilePhoto = profilePhoto;
-      }
-      await user.save();
-    } else {
+    let user = lookup.user;
 
-      isNewUser = true;
-
+    if (!user) {
       const randomPassword = randomBytes(32).toString('hex');
       const hashedPassword = await bcrypt.hash(randomPassword, 10);
 
-      user = new User({
+      const candidateUser = new User({
         name,
         email: normalizedEmail,
         password: hashedPassword,
-        googleId: googleId,
-        profilePhoto: profilePhoto || null,
+        googleId,
+        profilePhoto,
         role: 'patient',
-        isActive: true
+        isActive: true,
+        approvalStatus: 'approved',
+        registrationType: 'online',
+        lastLogin: new Date()
       });
 
-      await user.save();
-
       try {
-        const loyalty = new LoyaltyPoints({ userId: user._id });
-        loyalty.addPoints(100, 'earned', 'Welcome bonus: 100 points for signing up with Google!', user._id);
-        await loyalty.save();
-        console.log(`🎁 Awarded 100 signup bonus points to new Google user ${user._id}`);
-      } catch (loyaltyError) {
-        console.error('Error creating loyalty account:', loyaltyError);
+        await candidateUser.save();
+        user = candidateUser;
+        isNewUser = true;
+      } catch (saveError) {
+        if (saveError?.code === 11000) {
+          // Concurrent request created the account first; safely load it without duplicating bonuses.
+          const retryLookup = await linkOrLoadExistingGooglePatient(googleId, normalizedEmail, profilePhoto);
+          if (retryLookup.errorStatus) {
+            return res.status(retryLookup.errorStatus).json(retryLookup.errorBody);
+          }
+          if (retryLookup.user) {
+            user = retryLookup.user;
+            isNewUser = false;
+          } else {
+            return res.status(409).json({
+              message: 'An account with this email already exists. Please try signing in again.',
+              code: 'ACCOUNT_CONFLICT'
+            });
+          }
+        } else if (saveError?.name === 'ValidationError') {
+          const messages = Object.values(saveError.errors || {}).map((e) => e.message).filter(Boolean);
+          return res.status(400).json({
+            message: messages.join(', ') || 'Unable to create patient account from Google profile.',
+            code: 'VALIDATION_ERROR'
+          });
+        } else {
+          throw saveError;
+        }
+      }
+
+      if (isNewUser && user) {
+        await awardWelcomePointsOnce(user._id);
       }
     }
 
     const { token, refreshToken } = await createSession(
-      { userId: user._id, role: user.role, clinicId: user.clinicId || null },
+      { userId: user._id, role: 'patient', clinicId: user.clinicId || null },
       authenticatedAt
     );
 
-    console.log(`✅ Google sign-in successful for: ${normalizedEmail} (${isNewUser ? 'new user' : 'existing user'})`);
+    console.log(`✅ Google patient auth (${isNewUser ? 'new_user' : 'existing_user'}) status=200/201 role=${user.role}`);
 
-    res.json({
+    const userPayload = buildPatientAuthPayload(user);
+    return res.status(isNewUser ? 201 : 200).json({
       token,
       refreshToken,
       isNewUser,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone,
-        profilePhoto: user.profilePhoto,
-        clinicId: user.clinicId || null,
-        locationCaptured: user.locationCaptured || false
-      }
+      needsProfileCompletion: !userPayload.phone || !userPayload.termsAccepted,
+      user: userPayload
     });
   } catch (error) {
-    console.error('Google sign-in error:', error);
-    res.status(500).json({ message: 'Server error' });
+    console.error('Google sign-in error:', error?.name || 'Error', error?.message || '');
+    return res.status(500).json({ message: 'Server error' });
   }
-});
+}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+router.post('/google-signin', loginLimiter, handleGooglePatientAuth);
+router.post('/google', loginLimiter, handleGooglePatientAuth);
 
 module.exports = router;

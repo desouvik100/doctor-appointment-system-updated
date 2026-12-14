@@ -1,42 +1,31 @@
-import { palette } from '../../theme/palette';
-
-
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  StatusBar,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  TextInput,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../../context/ThemeContext';
-import { typography, spacing, borderRadius } from '../../theme/typography';
-import Button from '../../components/common/Button';
+  AuthLayout,
+  AuthHeader,
+  OTPInput,
+  PrimaryButton,
+  InlineError,
+} from '../../components/auth';
 import authService from '../../services/api/authService';
 import { useUser } from '../../context/UserContext';
+import { useTheme } from '../../context/ThemeContext';
 
 const OTP_LENGTH = 6;
-let RESEND_TIMEOUT = 30;
+const RESEND_TIMEOUT = 30;
 
-const OTPVerificationScreen = ({ navigation, route })=>{
+const OTPVerificationScreen = ({ navigation, route }) => {
   const { phone, email, name, password, isRegistration } = route.params || {};
-  const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(''));
+  const [otpValue, setOtpValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(RESEND_TIMEOUT);
   const [canResend, setCanResend] = useState(false);
-  const inputRefs = useRef([]);
+  const [error, setError] = useState('');
+
   const { login } = useUser();
-  const { colors, isDarkMode } = useTheme();
+  const { isDarkMode } = useTheme();
 
   useEffect(() => {
-
-    inputRefs.current[0]?.focus();
-
     startResendTimer();
   }, []);
 
@@ -45,7 +34,7 @@ const OTPVerificationScreen = ({ navigation, route })=>{
     setResendTimer(RESEND_TIMEOUT);
 
     const interval = setInterval(() => {
-      setResendTimer(prev => {
+      setResendTimer((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
           setCanResend(true);
@@ -56,89 +45,43 @@ const OTPVerificationScreen = ({ navigation, route })=>{
     }, 1000);
   };
 
-  const handleOtpChange = (value, index) => {
-
-    if (value && !/^\d+$/.test(value)) return;
-
-    const newOtp = [...otp];
-
-    if (value.length > 1) {
-      const pastedOtp = value.slice(0, OTP_LENGTH).split('');
-      pastedOtp.forEach((digit, i) => {
-        if (i < OTP_LENGTH) {
-          newOtp[i] = digit;
-       }
-      });
-      setOtp(newOtp);
-      inputRefs.current[Math.min(pastedOtp.length, OTP_LENGTH - 1)]?.focus();
+  const handleVerify = async () => {
+    if (otpValue.length !== OTP_LENGTH) {
+      setError('Please enter the complete 6-digit verification code.');
       return;
     }
 
-    newOtp[index] = value;
-    setOtp(newOtp);
-
-    if (value && index < OTP_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
-   }
-  };
-
-  const handleKeyPress = (e, index) => {
-    if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleVerify = async () => {
-    const otpString = otp.join('');
-
-    if (otpString.length !== OTP_LENGTH) {
-      Alert.alert('Error', 'Please enter the complete OTP');
-     return;
-    }
-
     setLoading(true);
+    setError('');
     try {
       if (isRegistration) {
-
-        console.log('✅ Verifying registration OTP for:', email);
-        const { proof } = await authService.verifyRegistrationOTP(email, otpString);
-        console.log('📝 Registering user:', { name, email, phone });
+        const { proof } = await authService.verifyRegistrationOTP(email, otpValue);
         const response = await authService.register({
           name,
           email,
-         phone,
+          phone,
           password,
           proof,
         });
 
         if (response.user && response.token) {
           await login(response.user, response.token, response.refreshToken);
-          Alert.alert(
-            'Welcome!',
-            'Your account has been created successfully.',
-            [{ text: 'OK', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] }) }]
-          );
+          navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
         }
       } else {
-
-        const { user, token, refreshToken } = await authService.verifyOTP(phone, otpString);
-
+        const { user, token, refreshToken } = await authService.verifyOTP(phone, otpValue);
         if (user && token) {
           await login(user, token, refreshToken);
           navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
         } else {
-          Alert.alert('Success', 'Phone number verified successfully!', [
-            { text: 'OK', onPress: () => navigation.navigate('Login') }
-          ]);
+          navigation.navigate('Login');
         }
       }
-    } catch (error) {
-      console.error('❌ OTP verification error:', error);
-      const message = error.response?.data?.message || 'Invalid OTP. Please try again.';
-      Alert.alert('Verification Failed', message);
-      setOtp(Array(OTP_LENGTH).fill(''));
-      inputRefs.current[0]?.focus();
-   } finally {
+    } catch (err) {
+      const message = err.response?.data?.message || err.message || 'Invalid verification code. Please try again.';
+      setError(message);
+      setOtpValue('');
+    } finally {
       setLoading(false);
     }
   };
@@ -146,244 +89,102 @@ const OTPVerificationScreen = ({ navigation, route })=>{
   const handleResend = async () => {
     if (!canResend) return;
 
+    setError('');
     try {
       if (isRegistration) {
         await authService.sendRegistrationOTP(email);
-        Alert.alert('OTP Sent', 'A new OTP has been sent to your email.');
       } else {
         await authService.sendOTP(phone);
-        Alert.alert('OTP Sent', 'A new OTP has been sent to your phone.');
       }
       startResendTimer();
-    } catch (error) {
-      Alert.alert('Error', 'Failed to resend OTP. Please try again.');
-   }
+    } catch (err) {
+      setError('Failed to resend verification code. Please try again.');
+    }
   };
 
   const maskedContact = isRegistration
-    ? (email ? `${email.slice(0, 3)}***@${email.split('@')[1]}` : 'your email')
-   : (phone ? `******${phone.slice(-4)}` : 'your phone');
-
-  const bgColors = isDarkMode
-    ? [palette.night, palette.nightRaised, palette.nightCard]
-    : [palette.canvas, palette.wash, palette.line];
-  const orb1Colors = isDarkMode
-    ? ['rgba(0, 212, 170, 0.12)', 'transparent']
-    : ['rgba(0, 212, 170, 0.06)', 'transparent'];
+    ? email ? `${email.slice(0, 3)}***@${email.split('@')[1]}` : 'your email'
+    : phone ? `******${phone.slice(-4)}` : 'your phone';
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle={colors.statusBar} backgroundColor="transparent" translucent />
-      <View style={styles.orbContainer}>
-        <LinearGradient colors={bgColors} style={StyleSheet.absoluteFill} />
-        <View style={styles.orb1}>
-          <LinearGradient colors={orb1Colors} style={{ flex: 1, borderRadius: 150 }} />
-        </View>
-      </View>
+    <AuthLayout>
+      <AuthHeader
+        onBack={() => navigation.goBack()}
+        title={isRegistration ? 'Verify Email' : 'Verify Phone'}
+        subtitle={`Enter the 6-digit code sent to ${maskedContact}`}
+      />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-     >
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={[
-                styles.backButton,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.surfaceBorder,
-                  borderWidth: isDarkMode ? 1 : 0,
-                }
-             ]}
-              onPress={() => navigation.goBack()}
-            >
-              <Text style={[styles.backIcon, { color: colors.textPrimary }]}>←</Text>
+      <InlineError message={error} onDismiss={() => setError('')} />
+
+      <View style={styles.form}>
+        <OTPInput
+          length={OTP_LENGTH}
+          value={otpValue}
+          onChangeText={(val) => {
+            setOtpValue(val);
+            if (error) setError('');
+          }}
+          disabled={loading}
+        />
+
+        <PrimaryButton
+          title="Verify"
+          onPress={handleVerify}
+          loading={loading}
+          disabled={otpValue.length !== OTP_LENGTH}
+          style={{ marginTop: 12 }}
+        />
+
+        <View style={styles.resendRow}>
+          {canResend ? (
+            <TouchableOpacity onPress={handleResend} accessibilityRole="button">
+              <Text style={styles.resendLink}>Resend verification code</Text>
             </TouchableOpacity>
-
-            <View style={styles.iconContainer}>
-              <LinearGradient
-                colors={colors.gradientPrimary || colors.primaryGradient || [palette.mint, palette.teal]}
-                style={styles.iconGradient}
-              >
-                <Text style={styles.icon}>📱</Text>
-              </LinearGradient>
-            </View>
-
-            <Text style={[styles.title, { color: colors.textPrimary }]}>
-              {isRegistration ? 'Verify Email' : 'Verify Phone'}
+          ) : (
+            <Text style={[styles.timerText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+              Resend code in <Text style={{ fontWeight: '700', color: '#00796B' }}>{resendTimer}s</Text>
             </Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Enter the 6-digit code sent to{'\n'}
-             <Text style={[styles.phoneNumber, { color: colors.primary }]}>{maskedContact}</Text>
-            </Text>
-          </View>
-         <View style={styles.otpContainer}>
-            {otp.map((digit, index) => (
-              <TextInput
-                key={index}
-                ref={ref => inputRefs.current[index] = ref}
-                style={[
-                  styles.otpInput,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: digit ? colors.primary : colors.surfaceBorder,
-                    color: colors.textPrimary,
-                  },
-                  digit && {
-                    backgroundColor: isDarkMode ? 'rgba(0, 212, 170, 0.15)' : colors.primaryLight,
-                  }
-                ]}
-                value={digit}
-                onChangeText={(value) => handleOtpChange(value, index)}
-                onKeyPress={(e) => handleKeyPress(e, index)}
-                keyboardType="number-pad"
-                maxLength={1}
-               selectTextOnFocus
-              />
-            ))}
-          </View>
-          <View style={styles.resendContainer}>
-           {canResend ? (
-              <TouchableOpacity onPress={handleResend}>
-                <Text style={[styles.resendLink, { color: colors.primary }]}>Resend OTP</Text>
-              </TouchableOpacity>
-            ) : (
-              <Text style={[styles.resendText, { color: colors.textSecondary }]}>
-                Resend OTP in <Text style={[styles.timerText, { color: colors.primary }]}>{resendTimer}s</Text>
-              </Text>
-            )}
-          </View>
-          <Button
-            title="Verify"
-            onPress={handleVerify}
-           loading={loading}
-            fullWidth
-            size="large"
-            disabled={otp.join('').length !== OTP_LENGTH}
-          />
-          <TouchableOpacity
-            style={styles.changeNumber}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={[styles.changeNumberText, { color: colors.textMuted }]}>
-             {isRegistration ? 'Change email address' : 'Change phone number'}
-            </Text>
-          </TouchableOpacity>
+          )}
         </View>
-      </KeyboardAvoidingView>
-    </View>
+
+        <TouchableOpacity
+          style={styles.changeContactBtn}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.changeContactText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+            {isRegistration ? 'Change email address' : 'Change phone number'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </AuthLayout>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  form: {
+    width: '100%',
   },
-  orbContainer: {
-    ...StyleSheet.absoluteFillObject,
-    overflow: 'hidden',
-    zIndex: -1,
-  },
-  orb1: {
-    position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    top: -50,
-    right: -100,
-  },
-  keyboardView: {
-   flex: 1,
-  },
-  content: {
-   flex: 1,
-    paddingHorizontal: spacing.xxl,
-    paddingTop: spacing.huge,
-  },
-  header: {
+  resendRow: {
     alignItems: 'center',
-   marginBottom: spacing.huge,
-  },
-  backButton: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: 44,
-    height: 44,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  backIcon: {
-    fontSize: 20,
-  },
-  iconContainer: {
-    marginBottom: spacing.xl,
-    marginTop: spacing.xl,
-  },
-  iconGradient: {
-    width: 80,
-   height: 80,
-   borderRadius: 24,
-   alignItems: 'center',
-    justifyContent: 'center',
-  },
-  icon: {
-   fontSize: 36,
-  },
-  title: {
-    ...typography.headlineLarge,
-    marginBottom: spacing.sm,
-  },
-  subtitle: {
-    ...typography.bodyLarge,
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  phoneNumber: {
-    fontWeight: '600',
-  },
-  otpContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xl,
-  },
-  otpInput: {
-    width: 48,
-    height: 56,
-    borderRadius: borderRadius.md,
-    borderWidth: 2,
-    textAlign: 'center',
-    fontSize: 24,
-    fontWeight: '600',
-  },
-  resendContainer: {
-    alignItems: 'center',
-    marginBottom: spacing.xxl,
-  },
-  resendText: {
-    ...typography.bodyMedium,
+    marginTop: 20,
   },
   timerText: {
-    fontWeight: '600',
+    fontSize: 14,
   },
   resendLink: {
-    ...typography.bodyMedium,
-    fontWeight: '600',
+    color: '#00796B',
+    fontSize: 14,
+    fontWeight: '700',
   },
-  changeNumber: {
+  changeContactBtn: {
     alignItems: 'center',
-    marginTop: spacing.xl,
+    marginTop: 16,
+    paddingVertical: 10,
   },
-  changeNumberText: {
-    ...typography.bodyMedium,
+  changeContactText: {
+    fontSize: 14,
+    fontWeight: '500',
   },
 });
 

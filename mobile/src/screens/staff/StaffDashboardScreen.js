@@ -1,8 +1,5 @@
 import { palette } from '../../theme/palette';
-
-
-// Based on requirements from ticket #173
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,7 +8,7 @@ import {
   TouchableOpacity,
   StatusBar,
   RefreshControl,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -23,8 +20,6 @@ import { useUser } from '../../context/UserContext';
 import { useTheme } from '../../context/ThemeContext';
 import staffApi from '../../services/api/staffDashboardApi';
 
-const { width } = Dimensions.get('window');
-
 const STAFF_ACTIONS = [
   { id: 'queue', icon: 'clipboard-outline', label: 'Queue', screen: 'StaffQueue', color: palette.coral },
   { id: 'bookAppt', icon: 'calendar-outline', label: 'Book Appt', screen: 'StaffBookAppointment', color: palette.positive },
@@ -34,10 +29,13 @@ const STAFF_ACTIONS = [
   { id: 'allAppts', icon: 'calendar-outline', label: 'All Appts', screen: 'Appointments', color: palette.info },
 ];
 
-const StaffDashboardScreen = ({ navigation })=>{
+const StaffDashboardScreen = ({ navigation }) => {
   const { user } = useUser();
   const { colors, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.max(130, (width - spacing.xl * 2 - spacing.md) / 2);
+
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [stats, setStats] = useState({
@@ -89,8 +87,13 @@ const StaffDashboardScreen = ({ navigation })=>{
   }, [fetchDashboardData]);
 
   const StatCard = ({ icon, value, label, color, onPress }) => (
-    <TouchableOpacity style={[styles.statCard, { backgroundColor: colors.surface }]} onPress={onPress} activeOpacity={0.7}>
-     <View style={[styles.statIconBg, { backgroundColor: color + '20' }]}>
+    <TouchableOpacity
+      style={[styles.statCard, { width: cardWidth, backgroundColor: colors.surface }]}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+    >
+      <View style={[styles.statIconBg, { backgroundColor: color + '20' }]}>
         <Text style={styles.statIcon}>{icon}</Text>
       </View>
       <Text style={[styles.statValue, { color: colors.textPrimary }]}>{value}</Text>
@@ -118,27 +121,30 @@ const StaffDashboardScreen = ({ navigation })=>{
             <Avatar name={user?.name || 'Staff'} size="large" showBorder source={user?.profilePhoto ? { uri: user.profilePhoto } : null} />
           </TouchableOpacity>
         </View>
+
         <View style={styles.statsGrid}>
           <StatCard icon="📅" value={stats.todayAppointments} label="Today" color={palette.coral} onPress={() => navigation.navigate('Appointments')} />
           <StatCard icon="✅" value={stats.checkedIn} label="Checked In" color={palette.positive} onPress={() => navigation.navigate('StaffQueue')} />
           <StatCard icon="⏳" value={stats.waiting} label="Waiting" color={palette.amber} onPress={() => navigation.navigate('StaffQueue')} />
           <StatCard icon="🏁" value={stats.completed} label="Completed" color={palette.iris} onPress={() => navigation.navigate('Appointments')} />
         </View>
+
         <QuickActionsGrid
           actions={STAFF_ACTIONS}
           variant="grid"
           cols={3}
           showTitle={true}
           showBadge={false}
-       />
+        />
+
         <View style={styles.section}>
-         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Current Queue</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Current Queue</Text>
           <TouchableOpacity style={[styles.queueCard, { backgroundColor: colors.surface }]} onPress={() => navigation.navigate('StaffQueue')} activeOpacity={0.7}>
             <View style={styles.queueHeader}>
               <Text style={[styles.queueTitle, { color: colors.textPrimary }]}>Waiting Room</Text>
               <View style={[styles.queueBadge, { backgroundColor: '#FF6B6B20' }]}>
                 <Text style={[styles.queueBadgeText, { color: palette.coral }]}>{stats.waiting} waiting</Text>
-             </View>
+              </View>
             </View>
             <Text style={[styles.queueSubtext, { color: colors.textSecondary }]}>Manage patient queue and check-ins</Text>
             <View style={[styles.queueBtn, { backgroundColor: palette.coral }]}>
@@ -146,7 +152,8 @@ const StaffDashboardScreen = ({ navigation })=>{
             </View>
           </TouchableOpacity>
         </View>
-       <View style={styles.section}>
+
+        <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Recent Appointments</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Appointments')}>
@@ -177,10 +184,10 @@ const StaffDashboardScreen = ({ navigation })=>{
                   </Text>
                 </View>
                 <View style={styles.appointmentInfo}>
-                  <Text style={[styles.patientName, { color: colors.textPrimary }]}>
+                  <Text style={[styles.patientName, { color: colors.textPrimary }]} numberOfLines={1}>
                     {apt.walkInPatient?.name || apt.userId?.name || apt.user?.name || apt.patient?.name || 'Patient'}
                   </Text>
-                  <Text style={[styles.doctorName, { color: colors.textSecondary }]}>
+                  <Text style={[styles.doctorName, { color: colors.textSecondary }]} numberOfLines={1}>
                     Dr. {apt.doctorId?.name || apt.doctor?.name || 'Doctor'}
                   </Text>
                 </View>
@@ -201,12 +208,11 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: spacing.xl, paddingBottom: 100 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: spacing.xxl },
   greeting: { ...typography.bodyLarge },
-
   userName: { ...typography.headlineLarge, marginTop: spacing.xs },
   roleBadge: { marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: borderRadius.full, alignSelf: 'flex-start' },
   roleBadgeText: { color: '#fff', fontSize: 10, fontWeight: '700', letterSpacing: 1 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.xxl },
-  statCard: { width: (width - spacing.xl * 2 - spacing.md) / 2, padding: spacing.lg, borderRadius: borderRadius.lg },
+  statCard: { padding: spacing.lg, borderRadius: borderRadius.lg },
   statIconBg: { width: 40, height: 40, borderRadius: borderRadius.md, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   statIcon: { fontSize: 20 },
   statValue: { ...typography.displaySmall, marginBottom: spacing.xs },
@@ -215,10 +221,6 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
   sectionTitle: { ...typography.headlineSmall, marginBottom: spacing.lg },
   seeAll: { ...typography.labelMedium },
-  quickActions: { flexDirection: 'row', gap: spacing.md },
-  quickAction: { flex: 1, padding: spacing.lg, borderRadius: borderRadius.lg, alignItems: 'center' },
-  quickActionIcon: { fontSize: 24, marginBottom: spacing.sm },
-  quickActionText: { ...typography.labelSmall, textAlign: 'center' },
   queueCard: { padding: spacing.lg, borderRadius: borderRadius.lg },
   queueHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
   queueTitle: { ...typography.bodyLarge, fontWeight: '600' },

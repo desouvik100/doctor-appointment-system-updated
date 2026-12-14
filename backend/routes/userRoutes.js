@@ -213,18 +213,49 @@ router.post('/', verifyTokenWithRole(['admin']), async (req, res) => {
 router.put('/profile', verifyToken, async (req, res) => {
   try {
     const userId = req.user.id || req.user.userId
-    const { name, phone, gender, dateOfBirth, address, bloodGroup, allergies, chronicConditions, emergencyContact } = req.body
+    const {
+      name,
+      phone,
+      gender,
+      dateOfBirth,
+      address,
+      bloodGroup,
+      allergies,
+      chronicConditions,
+      emergencyContact,
+      termsAccepted,
+      privacyPolicyAccepted
+    } = req.body
 
     const allowedUpdates = {};
-    if (name !== undefined) allowedUpdates.name = name.trim();
-    if (phone !== undefined) allowedUpdates.phone = phone.trim()
+    if (name !== undefined) {
+      if (typeof name !== 'string' || name.trim().length < 2) {
+        return res.status(400).json({ success: false, message: 'Full name must be at least 2 characters' });
+      }
+      allowedUpdates.name = name.trim();
+    }
+    if (phone !== undefined) {
+      const cleanedPhone = String(phone).trim();
+      if (cleanedPhone && !/^[6-9]\d{9}$/.test(cleanedPhone)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit phone number' });
+      }
+      allowedUpdates.phone = cleanedPhone;
+    }
     if (gender !== undefined) allowedUpdates.gender = gender;
     if (dateOfBirth !== undefined) allowedUpdates.dateOfBirth = dateOfBirth;
     if (address !== undefined) allowedUpdates.address = address;
     if (bloodGroup !== undefined) allowedUpdates.bloodGroup = bloodGroup
-   if (allergies !== undefined) allowedUpdates.allergies = allergies;
+    if (allergies !== undefined) allowedUpdates.allergies = allergies;
     if (chronicConditions !== undefined) allowedUpdates.chronicConditions = chronicConditions;
     if (emergencyContact !== undefined) allowedUpdates.emergencyContact = emergencyContact
+    if (termsAccepted === true) {
+      allowedUpdates.termsAccepted = true;
+      allowedUpdates.termsAcceptedAt = new Date();
+    }
+    if (privacyPolicyAccepted === true) {
+      allowedUpdates.privacyPolicyAccepted = true;
+      allowedUpdates.privacyPolicyAcceptedAt = new Date();
+    }
 
    const user = await User.findByIdAndUpdate(
       userId,
@@ -236,10 +267,16 @@ router.put('/profile', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-   res.json({ success: true, message: 'Profile updated successfully', user });
+    const userObj = user.toObject();
+    userObj.id = user._id;
+    res.json({ success: true, message: 'Profile updated successfully', user: userObj });
   } catch (error) {
     console.error('Update profile error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    if (error?.name === 'ValidationError') {
+      const msgs = Object.values(error.errors || {}).map((e) => e.message).filter(Boolean);
+      return res.status(400).json({ success: false, message: msgs.join(', ') || 'Validation failed' });
+    }
+    res.status(500).json({ message: 'Server error' });
   }
 });
 

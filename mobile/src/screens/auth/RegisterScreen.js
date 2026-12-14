@@ -1,41 +1,23 @@
-import { palette } from '../../theme/palette';
-
-
-// Based on requirements from ticket #484
 import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  StatusBar,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { typography, spacing, borderRadius } from '../../theme/typography';
-import Button from '../../components/common/Button';
-import Input from '../../components/common/Input';
+  AuthLayout,
+  AuthHeader,
+  AuthTextInput,
+  PasswordInput,
+  PrimaryButton,
+  GoogleSignInButton,
+  AuthDivider,
+  InlineError,
+} from '../../components/auth';
 import authService from '../../services/api/authService';
 import socialAuthService from '../../services/socialAuthService';
+import NotificationService from '../../services/notifications/NotificationService';
 import { useUser } from '../../context/UserContext';
 import { useTheme } from '../../context/ThemeContext';
-import Svg, { Path } from 'react-native-svg';
 
-const GoogleIcon = () => (
-  <Svg width="18" height="18" viewBox="0 0 24 24">
-    <Path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-    <Path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-    <Path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-    <Path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-  </Svg>
-);
-
-const RegisterScreen = ({ navigation })=>{
-  const { colors, isDarkMode } = useTheme();
+const RegisterScreen = ({ navigation }) => {
+  const { isDarkMode } = useTheme();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -45,54 +27,47 @@ const RegisterScreen = ({ navigation })=>{
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [socialLoading, setSocialLoading] = useState(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [generalError, setGeneralError] = useState('');
   const authBusyRef = useRef(false);
   const mountedRef = useRef(true);
   const { login } = useUser();
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
-
-  const bgColors = isDarkMode
-    ? [palette.night, palette.nightRaised, palette.nightCard]
-    : [palette.canvas, palette.wash, palette.line];
-  const orb1Colors = isDarkMode
-    ? ['rgba(0, 212, 170, 0.12)', 'transparent']
-    : ['rgba(0, 212, 170, 0.06)', 'transparent'];
-  const orb2Colors = isDarkMode
-    ? ['rgba(108, 92, 231, 0.1)', 'transparent']
-    : ['rgba(108, 92, 231, 0.05)', 'transparent'];
 
   const updateField = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: null }));
-   }
+    }
+    setGeneralError('');
   };
 
   const validateForm = () => {
     const newErrors = {};
 
     if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
+      newErrors.name = 'Full name is required';
     } else if (formData.name.trim().length < 2) {
       newErrors.name = 'Name must be at least 2 characters';
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!formData.email.trim()) {
-      newErrors.email = 'Email is required';
+      newErrors.email = 'Email address is required';
     } else if (!emailRegex.test(formData.email.trim())) {
-      newErrors.email = 'Please enter a valid email';
+      newErrors.email = 'Please enter a valid email address';
     }
 
     const phoneRegex = /^[6-9]\d{9}$/;
-   if (!formData.phone.trim()) {
+    if (!formData.phone.trim()) {
       newErrors.phone = 'Phone number is required';
-   } else if (!phoneRegex.test(formData.phone.trim())) {
+    } else if (!phoneRegex.test(formData.phone.trim())) {
       newErrors.phone = 'Please enter a valid 10-digit phone number';
     }
 
@@ -119,6 +94,7 @@ const RegisterScreen = ({ navigation })=>{
 
     authBusyRef.current = true;
     setLoading(true);
+    setGeneralError('');
     try {
       await authService.sendRegistrationOTP(formData.email.trim().toLowerCase());
       if (!mountedRef.current) return;
@@ -132,7 +108,7 @@ const RegisterScreen = ({ navigation })=>{
     } catch (error) {
       if (!mountedRef.current) return;
       const message = error.response?.data?.message || error.message || 'Failed to send verification code. Please try again.';
-      Alert.alert('Registration Failed', message);
+      setGeneralError(message);
     } finally {
       authBusyRef.current = false;
       if (mountedRef.current) setLoading(false);
@@ -142,290 +118,172 @@ const RegisterScreen = ({ navigation })=>{
   const handleGoogleSignUp = async () => {
     if (authBusyRef.current) return;
     authBusyRef.current = true;
-    setSocialLoading('google');
+    setGoogleLoading(true);
+    setGeneralError('');
     try {
-      const { user, token, refreshToken, isNewUser } = await socialAuthService.signInWithGoogle();
+      const { user, token, refreshToken, isNewUser, needsProfileCompletion } =
+        await socialAuthService.signInWithGoogle({
+          role: 'patient',
+          forceAccountChooser: true,
+        });
       await login(user, token, refreshToken);
+      const userId = user?.id || user?._id;
+      if (userId) {
+        NotificationService.registerDeviceAfterLogin(userId).catch(() => {});
+      }
       if (!mountedRef.current) return;
-      Alert.alert(
-        isNewUser ? 'Welcome!' : 'Welcome Back!',
-        isNewUser ? 'Your account has been created successfully.' : 'You have been signed in.',
-        [{ text: 'OK', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] }) }]
-      );
+      const shouldCompleteProfile =
+        Boolean(isNewUser) ||
+        Boolean(needsProfileCompletion && (!user?.phone || !user?.termsAccepted));
+      navigation.reset({
+        index: 0,
+        routes: [{ name: shouldCompleteProfile ? 'CompleteProfile' : 'Main' }],
+      });
     } catch (error) {
       if (mountedRef.current && error?.code !== 'SIGN_IN_CANCELLED' && error?.message !== 'Sign in cancelled') {
-        Alert.alert('Google Sign-Up Failed', error?.message || 'Unable to sign up with Google. Please try again.');
+        setGeneralError(error?.message || 'Google sign-up is temporarily unavailable.');
       }
     } finally {
       authBusyRef.current = false;
-      if (mountedRef.current) setSocialLoading(null);
+      if (mountedRef.current) setGoogleLoading(false);
     }
   };
 
   return (
-   <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle={colors.statusBar} backgroundColor="transparent" translucent />
-      <View style={styles.orbContainer}>
-        <LinearGradient colors={bgColors} style={StyleSheet.absoluteFill} />
-        <View style={styles.orb1}>
-          <LinearGradient colors={orb1Colors} style={{ flex: 1, borderRadius: 150 }} />
+    <AuthLayout>
+      <AuthHeader
+        onBack={() => navigation.goBack()}
+        title="Create Account"
+        subtitle="Sign up to access online consultations and medical records."
+      />
+
+      <InlineError message={generalError} onDismiss={() => setGeneralError('')} />
+
+      <View style={styles.form}>
+        <AuthTextInput
+          label="Full Name"
+          iconName="person-outline"
+          placeholder="Enter your full name"
+          value={formData.name}
+          onChangeText={(val) => updateField('name', val)}
+          error={errors.name}
+          autoCapitalize="words"
+          autoComplete="name"
+          textContentType="name"
+        />
+
+        <AuthTextInput
+          label="Email address"
+          iconName="mail-outline"
+          placeholder="Enter your email address"
+          value={formData.email}
+          onChangeText={(val) => updateField('email', val)}
+          error={errors.email}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+        />
+
+        <AuthTextInput
+          label="Phone Number"
+          iconName="call-outline"
+          placeholder="Enter 10-digit phone number"
+          value={formData.phone}
+          onChangeText={(val) => updateField('phone', val)}
+          error={errors.phone}
+          keyboardType="phone-pad"
+          maxLength={10}
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+        />
+
+        <PasswordInput
+          label="Password"
+          placeholder="Create a password (min. 8 chars)"
+          value={formData.password}
+          onChangeText={(val) => updateField('password', val)}
+          error={errors.password}
+          autoComplete="password-new"
+          textContentType="newPassword"
+        />
+
+        <PasswordInput
+          label="Confirm Password"
+          placeholder="Confirm your password"
+          value={formData.confirmPassword}
+          onChangeText={(val) => updateField('confirmPassword', val)}
+          error={errors.confirmPassword}
+          autoComplete="password-new"
+          textContentType="newPassword"
+        />
+
+        <View style={styles.termsContainer}>
+          <Text style={[styles.termsText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+            By creating an account, you agree to our{' '}
+            <Text style={styles.termsLink}>Terms of Service</Text> and{' '}
+            <Text style={styles.termsLink}>Privacy Policy</Text>.
+          </Text>
         </View>
-        <View style={styles.orb2}>
-         <LinearGradient colors={orb2Colors} style={{ flex: 1, borderRadius: 150 }} />
-       </View>
+
+        <PrimaryButton
+          title="Create Account"
+          onPress={handleRegister}
+          loading={loading}
+          disabled={googleLoading}
+        />
+
+        <AuthDivider text="or sign up with" />
+
+        <GoogleSignInButton
+          title="Sign up with Google"
+          onPress={handleGoogleSignUp}
+          loading={googleLoading}
+          disabled={loading}
+        />
+
+        <View style={styles.footerRow}>
+          <Text style={[styles.footerText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
+            Already have an account?{' '}
+          </Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Login')} accessibilityRole="button">
+            <Text style={styles.linkText}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
       </View>
-
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-     >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={[
-                styles.backButton,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.surfaceBorder,
-                  borderWidth: isDarkMode ? 1 : 0,
-                }
-              ]}
-             onPress={() => navigation.goBack()}
-            >
-              <Text style={[styles.backIcon, { color: colors.textPrimary }]}>←</Text>
-            </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Create Account</Text>
-            <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>Join HealthSync today</Text>
-          </View>
-          <View style={styles.formContainer}>
-            <View style={styles.form}>
-             <Input
-               label="Full Name"
-                placeholder="Enter your full name"
-                value={formData.name}
-                onChangeText={(value) => updateField('name', value)}
-                error={errors.name}
-                autoCapitalize="words"
-              />
-
-              <Input
-                label="Email"
-               placeholder="Enter your email"
-                value={formData.email}
-                onChangeText={(value) => updateField('email', value)}
-                error={errors.email}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-
-              <Input
-                label="Phone Number"
-                placeholder="Enter 10-digit phone number"
-               value={formData.phone}
-                onChangeText={(value) => updateField('phone', value)}
-               error={errors.phone}
-                keyboardType="phone-pad"
-                maxLength={10}
-              />
-
-              <Input
-                label="Password"
-                placeholder="Create a password"
-               value={formData.password}
-               onChangeText={(value) => updateField('password', value)}
-                error={errors.password}
-                secureTextEntry
-             />
-
-              <Input
-                label="Confirm Password"
-                placeholder="Confirm your password"
-                value={formData.confirmPassword}
-                onChangeText={(value) => updateField('confirmPassword', value)}
-                error={errors.confirmPassword}
-                secureTextEntry
-              />
-
-              <View style={styles.termsContainer}>
-                <Text style={[styles.termsText, { color: colors.textSecondary }]}>
-                  By signing up, you agree to our{' '}
-                  <Text style={[styles.termsLink, { color: colors.primary }]}>Terms of Service</Text>
-                  {' '}and{' '}
-                  <Text style={[styles.termsLink, { color: colors.primary }]}>Privacy Policy</Text>
-                </Text>
-              </View>
-
-              <Button
-                title="Create Account"
-                onPress={handleRegister}
-                loading={loading}
-                fullWidth
-                size="large"
-              />
-              <View style={styles.divider}>
-                <View style={[styles.dividerLine, { backgroundColor: colors.divider }]} />
-                <Text style={[styles.dividerText, { color: colors.textMuted }]}>or sign up with</Text>
-                <View style={[styles.dividerLine, { backgroundColor: colors.divider }]} />
-              </View>
-              <View style={styles.socialStack}>
-                {[
-                  { id: 'google',   label: 'Sign up with Google',   icon: <GoogleIcon />,       color: colors.textPrimary, bg: colors.surface, onPress: handleGoogleSignUp },
-                ].map(s => (
-                  <TouchableOpacity
-                    key={s.id}
-                    style={[
-                      styles.socialBtnPremium,
-                      {
-                       backgroundColor: s.bg,
-                        borderColor: colors.surfaceBorder,
-                        borderWidth: 1.5,
-                      }
-                   ]}
-                    onPress={s.onPress}
-                    disabled={loading || socialLoading !== null}
-                    activeOpacity={0.8}
-                  >
-                    {socialLoading === s.id ? (
-                      <ActivityIndicator size="small" color={s.color} />
-                    ) : (
-                      <View style={styles.socialBtnContent}>
-                        {s.icon}
-                        <Text style={[styles.socialBtnTextPremium, { color: colors.textPrimary }]}>{s.label}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          </View>
-          <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: colors.textSecondary }]}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-              <Text style={[styles.signInLink, { color: colors.primary }]}>Sign In</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+    </AuthLayout>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  orbContainer: {
-    ...StyleSheet.absoluteFillObject,
-    overflow: 'hidden',
-    zIndex: -1,
-  },
-  orb1: {
-    position: 'absolute',
-   width: 300,
-    height: 300,
-    borderRadius: 150,
-    top: -50,
-    right: -100,
-  },
-  orb2: {
-    position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    bottom: -50,
-    left: -100,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: spacing.xxl,
-    paddingTop: spacing.huge,
-    paddingBottom: spacing.xxl,
-  },
-  header: {
-    marginBottom: spacing.xl,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  backIcon: {
-    fontSize: 20,
-  },
-  headerTitle: {
-   ...typography.headlineLarge,
-    marginBottom: spacing.xs,
-  },
-  headerSubtitle: {
-    ...typography.bodyLarge,
-  },
-  formContainer: {
-    flex: 1,
-  },
   form: {
-    gap: spacing.xs,
+    width: '100%',
   },
   termsContainer: {
-    marginVertical: spacing.md,
+    marginVertical: 12,
   },
   termsText: {
-    ...typography.bodySmall,
+    fontSize: 12,
     textAlign: 'center',
-   lineHeight: 20,
+    lineHeight: 18,
   },
   termsLink: {
-    fontWeight: '500',
+    color: '#00796B',
+    fontWeight: '600',
   },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: spacing.xl,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-  },
-  dividerText: {
-    ...typography.labelMedium,
-    marginHorizontal: spacing.lg,
-  },
-  socialStack: { gap: spacing.md, width: '100%' },
-  socialBtnPremium: {
-    height: 52, borderRadius: borderRadius.lg,
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-    paddingHorizontal: spacing.lg,
-  },
-  socialBtnContent: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-  },
-  socialBtnTextPremium: { fontSize: 15, fontWeight: '600', letterSpacing: 0.2 },
-  footer: {
+  footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: spacing.xl,
+    alignItems: 'center',
+    marginTop: 24,
   },
   footerText: {
-    ...typography.bodyMedium,
+    fontSize: 14,
   },
-  signInLink: {
-    ...typography.bodyMedium,
-    fontWeight: '600',
+  linkText: {
+    color: '#00796B',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
 

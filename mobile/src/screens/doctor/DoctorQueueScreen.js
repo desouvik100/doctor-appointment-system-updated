@@ -134,15 +134,15 @@ const DoctorQueueScreen = ({ navigation }) => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const formatTimeSlot = (time) => {
+  const formatTimeSlot = useCallback((time) => {
     if (!time) return '-';
-   const [hours, minutes] = time.split(':');
+    const [hours, minutes] = time.split(':');
     const hour = parseInt(hours);
     const ampm = hour >= 12 ? 'PM' : 'AM';
     const hour12 = hour % 12 || 12;
 
     return `${hour12}:${minutes} ${ampm}`;
-  };
+  }, []);
 
   const updateAppointmentStatus = useCallback(async (appointmentId, status) => {
     try {

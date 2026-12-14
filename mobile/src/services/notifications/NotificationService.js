@@ -52,7 +52,8 @@ class NotificationService {
           importance: Notifications.AndroidImportance?.HIGH || 4,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#6C5CE7',
-          sound: 'default',
+          enableVibration: true,
+          showBadge: true,
         });
       }
 

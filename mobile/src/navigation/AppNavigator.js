@@ -7,6 +7,7 @@ import { navigationRef, flushPendingNavigationReset } from './navigationRef';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
+import CompleteProfileScreen from '../screens/auth/CompleteProfileScreen';
 import OTPVerificationScreen from '../screens/auth/OTPVerificationScreen';
 import AccountFlowScreen from '../screens/auth/AccountFlowScreen';
 import VerifyOTPScreen from '../screens/auth/VerifyOTPScreen';
@@ -150,6 +151,7 @@ const AppContent = () => {
         <Stack.Screen name="Welcome" component={RoleSelectionScreen} />
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
+        <Stack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
         <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} />
         <Stack.Screen name="ForgotPassword" component={AccountFlowScreen} />
         <Stack.Screen name="AccountFlow" component={AccountFlowScreen} />
@@ -160,7 +162,8 @@ const AppContent = () => {
         <Stack.Screen name="StaffLogin" component={StaffLoginScreen} />
         <Stack.Screen name="AdminLogin" component={AdminLoginScreen} />
         <Stack.Screen name="Main" component={RoleBasedNavigator} />
-       <Stack.Screen name="DoctorSearch" component={BookingScreen} />
+        <Stack.Screen name="DoctorSearch" component={DoctorSearchScreen} />
+        <Stack.Screen name="DoctorSearchScreen" component={DoctorSearchScreen} />
         <Stack.Screen name="DoctorProfile" component={DoctorProfileScreen} />
         <Stack.Screen name="AppointmentType" component={AppointmentTypeScreen} />
         <Stack.Screen name="Booking" component={BookingScreen} />

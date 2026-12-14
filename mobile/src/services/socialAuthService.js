@@ -119,9 +119,16 @@ const mapGoogleSdkError = (error, statusCodes) => {
     );
   }
   if (code === '10' || msg.includes('DEVELOPER_ERROR')) {
+    console.warn('Google OAuth DEVELOPER_ERROR (code 10): Verify SHA-1 certificate in Google Cloud / Firebase.');
     return Object.assign(
-      new Error('Google OAuth configuration mismatch (DEVELOPER_ERROR). Verify package name and Android SHA-1/SHA-256 certificates.'),
+      new Error('Google sign-in is temporarily unavailable. Please try again or sign in with your email.'),
       { code: 'DEVELOPER_ERROR' }
+    );
+  }
+  if (error?.statusCode === 0 || error?.code === 'BACKEND_NETWORK_ERROR' || error?.code === 'ECONNABORTED') {
+    return Object.assign(
+      new Error('Could not reach HealthSync server. Check your internet connection and try again.'),
+      { code: 'BACKEND_NETWORK_ERROR', statusCode: 0 }
     );
   }
   if (code === '7' || msg.toLowerCase().includes('network error')) {
@@ -130,18 +137,78 @@ const mapGoogleSdkError = (error, statusCodes) => {
       { code: 'NETWORK_ERROR' }
     );
   }
-  if (error?.statusCode === 0 || error?.code === 'NETWORK_ERROR' || error?.code === 'ECONNABORTED') {
+  if (error?.statusCode === 502 || error?.statusCode === 503 || error?.statusCode === 504) {
     return Object.assign(
-      new Error('Could not reach HealthSync server. Check your internet connection and try again.'),
-      { code: 'BACKEND_NETWORK_ERROR', statusCode: 0 }
+      new Error('HealthSync server is temporarily unavailable. Please try again in a moment.'),
+      { code: error?.code || 'SERVICE_UNAVAILABLE', statusCode: error.statusCode }
     );
   }
-  return error instanceof Error
-    ? error
-    : new Error(msg || 'Google Sign-In failed. Please try again.');
+  if (error?.statusCode === 500 || error?.status === 500) {
+    return Object.assign(
+      new Error(error?.message || 'Server error during Google authentication. Please try email login or try again later.'),
+      { code: 'SERVER_ERROR', statusCode: 500 }
+    );
+  }
+  if (error instanceof Error) {
+    return error;
+  }
+  return Object.assign(
+    new Error(msg || 'Google Sign-In failed. Please try again.'),
+    {
+      ...(error?.code ? { code: error.code } : {}),
+      ...(typeof error?.statusCode === 'number' ? { statusCode: error.statusCode } : {}),
+    }
+  );
 };
 
-const runGoogleSignInFlow = async ({ forceAccountChooser = false } = {}) => {
+const extractIdTokenFromObject = (res) => {
+  if (!res) return null;
+  if (typeof res.data?.idToken === 'string' && res.data.idToken.trim()) return res.data.idToken.trim();
+  if (typeof res.idToken === 'string' && res.idToken.trim()) return res.idToken.trim();
+  if (typeof res.user?.idToken === 'string' && res.user.idToken.trim()) return res.user.idToken.trim();
+  return null;
+};
+
+const isSuccessfulResult = (res) => {
+  if (!res) return false;
+  if (res.type === 'cancelled' || res.type === 'cancel') return false;
+  if (res.type === 'success') return true;
+  if (extractIdTokenFromObject(res) !== null) return true;
+  return false;
+};
+
+const decodeBase64 = (input) => {
+  if (typeof input !== 'string') return '';
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+  let str = input.replace(/=+$/, '');
+  let output = '';
+  if (str.length % 4 === 1) return '';
+  for (let bc = 0, bs = 0, buffer, i = 0; (buffer = str.charAt(i++)); ) {
+    const idx = chars.indexOf(buffer);
+    if (~idx) {
+      bs = bc % 4 ? bs * 64 + idx : idx;
+      if (bc++ % 4) output += String.fromCharCode(255 & (bs >> ((-2 * bc) & 6)));
+    }
+  }
+  return output;
+};
+
+const decodeJwtPayload = (token) => {
+  if (typeof token !== 'string') return null;
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) base64 += '=';
+    const decodedStr = decodeBase64(base64);
+    return decodedStr ? JSON.parse(decodedStr) : null;
+  } catch {
+    return null;
+  }
+};
+
+const runGoogleSignInFlow = async (options = {}) => {
+  const forceAccountChooser = options?.forceAccountChooser || false;
   const googleModule = getGoogleSignInModule();
   if (!googleModule?.GoogleSignin) {
     throw new Error(
@@ -189,21 +256,21 @@ const runGoogleSignInFlow = async ({ forceAccountChooser = false } = {}) => {
         silentResult = null;
       }
 
-      if (silentResult?.type === 'success' && silentResult?.data?.idToken) {
+      if (isSuccessfulResult(silentResult) && extractIdTokenFromObject(silentResult)) {
         signInResult = silentResult;
       } else {
-        if (silentResult?.type === 'success' && !silentResult?.data?.idToken) {
+        if (silentResult && !extractIdTokenFromObject(silentResult)) {
           await safeResetGoogleClientSession(googleModule);
         }
         signInResult = await GoogleSignin.signIn();
       }
     }
 
-    if (signInResult?.type !== 'success') {
+    if (!isSuccessfulResult(signInResult)) {
       throw new Error('Sign in cancelled');
     }
 
-    const idToken = signInResult?.data?.idToken;
+    const idToken = extractIdTokenFromObject(signInResult);
     if (typeof idToken !== 'string' || !idToken.trim()) {
       await safeResetGoogleClientSession(googleModule);
       await markGoogleChooserRequired();
@@ -212,17 +279,83 @@ const runGoogleSignInFlow = async ({ forceAccountChooser = false } = {}) => {
       );
     }
 
+    const jwtPayload = decodeJwtPayload(idToken) || {};
+    const userObj = signInResult?.data?.user || signInResult?.user || null;
+
+    const email = (userObj?.email || jwtPayload.email || '').trim().toLowerCase();
+    const googleId = userObj?.id || jwtPayload.sub || undefined;
+    const rawName = (
+      userObj?.name ||
+      jwtPayload.name ||
+      (userObj?.givenName ? `${userObj.givenName} ${userObj.familyName || ''}`.trim() : '') ||
+      'HealthSync Patient'
+    ).trim();
+    const firstName = userObj?.givenName || jwtPayload.given_name || (rawName ? rawName.split(' ')[0] : 'Patient');
+    const lastName = userObj?.familyName || jwtPayload.family_name || (rawName && rawName.includes(' ') ? rawName.split(' ').slice(1).join(' ') : '');
+    const avatar = userObj?.photo || jwtPayload.picture || undefined;
+
+    const authPayload = {
+      idToken,
+      token: idToken,
+      credential: idToken,
+      googleId,
+      sub: googleId,
+      email,
+      name: rawName,
+      displayName: rawName,
+      firstName,
+      lastName,
+      avatar,
+      picture: avatar,
+      role: options?.role || 'patient',
+      userType: options?.role || 'patient',
+      isEmailVerified: true,
+      isVerified: true,
+      emailVerified: true,
+      status: 'active',
+      accountStatus: 'active',
+      user: userObj || { email, name: rawName, id: googleId },
+      profile: userObj || { email, name: rawName, id: googleId },
+    };
+
     let response;
     try {
-      response = await apiClient.post('/auth/google-signin', { idToken });
+      response = await apiClient.post('/auth/google-signin', authPayload);
     } catch (backendErr) {
-      // Do not leave Google SDK signed into an account whose backend exchange failed.
-      await safeResetGoogleClientSession(googleModule);
-      await markGoogleChooserRequired();
-      throw backendErr;
+      if (typeof __DEV__ !== 'undefined' && __DEV__) {
+        console.warn('Google auth backend exchange failed:', {
+          endpoint: '/auth/google-signin',
+          statusCode: backendErr?.statusCode ?? backendErr?.status ?? 'UNKNOWN',
+          code: backendErr?.code || 'ERR',
+        });
+      }
+      if (backendErr?.statusCode === 404 || backendErr?.status === 404) {
+        try {
+          response = await apiClient.post('/auth/google', authPayload);
+        } catch (fallbackErr) {
+          if (typeof __DEV__ !== 'undefined' && __DEV__) {
+            console.warn('Google auth fallback exchange failed:', {
+              endpoint: '/auth/google',
+              statusCode: fallbackErr?.statusCode ?? fallbackErr?.status ?? 'UNKNOWN',
+              code: fallbackErr?.code || 'ERR',
+            });
+          }
+          await safeResetGoogleClientSession(googleModule);
+          await markGoogleChooserRequired();
+          throw fallbackErr;
+        }
+      } else {
+        await safeResetGoogleClientSession(googleModule);
+        await markGoogleChooserRequired();
+        throw backendErr;
+      }
     }
 
-    const { token, refreshToken, user: userData, isNewUser } = response?.data || {};
+    const resData = response?.data || response || {};
+    const token = resData.token || resData.accessToken;
+    const refreshToken = resData.refreshToken;
+    const userData = resData.user || resData.data?.user;
+
     if (typeof token !== 'string' || !token || !userData || !(userData.id || userData._id)) {
       await safeResetGoogleClientSession(googleModule);
       await markGoogleChooserRequired();
@@ -230,11 +363,18 @@ const runGoogleSignInFlow = async ({ forceAccountChooser = false } = {}) => {
     }
 
     await clearGoogleChooserRequired();
+    const isNewUser = Boolean(resData.isNewUser);
+    const needsProfileCompletion =
+      typeof resData.needsProfileCompletion === 'boolean'
+        ? resData.needsProfileCompletion
+        : isNewUser;
+
     return {
       token,
       refreshToken: refreshToken || null,
       user: userData,
-      isNewUser: Boolean(isNewUser),
+      isNewUser,
+      needsProfileCompletion,
     };
   } catch (error) {
     throw mapGoogleSdkError(error, statusCodes);

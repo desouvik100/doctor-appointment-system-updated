@@ -43,24 +43,7 @@ const DoctorSearchScreen = ({ navigation, route }) => {
     rating: null,
   });
 
-  const debouncedSearch = useCallback(
-    debounce((query, currentFilters) => {
-      performSearch(query, currentFilters);
-    }, 300),
-    []
-  );
-
-  useEffect(() => {
-    debouncedSearch(searchQuery, filters);
-  }, [searchQuery, filters])
-
-  useEffect(() => {
-    doctorService.getFavorites()
-      .then(saved => setFavorites(saved.map(doctor => doctor._id || doctor.id).filter(Boolean)))
-      .catch(() => setFavorites([]));
-  }, []);
-
-  const performSearch = async (query, currentFilters) => {
+  const performSearch = useCallback(async (query, currentFilters) => {
     const seq = ++searchSeqRef.current;
     setLoading(true);
     setError('');
@@ -107,7 +90,20 @@ const DoctorSearchScreen = ({ navigation, route }) => {
         setLoading(false);
       }
     }
-  };
+  }, []);
+
+  const debouncedSearchRef = useRef();
+  useEffect(() => {
+    debouncedSearchRef.current = debounce((query, currentFilters) => {
+      performSearch(query, currentFilters);
+    }, 300);
+  }, [performSearch]);
+
+  useEffect(() => {
+    if (debouncedSearchRef.current) {
+      debouncedSearchRef.current(searchQuery, filters);
+    }
+  }, [searchQuery, filters]);
 
   const handleFilterChange = (newFilters) => {
    setFilters(newFilters);

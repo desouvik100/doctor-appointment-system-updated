@@ -92,6 +92,7 @@ describe('Sections 3 & 4: Google sign-in edge cases, session epoch isolation, an
       refreshToken: 'ref-1',
       user: { id: 'u1', role: 'patient' },
       isNewUser: false,
+      needsProfileCompletion: false,
     });
   });
 
@@ -200,5 +201,55 @@ describe('Sections 3 & 4: Google sign-in edge cases, session epoch isolation, an
     const loaded = await secureStorage.getGenericPassword({ service: 'authToken' });
     expect(loaded).toBe(false);
     expect(mockSecureMap.has('hs_authToken')).toBe(false);
+  });
+
+  test('new Google patient sign-up forces account chooser, propagates isNewUser and needsProfileCompletion, and handles network/500 errors cleanly', async () => {
+    mockGoogleSignin.signInSilently.mockResolvedValue({
+      type: 'success',
+      data: { idToken: 'cached-existing-token', user: { email: 'existing@gmail.com' } },
+    });
+    mockGoogleSignin.signIn.mockResolvedValueOnce({
+      type: 'success',
+      data: { idToken: 'new-patient-token', user: { email: 'newpatient@gmail.com', name: 'New Patient' } },
+    });
+    apiClient.post.mockResolvedValueOnce({
+      data: {
+        token: 'jwt-new',
+        refreshToken: 'ref-new',
+        user: { id: 'u-new', role: 'patient', email: 'newpatient@gmail.com', phone: '', termsAccepted: false },
+        isNewUser: true,
+        needsProfileCompletion: true,
+      },
+    });
+
+    const signupRes = await socialAuth.signInWithGoogle({ role: 'patient', forceAccountChooser: true });
+    expect(mockGoogleSignin.signInSilently).not.toHaveBeenCalled();
+    expect(mockGoogleSignin.signOut).toHaveBeenCalled();
+    expect(mockGoogleSignin.signIn).toHaveBeenCalledTimes(1);
+    expect(signupRes.isNewUser).toBe(true);
+    expect(signupRes.needsProfileCompletion).toBe(true);
+    expect(signupRes.user.id).toBe('u-new');
+
+    // Network error mapping
+    mockGoogleSignin.signIn.mockResolvedValueOnce({
+      type: 'success',
+      data: { idToken: 'tok-net' },
+    });
+    apiClient.post.mockRejectedValueOnce({ statusCode: 0, code: 'NETWORK_ERROR', message: 'Network error' });
+    await expect(socialAuth.signInWithGoogle({ forceAccountChooser: true })).rejects.toMatchObject({
+      code: 'BACKEND_NETWORK_ERROR',
+      statusCode: 0,
+    });
+
+    // Backend 500 error mapping
+    mockGoogleSignin.signIn.mockResolvedValueOnce({
+      type: 'success',
+      data: { idToken: 'tok-500' },
+    });
+    apiClient.post.mockRejectedValueOnce({ statusCode: 500, message: 'Server error' });
+    await expect(socialAuth.signInWithGoogle({ forceAccountChooser: true })).rejects.toMatchObject({
+      code: 'SERVER_ERROR',
+      statusCode: 500,
+    });
   });
 });
