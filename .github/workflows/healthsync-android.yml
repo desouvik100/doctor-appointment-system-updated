@@ -1,0 +1,158 @@
+name: HealthSync Android APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/healthsync-android.yml'
+  workflow_dispatch:
+    inputs:
+      universal:
+        description: Include 32-bit ARM and x86 emulators as well as ARM64
+        type: boolean
+        default: false
+      bundle:
+        description: Also build an unsigned Android App Bundle
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: healthsync-android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            mobile/package-lock.json
+            mobile/android/*.gradle
+            mobile/android/app/build.gradle
+            mobile/android/gradle.properties
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Prepare Linux Android project
+        env:
+          FIREBASE: ${{ secrets.HS_GOOGLE_SERVICES_B64 }}
+        run: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
+          sed -i 's/\r$//' android/gradlew
+          chmod +x android/gradlew
+          test -s android/gradle/wrapper/gradle-wrapper.jar
+          if [[ -n "$FIREBASE" ]]; then
+            printf %s "$FIREBASE" | base64 -d > android/app/google-services.json
+          fi
+          node -e 'const c=require("./android/app/google-services.json"); if(!c.client.some(x=>x.client_info.android_client_info?.package_name==="com.healthsync.app") || c.project_info.project_id!=="healthsync-611cc") throw Error("Check HealthSync Firebase config")'
+          # Disable the checked-in debug signing fallback only on this runner.
+          test ! -e android/keystore.properties
+          sed -i '/signingConfig keystorePropertiesFile.exists()/c\            signingConfig null' android/app/build.gradle
+          grep -q 'signingConfig null' android/app/build.gradle
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1' 'ndk;27.1.12297006'
+
+      - name: Install locked mobile dependencies
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Build standalone APK with embedded JavaScript
+        env:
+          NODE_ENV: production
+          CI: 'true'
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+          NODE_OPTIONS: --max-old-space-size=3072
+          UNIVERSAL: ${{ inputs.universal || inputs.bundle || false }}
+          BUNDLE: ${{ inputs.bundle || false }}
+        run: |
+          set -euo pipefail
+          cd android
+          tasks=(:app:assembleRelease)
+          if [[ "$UNIVERSAL" != true ]]; then
+            tasks+=(-PreactNativeArchitectures=arm64-v8a)
+          fi
+          if [[ "$BUNDLE" == true ]]; then tasks+=(:app:bundleRelease); fi
+          ./gradlew "${tasks[@]}" --no-daemon --max-workers=2 --build-cache \
+            --stacktrace --console=plain '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g'
+          mkdir -p "$RUNNER_TEMP/hs-output"
+          if [[ "$BUNDLE" == true ]]; then
+            cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/hs-output/HealthSync-unsigned.aab"
+          fi
+
+      - name: Sign and verify APK
+        id: sign
+        env:
+          HS_KEY: ${{ secrets.HS_DEV_KEYSTORE_B64 }}
+          HS_ALIAS: ${{ secrets.HS_DEV_ALIAS }}
+          HS_STORE_PASS: ${{ secrets.HS_DEV_STORE_PASSWORD }}
+          HS_KEY_PASS: ${{ secrets.HS_DEV_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          key="$RUNNER_TEMP/healthsync.keystore"
+          trap 'rm -f "$key"' EXIT
+          if [[ -z "$HS_KEY$HS_ALIAS$HS_STORE_PASS$HS_KEY_PASS" ]]; then
+            signer=temporary
+            echo "::warning::Temporary signer. Use a clean test device. Existing app updates and certificate-based Google login require the registered dev key."
+            export HS_ALIAS=healthsyncqa
+            HS_STORE_PASS="$(openssl rand -hex 24)"
+            export HS_STORE_PASS HS_KEY_PASS="$HS_STORE_PASS"
+            keytool -genkeypair -keystore "$key" -alias "$HS_ALIAS" -keyalg RSA -keysize 2048 \
+              -storepass:env HS_STORE_PASS -keypass:env HS_KEY_PASS -validity 3650 -dname 'CN=HealthSync QA'
+          else
+            signer=dev
+            : "${HS_KEY:?Missing HS_DEV_KEYSTORE_B64}" "${HS_ALIAS:?Missing HS_DEV_ALIAS}"
+            : "${HS_STORE_PASS:?Missing HS_DEV_STORE_PASSWORD}" "${HS_KEY_PASS:?Missing HS_DEV_KEY_PASSWORD}"
+            printf %s "$HS_KEY" | base64 -d > "$key"
+          fi
+          apk="$RUNNER_TEMP/hs-output/HealthSync-$signer.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$HS_ALIAS" \
+            --ks-pass env:HS_STORE_PASS --key-pass env:HS_KEY_PASS --out "$apk" \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+          rm -f "$apk.idsig"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certificate.txt"
+          grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/certificate.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$signer" == dev ]]; then
+            grep -qi 'b9cb4297f786133c0ba527ef36d95142d91b7aec99b9c87f3afe85a335d973ae' "$RUNNER_TEMP/certificate.txt" || {
+              echo "::error::Expected the HealthSync Dev certificate registered for the Pixel 6a"; exit 1;
+            }
+          fi
+          unzip -tq "$apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/files.txt"
+          grep -Fx 'assets/index.android.bundle' "$RUNNER_TEMP/files.txt"
+          grep -q '^lib/arm64-v8a/' "$RUNNER_TEMP/files.txt"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep "^package: name='com.healthsync.app'" "$RUNNER_TEMP/badging.txt"
+          echo "signer=$signer" >> "$GITHUB_OUTPUT"
+          echo "HealthSync • $signer • $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          cd "$RUNNER_TEMP/hs-output"
+          sha256sum HealthSync-* > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: HealthSync-${{ steps.sign.outputs.signer }}-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hs-output/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
