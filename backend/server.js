@@ -199,7 +199,13 @@ app.use((req, res, next) => {
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const path = require('path');
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', (req, res, next) => {
+  try {
+    const relative = path.posix.normalize('/' + decodeURIComponent(req.path).replace(/\\/g, '/'));
+    if (/^\/imaging(?:\/|$)/i.test(relative)) return res.sendStatus(404);
+    next();
+  } catch { res.sendStatus(400); }
+}, express.static(path.join(__dirname, 'uploads')));
 app.use(sanitizeInputs);
 app.use((req, res, next) => {
 
@@ -372,6 +378,7 @@ app.use('/api/refunds', require('./routes/refundRoutes'));
 app.use('/api/support', require('./routes/supportRoutes'));
 app.use('/api/doctor-control', require('./routes/doctorControlRoutes'));
 app.use('/api/systematic-history', require('./routes/systematicHistoryRoutes'));
+app.use('/api/emr/mobile', require('./routes/clinicalDirectory'));
 app.use('/api/emr', require('./routes/emrRoutes'));
 app.use('/api/emr-advanced', require('./routes/emrAdvancedRoutes'));
 app.use('/api/imaging', require('./routes/imagingRoutes'));

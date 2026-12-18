@@ -1,5 +1,7 @@
+import { useFocusEffect } from '@react-navigation/native';
+import apiClient from '../../services/api/apiClient';
 import { palette } from '../../theme/palette';
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,7 +12,6 @@ import {
   RefreshControl,
   useWindowDimensions,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { typography, spacing, borderRadius } from '../../theme/typography';
@@ -26,7 +27,7 @@ const AdminDashboardScreen = ({ navigation }) => {
   const { width } = useWindowDimensions();
 
   const statCardWidth = Math.max(130, (width - spacing.xl * 2 - spacing.md) / 2);
-  const quickActionWidth = Math.max(70, (width - spacing.xl * 2 - spacing.md * 3) / 4);
+  const quickActionWidth = width < 380 ? '47%' : '30%';
 
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -61,41 +62,38 @@ const AdminDashboardScreen = ({ navigation }) => {
     return 'Good evening';
   };
 
+  const [failed, setFailed] = useState(false);
+  const [services, setServices] = useState([]);
+  const generation = useRef(0);
   const fetchDashboardData = useCallback(async () => {
-    try {
-      const [overviewData, pendingData, topDoctorsData] = await Promise.all([
-        adminApi.getDashboardOverview().catch(err => {
-          console.log('Overview error:', err.message);
-          return null;
-        }),
-        adminApi.getPendingApprovalsCount().catch(err => {
-          console.log('Pending approvals error:', err.message);
-          return { doctors: 0, staff: 0, clinics: 0, total: 0 };
-        }),
-        adminApi.getTopDoctors(5).catch(err => {
-          console.log('Top doctors error:', err.message);
-          return [];
-        }),
-      ]);
-
-      if (overviewData) {
-        setOverview(overviewData.overview || {});
-        setMonthStats(overviewData.thisMonth || {});
-      }
-
-      setPendingApprovals(pendingData || { doctors: 0, staff: 0, clinics: 0, total: 0 });
-      setTopDoctors(topDoctorsData || []);
-    } catch (error) {
-      console.log('❌ [AdminDashboard] Error:', error.message);
-      Alert.alert('Error', 'Failed to load dashboard data');
-    } finally {
-      setLoading(false);
+    const current = ++generation.current;
+    const [overviewResult, approvals, doctors, health, payments] = await Promise.allSettled([
+      adminApi.getDashboardOverview(), adminApi.getPendingApprovalsCount(), adminApi.getTopDoctors(5),
+      apiClient.get('/health'), apiClient.get('/payments/config'),
+    ]);
+    if (current !== generation.current) return;
+    const data = overviewResult.value;
+    const config = payments.value?.data;
+    setServices([
+      ['API server', health.value ? 'Online' : 'Unknown'],
+      ['Database', health.value?.data?.database?.status === 'connected' ? 'Connected' : 'Unknown'],
+      ['Payments', config?.isOperational ? (config.liveMode ? 'Live' : 'Test') : config ? 'Disabled' : 'Unknown'],
+    ]);
+    const ok = data?.overview && data?.thisMonth && approvals.value && Array.isArray(doctors.value);
+    if (ok) {
+      setOverview(data.overview);
+      setMonthStats(data.thisMonth);
+      setPendingApprovals(approvals.value);
+      setTopDoctors(doctors.value);
     }
+    setFailed(!ok);
+    setLoading(false);
   }, []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     fetchDashboardData();
-  }, [fetchDashboardData]);
+    return () => { generation.current += 1; };
+  }, [fetchDashboardData]));
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -129,7 +127,7 @@ const AdminDashboardScreen = ({ navigation }) => {
     >
       <View style={styles.quickActionContent}>
         <Text style={styles.quickActionIcon}>{icon}</Text>
-        <Text style={[styles.quickActionLabel, { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
+        <Text style={[styles.quickActionLabel, { color: colors.textPrimary }]} numberOfLines={2}>{label}</Text>
       </View>
       {badge > 0 && (
         <View style={styles.badge}>
@@ -137,6 +135,18 @@ const AdminDashboardScreen = ({ navigation }) => {
         </View>
       )}
     </TouchableOpacity>
+  );
+
+  if (failed) return (
+    <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+      <Text style={{ color: colors.textPrimary }}>Dashboard data unavailable</Text>
+      <TouchableOpacity accessibilityRole="button" style={{ padding: 18 }} onPress={fetchDashboardData}>
+        <Text style={{ color: colors.textPrimary }}>Retry</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.navigate('AdminApprovals')} style={{ padding: 16 }}>
+        <Text style={{ color: colors.textPrimary }}>Open approvals</Text>
+      </TouchableOpacity>
+    </View>
   );
 
   if (loading) {
@@ -233,7 +243,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                     styles.growthText,
                     { color: monthStats.appointmentGrowth >= 0 ? palette.positive : palette.critical }
                   ]}>
-                    {monthStats.appointmentGrowth >= 0 ? '↑' : '↓'} {Math.abs(monthStats.appointmentGrowth || 0)}%
+                    {monthStats.appointmentGrowth == null ? 'No baseline' : String(monthStats.appointmentGrowth) + '%'}
                   </Text>
                 </View>
               </View>
@@ -243,7 +253,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                   ₹{(monthStats.revenue || 0).toLocaleString()}
                 </Text>
                 <Text style={[styles.monthLabel, { color: colors.textSecondary }]}>
-                  Revenue
+                  Net online collections
                 </Text>
                 <View style={[
                   styles.growthBadge,
@@ -253,7 +263,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                     styles.growthText,
                     { color: monthStats.revenueGrowth >= 0 ? palette.positive : palette.critical }
                   ]}>
-                    {monthStats.revenueGrowth >= 0 ? '↑' : '↓'} {Math.abs(monthStats.revenueGrowth || 0)}%
+                    {monthStats.revenueGrowth == null ? 'No baseline' : String(monthStats.revenueGrowth) + '%'}
                   </Text>
                 </View>
               </View>
@@ -393,27 +403,12 @@ const AdminDashboardScreen = ({ navigation }) => {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>System Status</Text>
           <Card style={[styles.statusCard, { backgroundColor: colors.surface }]}>
-            <View style={styles.statusRow}>
-              <View style={styles.statusItem}>
-                <View style={[styles.statusDot, { backgroundColor: palette.positive }]} />
-                <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>API Server</Text>
+            {services.map(([label, value]) => (
+              <View key={label} style={styles.statusRow}>
+                <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>{label}</Text>
+                <Text style={[styles.statusValue, { color: ['Online', 'Live', 'Connected'].includes(value) ? palette.positive : colors.textSecondary }]}>{value}</Text>
               </View>
-              <Text style={[styles.statusValue, { color: palette.positive }]}>Online</Text>
-            </View>
-            <View style={styles.statusRow}>
-              <View style={styles.statusItem}>
-                <View style={[styles.statusDot, { backgroundColor: palette.positive }]} />
-                <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>Database</Text>
-              </View>
-              <Text style={[styles.statusValue, { color: palette.positive }]}>Connected</Text>
-            </View>
-            <View style={styles.statusRow}>
-              <View style={styles.statusItem}>
-                <View style={[styles.statusDot, { backgroundColor: palette.positive }]} />
-                <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>Payments</Text>
-              </View>
-              <Text style={[styles.statusValue, { color: palette.positive }]}>Active</Text>
-            </View>
+            ))}
           </Card>
         </View>
       </ScrollView>

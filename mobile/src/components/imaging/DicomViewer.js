@@ -1,7 +1,7 @@
+import ClinicalImage from '../../components/imaging/ClinicalImage';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View,
-  Image,
   StyleSheet,
   Dimensions,
   TouchableOpacity,
@@ -339,7 +339,7 @@ const DicomViewer = ({
         {canDisplay ? (
           <View style={s.panArea} {...panResponder.panHandlers}>
             {!failed && (
-              <Image
+              <ClinicalImage
                 key={retryKey}
                 source={{ uri: activeImageUrl }}
                 style={[

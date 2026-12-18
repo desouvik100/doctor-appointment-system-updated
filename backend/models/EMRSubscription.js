@@ -54,6 +54,12 @@ let emrSubscriptionSchema = new mongoose.Schema({
     maxDoctors: { type: Number, default: 2 },
     maxStaff: { type: Number, default: 3 }
   },
+  changeOrders: [{
+    orderId: String, paymentId: String, requestedBy: String,
+    kind: { type: String, enum: ['renew', 'upgrade'] },
+    amount: Number, currency: String, fromPlan: String, plan: String,
+    duration: String, previousExpiry: Date, appliedAt: Date,
+  }],
   planHistory: [{
     fromPlan: String,
     toPlan: String,
@@ -117,14 +123,14 @@ emrSubscriptionSchema.statics.findExpiring = async function(daysAhead) {
     expiryDate: { $gte: startOfDay, $lte: endOfDay }
   }).populate('clinicId');
 };
-emrSubscriptionSchema.pre('save', function(next) {
+emrSubscriptionSchema.pre('validate', function() {
   if (this.isNew && !this.expiryDate) {
     const months = this.duration === '6_months' ? 6 : 12;
     const expiry = new Date(this.startDate);
     expiry.setMonth(expiry.getMonth() + months);
    this.expiryDate = expiry;
   }
-  next();
+
 });
 emrSubscriptionSchema.set('toJSON', { virtuals: true });
 emrSubscriptionSchema.set('toObject', { virtuals: true });

@@ -5,10 +5,58 @@ const Clinic = require('../models/Clinic');
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const { SUBSCRIPTION_PLANS, calculateExpiryDate } = require('../config/emrConfig');
-function createPaymentOrder(options) {
+const { sameClinic, admin, validId } = require('../middleware/clinicalAccess');
+function gateway() {
+  if (!require('../config/paymentConfig').IS_OPERATIONAL) throw new Error('Subscription payments unavailable');
   const { RAZORPAY_KEY_ID: key_id, RAZORPAY_KEY_SECRET: key_secret } = process.env;
   if (!key_id || !key_secret) throw new Error('Subscription payments are unavailable');
-  return new Razorpay({ key_id, key_secret }).orders.create(options);
+  return new Razorpay({ key_id, key_secret });
+}
+function createPaymentOrder(options) {
+  return gateway().orders.create(options);
+}
+
+async function saveChange(row, order, options, kind, plan, duration, userId) {
+  const result = await EMRSubscription.updateOne(
+    { _id: row._id, plan: row.plan, expiryDate: row.expiryDate, status: row.status },
+    { $push: { changeOrders: {
+      orderId: order.id, requestedBy: String(userId), kind, amount: options.amount,
+      currency: options.currency, fromPlan: row.plan, previousExpiry: row.expiryDate, plan, duration,
+    } } }
+  );
+  if (result.modifiedCount !== 1) throw new Error('Subscription changed. Refresh before paying.');
+}
+
+async function applyChange(row, change, paymentId) {
+  if (change.appliedAt) {
+    if (change.paymentId !== paymentId) throw new Error('Payment requires review');
+    return row;
+  }
+  const now = new Date();
+  const renewal = change.kind === 'renew';
+  const expiry = new Date(change.previousExpiry);
+  if (renewal) {
+    if (expiry < now) expiry.setTime(now.getTime());
+    const day = expiry.getUTCDate();
+    expiry.setUTCDate(1);
+    expiry.setUTCMonth(expiry.getUTCMonth() + (change.duration === '6_months' ? 6 : 12));
+    const end = new Date(expiry);
+    end.setUTCMonth(end.getUTCMonth() + 1, 0);
+    expiry.setUTCDate(Math.min(day, end.getUTCDate()));
+  } else if (expiry <= now) throw new Error('Expired upgrade requires review');
+  const updates = {
+    'changeOrders.$.appliedAt': now, 'changeOrders.$.paymentId': paymentId,
+    status: 'active', plan: change.plan, expiryDate: expiry,
+    duration: change.duration, limits: SUBSCRIPTION_PLANS[change.plan].limits,
+  };
+  if (renewal) updates.remindersSent = { thirtyDays: false, sevenDays: false, oneDay: false, expired: false };
+  return EMRSubscription.findOneAndUpdate({
+    _id: row._id, plan: change.fromPlan, expiryDate: change.previousExpiry,
+    status: renewal ? { $in: ['active', 'expired'] } : 'active',
+    changeOrders: { $elemMatch: { orderId: change.orderId, appliedAt: null } },
+  }, { $set: updates, $push: { planHistory: {
+    fromPlan: change.fromPlan, toPlan: change.plan, changedAt: now, reason: change.kind,
+  } } }, { new: true });
 }
 
 class EMRSubscriptionService {
@@ -45,7 +93,7 @@ class EMRSubscriptionService {
       const orderOptions = {
         amount: pricing.amount * 100, 
         currency: pricing.currency,
-        receipt: `emr_${clinicId}_${Date.now()}`,
+        receipt: 'emr_' + crypto.randomBytes(16).toString('hex'),
        notes: {
          clinicId: clinicId.toString(),
           planId,
@@ -90,63 +138,41 @@ class EMRSubscriptionService {
     }
   }
 
-  static async verifyAndActivate(paymentData) {
-    try {
-      const { 
-        razorpay_order_id, 
-        razorpay_payment_id, 
-        razorpay_signature,
-        subscriptionId 
-      } = paymentData;
-      const subscription = await EMRSubscription.findOne({
-        _id: subscriptionId,
-        'paymentDetails.razorpayOrderId': razorpay_order_id,
-        status: 'pending'
-      });
-      
-      if (!subscription) {
-        throw new Error('Subscription not found or already processed');
-     }
-      const body = razorpay_order_id + '|' + razorpay_payment_id;
-      const expectedSignature = crypto
-        .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-        .update(body)
-        .digest('hex');
-      
-      if (expectedSignature !== razorpay_signature) {
-        subscription.status = 'cancelled';
-        await subscription.save();
-        throw new Error('Payment verification failed');
-     }
-      subscription.status = 'active';
-     subscription.startDate = new Date();
-      subscription.expiryDate = calculateExpiryDate(new Date(), subscription.duration);
-      subscription.paymentDetails.razorpayPaymentId = razorpay_payment_id;
-      subscription.paymentDetails.razorpaySignature = razorpay_signature;
-      subscription.paymentDetails.paidAt = new Date();
-      subscription.paymentDetails.invoiceNumber = `EMR-${Date.now()}`;
-      
-      await subscription.save();
-      await Clinic.findByIdAndUpdate(subscription.clinicId, {
-        emrEnabled: true,
-        emrPlan: subscription.plan,
-        emrExpiryDate: subscription.expiryDate
-      });
-      
-     return {
-        success: true,
-       subscription: {
-          id: subscription._id,
-          plan: subscription.plan,
-          startDate: subscription.startDate,
-          expiryDate: subscription.expiryDate,
-          daysRemaining: subscription.daysRemaining
-        }
-      };
-    } catch (error) {
-      console.error('Error verifying subscription payment:', error);
-      throw error;
+  static async verifyAndActivate(paymentData, requester) {
+    const { subscriptionId, razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = paymentData;
+    if (!validId(subscriptionId) || typeof orderId !== 'string' || typeof paymentId !== 'string' ||
+        typeof signature !== 'string' || !/^[0-9a-f]{64}$/i.test(signature)) throw new Error('Invalid payment details');
+    const match = { _id: subscriptionId, 'paymentDetails.razorpayOrderId': orderId };
+    const row = await EMRSubscription.findOne({ _id: subscriptionId });
+    const change = row?.changeOrders?.find(item => item.orderId === orderId);
+    const storedOrder = change?.orderId || row?.paymentDetails?.razorpayOrderId;
+    if (!row || storedOrder !== orderId || !sameClinic(requester, String(row.clinicId)) ||
+        (!admin(requester) && String(change ? change.requestedBy : row.createdBy) !== requester.id)) {
+      throw new Error('Subscription unavailable');
     }
+    const paise = change ? change.amount : Math.round(row.paymentDetails.amount * 100);
+    if (!Number.isSafeInteger(paise) || paise <= 0) throw new Error('Invalid order amount');
+    const client = gateway();
+    const expected = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .update(storedOrder + '|' + paymentId).digest();
+    if (!crypto.timingSafeEqual(expected, Buffer.from(signature, 'hex'))) throw new Error('Invalid payment signature');
+    const payment = await client.payments.fetch(paymentId);
+    if (payment.id !== paymentId || payment.order_id !== orderId || payment.status !== 'captured' ||
+        payment.currency !== 'INR' || (change || row.paymentDetails).currency !== 'INR' ||
+        payment.amount !== paise) throw new Error('Payment not confirmed');
+    const active = { ...match, status: 'active', 'paymentDetails.razorpayPaymentId': paymentId };
+    const subscription = change ? await applyChange(row, change, paymentId) : await EMRSubscription.findOneAndUpdate(
+      { ...match, status: 'pending', expiryDate: { $gt: new Date() } },
+      { $set: { status: 'active', 'paymentDetails.razorpayPaymentId': paymentId,
+        'paymentDetails.paidAt': new Date(), 'paymentDetails.invoiceNumber': 'EMR-' + subscriptionId } },
+      { new: true }
+    ) || await EMRSubscription.findOne(active);
+    if (!subscription) throw new Error('Subscription cannot be activated');
+    await Clinic.findByIdAndUpdate(subscription.clinicId, {
+      emrEnabled: true, emrPlan: subscription.plan, emrExpiryDate: subscription.expiryDate,
+    });
+    return { success: true, subscription: { id: subscription._id, plan: subscription.plan,
+      startDate: subscription.startDate, expiryDate: subscription.expiryDate, daysRemaining: subscription.daysRemaining } };
   }
 
   static async getActiveSubscription(clinicId) {
@@ -174,7 +200,7 @@ class EMRSubscriptionService {
   }
 
   static async getSubscriptionHistory(clinicId) {
-    return EMRSubscription.find({ clinicId })
+    return EMRSubscription.find({ clinicId }).select('-paymentDetails.razorpaySignature -changeOrders')
       .sort({ createdAt: -1 })
       .limit(10);
   }
@@ -205,7 +231,7 @@ class EMRSubscriptionService {
       const orderOptions = {
         amount: proratedAmount * 100,
         currency: 'INR',
-        receipt: `emr_upgrade_${clinicId}_${Date.now()}`,
+        receipt: 'emr_' + crypto.randomBytes(16).toString('hex'),
         notes: {
           clinicId: clinicId.toString(),
           fromPlan: currentSubscription.plan,
@@ -214,10 +240,12 @@ class EMRSubscriptionService {
         }
       };
       
+      if (!Number.isSafeInteger(orderOptions.amount) || orderOptions.amount <= 0) throw new Error('Invalid amount');
       const order = await createPaymentOrder(orderOptions);
-      
+      await saveChange(currentSubscription, order, orderOptions, 'upgrade', newPlanId, currentSubscription.duration, userId);
       return {
-       orderId: order.id,
+        subscriptionId: currentSubscription._id,
+        orderId: order.id,
         amount: proratedAmount,
         currency: 'INR',
         currentPlan: currentSubscription.plan,
@@ -229,38 +257,6 @@ class EMRSubscriptionService {
       console.error('Error creating upgrade order:', error);
       throw error;
    }
-  }
-
-  static async processUpgrade(clinicId, newPlanId, paymentData) {
-    try {
-      const subscription = await EMRSubscription.getActiveForClinic(clinicId);
-      
-      if (!subscription) {
-       throw new Error('No active subscription found');
-      }
-      subscription.planHistory.push({
-        fromPlan: subscription.plan,
-        toPlan: newPlanId,
-        changedAt: new Date(),
-        reason: 'upgrade'
-      });
-      subscription.plan = newPlanId;
-      subscription.limits = SUBSCRIPTION_PLANS[newPlanId].limits;
-      
-      await subscription.save();
-      await Clinic.findByIdAndUpdate(clinicId, {
-        emrPlan: newPlanId
-      });
-      
-      return {
-        success: true,
-        newPlan: newPlanId,
-        subscription
-      };
-    } catch (error) {
-      console.error('Error processing upgrade:', error);
-      throw error;
-    }
   }
 
   static async renewSubscription(clinicId, duration, userId) {
@@ -275,11 +271,12 @@ class EMRSubscriptionService {
       }
       
       const plan = SUBSCRIPTION_PLANS[currentSubscription.plan];
+      if (!['6_months', '1_year'].includes(duration)) throw new Error('Invalid duration');
       const pricing = plan.pricing[duration];
       const orderOptions = {
         amount: pricing.amount * 100,
         currency: pricing.currency,
-        receipt: `emr_renew_${clinicId}_${Date.now()}`,
+        receipt: 'emr_' + crypto.randomBytes(16).toString('hex'),
         notes: {
           clinicId: clinicId.toString(),
           planId: currentSubscription.plan,
@@ -289,9 +286,11 @@ class EMRSubscriptionService {
         }
       };
       
+      if (!Number.isSafeInteger(orderOptions.amount) || orderOptions.amount <= 0) throw new Error('Invalid amount');
       const order = await createPaymentOrder(orderOptions);
-      
+      await saveChange(currentSubscription, order, orderOptions, 'renew', currentSubscription.plan, duration, userId);
       return {
+        subscriptionId: currentSubscription._id,
         orderId: order.id,
         amount: pricing.amount,
         currency: pricing.currency,

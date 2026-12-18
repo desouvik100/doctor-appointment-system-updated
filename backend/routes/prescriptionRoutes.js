@@ -1,3 +1,4 @@
+const { patientScope, clinicScope, admin, canReadPatient, sameClinic } = require('../middleware/clinicalAccess');
 const express = require('express');
 const router = express.Router();
 // Working on this module - WIP
@@ -5,30 +6,23 @@ const Prescription = require('../models/Prescription');
 const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
 const { emitPrescriptionCreated, emitPrescriptionUpdated } = require('../services/socketManager');
 
-router.post('/', verifyTokenWithRole(['doctor', 'admin', 'receptionist', 'clinic']), async (req, res) => {
+router.post('/', verifyTokenWithRole(['doctor', 'admin']), async (req, res) => {
   try {
-    console.log('📝 Creating prescription, body:', JSON.stringify(req.body, null, 2));
     const transformedBody = { ...req.body };
-    if (!transformedBody.patientId && transformedBody.appointmentId) {
-      try {
-        const Appointment = require('../models/Appointment');
-        const appointment = await Appointment.findById(transformedBody.appointmentId);
-        if (appointment) {
-          transformedBody.patientId = appointment.userId || appointment.patientId;
-          transformedBody.clinicId = transformedBody.clinicId || appointment.clinicId;
-          console.log('📝 Got patientId from appointment:', transformedBody.patientId);
-        }
-      } catch (e) {
-        console.log('📝 Could not fetch appointment:', e.message);
-      }
-    }
-    if (!transformedBody.patientId) {
-      console.log('❌ Missing patientId');
-      return res.status(400).json({ success: false, message: 'Patient ID is required' });
+    if (transformedBody.appointmentId) {
+      const visit = await require('../models/Appointment').findById(transformedBody.appointmentId);
+      if (!visit || (!admin(req.user) && String(visit.doctorId) !== req.user.id) ||
+          (transformedBody.patientId && String(visit.userId) !== transformedBody.patientId)) return res.sendStatus(403);
+      transformedBody.patientId = String(visit.userId);
+      transformedBody.clinicId = String(visit.clinicId);
+      transformedBody.doctorId = visit.doctorId;
     }
-    if (req.user.role === 'doctor') { transformedBody.doctorId = req.user.doctorId || req.user.id; }
+    if (!await canReadPatient(req.user, transformedBody.patientId)) return res.sendStatus(403);
+    if (req.user.role === 'doctor') {
+      transformedBody.doctorId = req.user.id;
+      transformedBody.clinicId = req.user.clinicId;
+    }
     if (!transformedBody.doctorId) {
-      console.log('❌ Missing doctorId');
       return res.status(400).json({ success: false, message: 'Doctor ID is required' });
     }
     if (transformedBody.medicines && Array.isArray(transformedBody.medicines)) {
@@ -55,11 +49,9 @@ router.post('/', verifyTokenWithRole(['doctor', 'admin', 'receptionist', 'clinic
       transformedBody.prescriptionNumber = `RX${year}${month}${day}${random}`;
     }
     
-    console.log('📝 Transformed body:', JSON.stringify(transformedBody, null, 2));
     
     const prescription = new Prescription(transformedBody);
     await prescription.save();
-    console.log('✅ Prescription saved:', prescription._id);
     emitPrescriptionCreated(prescription);
     
     res.status(201).json({ success: true, prescription });
@@ -96,7 +88,7 @@ router.get('/', verifyToken, async (req, res) => {
    res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
-router.get('/patient/:patientId', verifyToken, async (req, res) => {
+router.get('/patient/:patientId', verifyToken, patientScope, async (req, res) => {
   if (req.user.role === 'patient' && String(req.user.id) !== req.params.patientId) return res.sendStatus(403);
   try {
     const prescriptions = await Prescription.find({ patientId: req.params.patientId })
@@ -107,7 +99,7 @@ router.get('/patient/:patientId', verifyToken, async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch prescriptions', error: error.message });
   }
 });
-router.get('/clinic/:clinicId', verifyTokenWithRole(['receptionist', 'clinic', 'admin', 'doctor']), async (req, res) => {
+router.get('/clinic/:clinicId', verifyTokenWithRole(['receptionist', 'clinic', 'admin', 'doctor']), clinicScope, async (req, res) => {
   try {
     const prescriptions = await Prescription.find({ clinicId: req.params.clinicId })
       .populate('doctorId', 'name specialization')
@@ -115,8 +107,6 @@ router.get('/clinic/:clinicId', verifyTokenWithRole(['receptionist', 'clinic', '
       .sort({ createdAt: -1 })
       .limit(100);
      
-    console.log('📋 Fetched prescriptions for clinic:', req.params.clinicId);
-    console.log('📋 First prescription patientId:', prescriptions[0]?.patientId);
     
    res.json({ success: true, prescriptions });
   } catch (error) {
@@ -136,7 +126,20 @@ router.get('/doctor/:doctorId', verifyTokenWithRole(['doctor', 'admin']), async 
    res.status(500).json({ message: 'Failed to fetch prescriptions', error: error.message });
   }
 });
-router.get('/:id', verifyToken, async (req, res) => {
+router.use('/:id', verifyToken, async (req, res, next) => {
+  try {
+    const rx = await Prescription.findById(req.params.id).select('patientId doctorId clinicId').lean();
+    if (!rx) return res.sendStatus(404);
+    const user = req.user;
+    const owner = user.role === 'patient' && String(rx.patientId) === user.id;
+    const author = user.role === 'doctor' && String(rx.doctorId) === user.id;
+    if (!admin(user) && !owner && !author && !sameClinic(user, String(rx.clinicId))) return res.sendStatus(403);
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  } catch (error) { next(error); }
+});
+
+router.get('/:id', async (req, res) => {
   try {
     const prescription = await Prescription.findOne({ _id: req.params.id, ...(req.user.role === 'patient' ? { patientId: req.user.id } : {}) })
       .populate('doctorId', 'name specialization')
@@ -160,7 +163,7 @@ router.post('/:id/send-email', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Prescription not found' });
     }
     
-    const patientEmail = req.body.email || prescription.patientId?.email;
+    const patientEmail = prescription.patientId?.email;
     if (!patientEmail) {
       return res.status(400).json({ success: false, message: 'Patient email not found' });
     }
@@ -192,7 +195,7 @@ router.post('/:id/send-whatsapp', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Prescription not found' });
     }
      
-    const patientPhone = req.body.phone || prescription.patientId?.phone;
+    const patientPhone = prescription.patientId?.phone;
     if (!patientPhone) {
       return res.status(400).json({ success: false, message: 'Patient phone not found' });
     }

@@ -1,3 +1,4 @@
+import ClinicalImage from '../../components/imaging/ClinicalImage';
 
 
 import React, { useState, useEffect } from 'react';
@@ -14,11 +15,6 @@ import {
   Modal,
   Dimensions,
   Alert,
-  Share,
-  Linking,
-  PermissionsAndroid,
-  Platform,
-  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
@@ -47,7 +43,6 @@ const MedicalImagingScreen = ({ navigation })=>{
   const [selectedImage, setSelectedImage] = useState(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
-  const [downloading, setDownloading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadModalVisible, setUploadModalVisible] = useState(false);
   const [uploadType, setUploadType] = useState('X-Ray');
@@ -149,134 +144,13 @@ const MedicalImagingScreen = ({ navigation })=>{
     { id: 'other', label: 'Other', emoji: '📷' },
   ];
 
-  const handleDownload = async () => {
-    if (!selectedImage || !selectedReport) return;
-
-   try {
-      setDownloading(true);
-
-      let imageUrl = resolveImagingImageUrl(selectedImage, { fallbackPatientId: patientId }) || '';
-      if (selectedImage.fileUrl) {
-        const baseUrl = API_BASE_URL.replace(/\/api\/?$/, '');
-        imageUrl = `${baseUrl}${selectedImage.fileUrl}`;
-      } else if (!imageUrl) {
-        imageUrl = `${API_BASE_URL}/imaging/${selectedReport._id}/images/${selectedImage._id || encodeURIComponent(selectedImage.fileName)}`;
-      }
-
-      console.log('Download URL:', imageUrl);
-
-      if (Platform.OS === 'android') {
-
-
-        const androidVersion = Platform.Version;
-
-        if (androidVersion < 33) {
-          const granted = await PermissionsAndroid.request(
-           PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
-            {
-              title: 'Storage Permission Required',
-              message: 'This app needs access to your storage to download medical images.',
-              buttonNeutral: 'Ask Me Later',
-              buttonNegative: 'Cancel',
-              buttonPositive: 'Allow',
-            }
-          );
-
-          if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-            Alert.alert(
-              'Permission Required',
-              'Storage permission is needed to download files. Please enable it in app settings.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Open Settings', onPress: () => Linking.openSettings() }
-              ]
-            );
-            setDownloading(false);
-            return;
-          }
-        }
-      }
-
-      Alert.alert(
-        'Download Medical Image',
-        `File: ${selectedImage.fileName || selectedImage.description}\n\nThis is a DICOM medical imaging file.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-           text: 'Open in Browser',
-            onPress: async () => {
-             try {
-                console.log('Opening URL from download:', imageUrl);
-                await Linking.openURL(imageUrl);
-              } catch (e) {
-                console.error('Open URL error:', e);
-                Alert.alert('Error', 'Could not open the file URL. Please try copying the URL manually.');
-              }
-            }
-          },
-
-          {
-            text: 'Copy URL',
-            onPress: () => {
-
-              Alert.alert(
-               'File URL',
-                imageUrl,
-                [{ text: 'OK' }]
-              );
-            }
-          }
-        ]
-      );
-    } catch (error) {
-      console.error('Download error:', error);
-
-      Alert.alert('Download Failed', 'Unable to download the file. Please try again later.');
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  const handleShare = async () => {
-    if (!selectedImage || !selectedReport) return;
-
-    try {
-
-      const imageUrl =
-        resolveImagingImageUrl(selectedImage, { fallbackPatientId: patientId }) ||
-        selectedImage.url ||
-        '';
-
-      const shareContent = {
-        title: `Medical Image - ${selectedReport.imagingType}`,
-        message: `Medical Imaging Report\n\n` +
-          `Type: ${selectedReport.imagingType} - ${selectedReport.bodyPart}\n` +
-
-          `Report #: ${selectedReport.reportNumber}\n` +
-         `Date: ${formatDate(selectedReport.procedureDate)}\n` +
-          `File: ${selectedImage.fileName || selectedImage.description}\n` +
-          (imageUrl ? `\nDownload: ${imageUrl}` : '') +
-          `\n\nNote: DICOM files require specialized medical imaging software to view.`,
-      };
-
-     const result = await Share.share(shareContent);
-
-      if (result.action === Share.sharedAction) {
-
-        console.log('Shared successfully');
-      }
-    } catch (error) {
-      console.error('Share error:', error);
-     Alert.alert('Share Failed', 'Unable to share the file. Please try again.');
-    }
-  };
-
   useEffect(() => {
     if (patientId) {
       fetchReports();
     } else {
 
-      setReports(getDemoReports());
+      setReports([]);
+      setLoadError('Sign in to view your scans.');
       setLoading(false);
     }
   }, [patientId]);
@@ -328,97 +202,6 @@ const MedicalImagingScreen = ({ navigation })=>{
       ]
     );
   };
-
-  const getDemoReports = () => [
-    {
-      _id: '1',
-      reportNumber: 'IMG-2024-001',
-      imagingType: 'X-Ray',
-      bodyPart: 'Chest',
-      status: 'verified',
-      createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-      procedureDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-      orderedByName: 'Dr. Sarah Wilson',
-      reportedByName: 'Dr. Michael Chen',
-      findings: 'Normal chest X-ray. No acute cardiopulmonary abnormality.',
-      impression: 'Normal study',
-      images: [
-        {
-          fileName: 'chest_pa.jpg',
-          thumbnailUrl: 'https://prod-images-static.radiopaedia.org/images/53448/b2e0e9e9e9e9e9e9e9e9e9e9e9e9e9_gallery.jpeg',
-          description: 'PA View',
-        },
-        {
-          fileName: 'chest_lateral.jpg',
-          thumbnailUrl: 'https://prod-images-static.radiopaedia.org/images/53449/b2e0e9e9e9e9e9e9e9e9e9e9e9e9e9_gallery.jpeg',
-          description: 'Lateral View',
-        },
-      ],
-    },
-    {
-      _id: '2',
-      reportNumber: 'IMG-2024-002',
-      imagingType: 'MRI',
-      bodyPart: 'Brain',
-      status: 'reported',
-      createdAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-      procedureDate: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-      orderedByName: 'Dr. James Lee',
-      reportedByName: 'Dr. Emily Brown',
-      findings: 'No evidence of acute intracranial abnormality. Normal brain parenchyma.',
-      impression: 'Normal MRI brain',
-     images: [
-        {
-          fileName: 'brain_t1.jpg',
-          thumbnailUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/56/Human_brain_NIH.jpg',
-          description: 'T1 Weighted',
-        },
-        {
-          fileName: 'brain_t2.jpg',
-          thumbnailUrl: 'https://upload.wikimedia.org/wikipedia/commons/0/0a/MRI_brain_sagittal_section.jpg',
-          description: 'T2 Weighted',
-        },
-      ],
-    },
-    {
-      _id: '3',
-      reportNumber: 'IMG-2024-003',
-      imagingType: 'CT',
-      bodyPart: 'Abdomen',
-      status: 'pending_report',
-      createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      procedureDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      orderedByName: 'Dr. Sarah Wilson',
-      findings: null,
-      impression: null,
-      images: [],
-    },
-    {
-     _id: '4',
-      reportNumber: 'IMG-2024-004',
-      imagingType: 'Ultrasound',
-      bodyPart: 'Abdomen',
-     status: 'verified',
-      createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      procedureDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      orderedByName: 'Dr. Michael Chen',
-      reportedByName: 'Dr. Lisa Wang',
-      findings: 'Liver, gallbladder, pancreas, spleen, and kidneys appear normal. No free fluid.',
-      impression: 'Normal abdominal ultrasound',
-      images: [
-        {
-          fileName: 'liver.jpg',
-          thumbnailUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a4/Ultrasound_of_human_liver.jpg',
-          description: 'Liver',
-        },
-        {
-          fileName: 'kidney.jpg',
-          thumbnailUrl: 'https://upload.wikimedia.org/wikipedia/commons/b/b5/Ultrasound_Scan_ND_0125143756_1441570.png',
-          description: 'Right Kidney',
-        },
-      ],
-   },
-  ];
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -547,7 +330,7 @@ const MedicalImagingScreen = ({ navigation })=>{
               <Text style={[styles.backEmoji, { color: colors.textPrimary }]}>←</Text>
             </TouchableOpacity>
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Report Details</Text>
-            {!selectedReport.isDicomStudy && !selectedReport.isLocked && (
+            {!selectedReport.clinicId && !selectedReport.isDicomStudy && !selectedReport.isLocked && (
               <TouchableOpacity
                 onPress={() => handleDeleteReport(selectedReport)}
                 style={[styles.backButton, { backgroundColor: `${colors.error || '#EF4444'}20` }]}
@@ -633,7 +416,7 @@ const MedicalImagingScreen = ({ navigation })=>{
                         }}
                       >
                         {imageUrl ? (
-                          <Image
+                          <ClinicalImage
                             source={{ uri: imageUrl }}
                            style={[styles.imageThumbnail, { backgroundColor: colors.surfaceLight }]}
                             resizeMode="cover"
@@ -712,24 +495,10 @@ const MedicalImagingScreen = ({ navigation })=>{
               setImageViewerVisible(false);
               setSelectedImage(null);
             }}
-            onDelete={!selectedReport.isDicomStudy && !selectedReport.isLocked ? () => handleDeleteReport(selectedReport) : undefined}
+            onDelete={!selectedReport.clinicId && !selectedReport.isDicomStudy && !selectedReport.isLocked ? () => handleDeleteReport(selectedReport) : undefined}
             showToolbar={true}
             showMetadata={true}
           />
-          <View style={styles.imageViewerFooter}>
-            <TouchableOpacity
-              style={[styles.imageViewerButton, { backgroundColor: colors.primary }, downloading && styles.imageViewerButtonDisabled]}
-              onPress={handleDownload}
-              disabled={downloading}
-            >
-              <Text style={[styles.imageViewerButtonText, { color: colors.textInverse }]}>
-                {downloading ? '⏳ Downloading...' : '📥 Download'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.imageViewerButtonSecondary} onPress={handleShare}>
-              <Text style={styles.imageViewerButtonSecondaryText}>📤 Share</Text>
-            </TouchableOpacity>
-          </View>
         </View>
       </Modal>
     );
@@ -807,7 +576,7 @@ const MedicalImagingScreen = ({ navigation })=>{
       {filteredReports.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>🩻</Text>
-          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Imaging Reports</Text>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{loadError ? 'Scans unavailable' : 'No imaging reports'}</Text>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
             {loadError || (filterType === 'all'
               ? "No saved DICOM scans yet. Upload .dcm files to share them directly with your doctor."
@@ -824,10 +593,10 @@ const MedicalImagingScreen = ({ navigation })=>{
           </TouchableOpacity>
           <TouchableOpacity
             style={{ marginTop: 14, paddingVertical: 8, paddingHorizontal: 14 }}
-            onPress={() => setReports(getDemoReports())}
+            onPress={onRefresh} disabled={!patientId}
           >
             <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
-              Preview Sample Studies
+              Refresh studies
             </Text>
           </TouchableOpacity>
         </View>

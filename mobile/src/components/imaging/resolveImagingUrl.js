@@ -28,6 +28,7 @@ export const extractImagingSegments = (rawUrl = '', fallbackPatientId = '') => {
 
 export const isDicomSource = (img = {}, resolvedUrl = '') => {
   const candidate = String(img?.fileName || img?.fileUrl || resolvedUrl || '').split('?')[0];
+  if (/\.(png|jpe?g)$/i.test(candidate)) return false;
   return (
     DICOM_EXT_RE.test(candidate) ||
     String(img?.fileType || '').toUpperCase() === 'DICOM' ||
@@ -47,7 +48,7 @@ export const resolveImagingImageUrl = (
   if (!raw) return null;
 
   const isRawDicomPath = DICOM_EXT_RE.test(String(raw).split('?')[0]) && !String(raw).includes('/imaging/render/');
-  if (isRawDicomPath) {
+  if (isRawDicomPath || raw.includes('/uploads/imaging/')) {
     const segs = extractImagingSegments(img.fileUrl || raw, fallbackPatientId);
     if (segs) {
       raw = `${API_URL}/imaging/render/${encodeURIComponent(segs.patientSeg)}/${encodeURIComponent(segs.fileSeg)}`;

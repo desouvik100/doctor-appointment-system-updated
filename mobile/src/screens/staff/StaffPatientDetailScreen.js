@@ -9,6 +9,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  Linking,
 
   TouchableOpacity,
   RefreshControl,
@@ -18,7 +19,7 @@ import {
 } from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
-import staffApi from '../../services/api/staffDashboardApi';
+import apiClient from '../../services/api/apiClient';
 
 const StaffPatientDetailScreen = ({ navigation, route })=>{
   const { patientId } = route.params;
@@ -26,14 +27,16 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [visits, setVisits] = useState([]);
   const [activeTab, setActiveTab] = useState('info');
 
   const fetchPatient = useCallback(async () => {
     try {
-      const data = await staffApi.getPatientDetails(patientId);
-      setPatient(data?.user || data);
+      const { data } = await apiClient.get('/emr/mobile/chart/' + encodeURIComponent(patientId));
+      setPatient(data.user);
+      setVisits(data.visits || []);
     } catch (error) {
-    // Temporary workaround until backend is fixed
+      setPatient(null);
       console.log('Error fetching patient:', error.message);
       Alert.alert('Error', 'Failed to load patient details');
     } finally {
@@ -82,7 +85,6 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
   const tabs = [
     {  key: 'info', label: 'Info' },
     {  key: 'visits', label: 'Visits' },
-    { key: 'notes', label: 'Notes' },
   ];
 
   return (
@@ -131,7 +133,9 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
             <Text style={styles.actionBtnIcon}>📅</Text>
             <Text style={styles.actionBtnText}>Book Appointment</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: palette.positive }]}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: patient.phone ? palette.positive : colors.textMuted }]}
+            disabled={!patient.phone} accessibilityRole="button"
+            onPress={() => Linking.openURL('tel:' + patient.phone.replace(/[^+0-9]/g, '')).catch(() => Alert.alert('Dialer unavailable'))}>
             <Text style={styles.actionBtnIcon}>📞</Text>
             <Text style={styles.actionBtnText}>Call</Text>
           </TouchableOpacity>
@@ -153,24 +157,19 @@ const StaffPatientDetailScreen = ({ navigation, route })=>{
           <View style={[styles.infoCard, {  backgroundColor: colors.surface }]}>
             <InfoRow label="Phone" value={patient.phone || 'Not provided'} colors={colors} />
             <InfoRow label="Email" value={patient.email || 'Not provided'} colors={colors} />
-            <InfoRow label="Address" value={patient.address || 'Not provided'} colors={colors} />
-            <InfoRow label="Emergency Contact" value={patient.emergencyContact || 'Not provided'} colors={colors} />
-           <InfoRow label="Allergies" value={patient.allergies?.join(', ') || 'None recorded'} colors={colors} />
+            <InfoRow label="Address" value={[patient.address?.street, patient.address?.city, patient.address?.state, patient.address?.pincode].filter(Boolean).join(', ') || 'Not provided'} colors={colors} />
+            <InfoRow label="Emergency Contact" value={[patient.emergencyContact?.name, patient.emergencyContact?.phone].filter(Boolean).join(' · ') || 'Not provided'} colors={colors} />
             <InfoRow label="Registered" value={patient.createdAt ? new Date(patient.createdAt).toLocaleDateString() : 'N/A'} colors={colors} isLast />
           </View>
         )}
 
         {activeTab === 'visits' && (
-          <View style={[styles.emptyTab, {  backgroundColor: colors.surface }]}>
-            <Text style={styles.emptyTabIcon}>📋</Text>
-            <Text style={[styles.emptyTabText, {  color: colors.textSecondary }]}>Visit history will appear here</Text>
-          </View>
-        )}
-
-        {activeTab === 'notes' && (
-         <View style={[styles.emptyTab, {  backgroundColor: colors.surface }]}>
-            <Text style={styles.emptyTabIcon}>📝</Text>
-            <Text style={[styles.emptyTabText, {  color: colors.textSecondary }]}>Staff notes will appear here</Text>
+          <View style={[styles.infoCard, { backgroundColor: colors.surface }]}>
+            {!visits.length && <Text style={{ color: colors.textSecondary }}>No clinic visits or appointments</Text>}
+            {visits.map(visit => (
+              <InfoRow key={visit._id} colors={colors} label={new Date(visit.date).toLocaleDateString()}
+                value={[visit.type, visit.time, visit.status].filter(Boolean).join(' · ').replace(/_/g, ' ')} />
+            ))}
           </View>
         )}
       </ScrollView>

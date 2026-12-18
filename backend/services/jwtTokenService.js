@@ -43,7 +43,7 @@ async function accountClaims(session) {
   const role = claims.doctorId ? 'doctor' : account?.role;
   if (!account || account.isActive === false || role !== claims.role ||
       (account.forceLogoutAt && account.forceLogoutAt >= authenticatedAt) ||
-      (['doctor', 'clinic', 'receptionist'].includes(role) &&
+      (['doctor', 'clinic', 'receptionist', 'clinic_staff', 'staff'].includes(role) &&
        ['pending', 'rejected'].includes(account.approvalStatus))) {
     throw new jwt.JsonWebTokenError('Account or session is unavailable');
   }

@@ -57,19 +57,20 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
       Alert.alert('Error', 'Phone number is required');
       return false;
     }
-    if (formData.phone.length < 10) {
-      Alert.alert('Error', 'Please enter a valid phone number');
+    if (!/^\d{10}$/.test(formData.phone.trim())) {
+      Alert.alert('Error', 'Enter a 10-digit phone number');
       return false;
     }
    return true;
   };
 
   const handleRegister = async () => {
-    if (!validateForm()) return;
+    if (loading || !validateForm()) return;
 
     setLoading(true);
     try {
-      const clinicId = typeof user?.clinicId === 'object' ? user.clinicId._id : user?.clinicId;
+      const clinicId = user?.clinicId?._id || user?.clinicId?.id || user?.clinicId;
+      if (!clinicId) throw new Error('A clinic assignment is required');
 
       const patientData = {
         name: formData.name.trim(),
@@ -77,34 +78,25 @@ const StaffRegisterPatientScreen = ({ navigation }) => {
         email: formData.email.trim() || undefined,
         dateOfBirth: formData.dateOfBirth || undefined,
         gender: formData.gender || undefined,
-        bloodType: formData.bloodType || undefined,
-        address: formData.address.trim() || undefined,
-        emergencyContact: formData.emergencyContact.trim() || undefined,
-        allergies: formData.allergies.trim() || undefined,
-        clinicId: clinicId,
-        registeredBy: user?.id || user?._id,
-        role: 'patient',
+        bloodGroup: formData.bloodType || undefined,
+        address: { street: formData.address.trim() },
+        emergencyContact: { phone: formData.emergencyContact.trim() },
+        allergies: formData.allergies.split(',').map(v => v.trim()).filter(Boolean),
+        clinicId,
       };
-
-      let response;
-      try {
-        response = await apiClient.post('/emr/patients/register', patientData);
-      } catch (emrError) {
-
-        response = await apiClient.post('/users/register-patient', patientData);
-      }
+      const response = await apiClient.post('/emr/patients/register', patientData);
 
       if (response.data.success || response.data.patient || response.data.user) {
         Alert.alert(
          'Success',
-         `Patient ${formData.name} registered successfully!`,
+         response.data.message || 'Patient registration complete.',
           [{ text: 'OK', onPress: () => navigation.goBack() }]
         );
       } else {
        throw new Error(response.data.message || 'Registration failed');
       }
     } catch (e) {
-      console.error('Patient registration error:', e);
+
       Alert.alert('Error', e.response?.data?.message || e.message || 'Failed to register patient');
     } finally {
       setLoading(false);

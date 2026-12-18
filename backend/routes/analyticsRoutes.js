@@ -4,11 +4,21 @@ const router = express.Router();
 const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
-const Payment = require('../models/Payment');
+const Payment = require('../models/PaymentTransaction');
 const Clinic = require('../models/Clinic');
 const Review = require('../models/Review');
-const { verifyToken, verifyTokenWithRole } = require('../middleware/auth');
-router.get('/revenue', verifyTokenWithRole(['admin']), async (req, res) => {
+const { verifyTokenWithRole } = require('../middleware/auth');
+router.use(verifyTokenWithRole(['admin', 'superadmin']));
+const settled = {
+  purpose: { $in: ['appointment', 'lab'] },
+  channel: { $in: ['native_sdk', 'webview', 'payment_link'] },
+  status: { $in: ['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUND_PENDING', 'REFUNDED'] },
+};
+const netRupees = { $cond: [{ $eq: ['$status', 'REFUNDED'] }, 0, { $divide: [
+  { $max: [0, { $subtract: ['$amountInPaise', { $ifNull: ['$refundedAmountInPaise', 0] }] }] }, 100,
+] }] };
+
+router.get('/revenue', async (req, res) => {
   try {
     const { period = 'month' } = req.query;
 
@@ -29,21 +39,22 @@ router.get('/revenue', verifyTokenWithRole(['admin']), async (req, res) => {
 
    const [totalRevenue, revenueByDay, topDoctors] = await Promise.all([
      Payment.aggregate([
-        { $match: { status: { $in: ['completed', 'success'] }, createdAt: { $gte: startDate } } },
-        { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
+        { $match: { ...settled, capturedAt: { $gte: startDate } } },
+        { $group: { _id: null, total: { $sum: netRupees }, count: { $sum: 1 } } }
       ]),
       Payment.aggregate([
-        { $match: { status: { $in: ['completed', 'success'] }, createdAt: { $gte: startDate } } },
+        { $match: { ...settled, capturedAt: { $gte: startDate } } },
         { $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-          revenue: { $sum: '$amount' },
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$capturedAt' } },
+          revenue: { $sum: netRupees },
           count: { $sum: 1 }
         }},
         { $sort: { _id: 1 } }
       ]),
       Payment.aggregate([
-        { $match: { status: { $in: ['completed', 'success'] }, createdAt: { $gte: startDate } } },
-        { $group: { _id: '$doctorId', revenue: { $sum: '$amount' }, count: { $sum: 1 } } },
+        { $match: { ...settled, capturedAt: { $gte: startDate } } },
+        { $match: { doctorId: { $ne: null } } },
+        { $group: { _id: '$doctorId', revenue: { $sum: netRupees }, count: { $sum: 1 } } },
         { $sort: { revenue: -1 } },
         { $limit: 5 },
         { $lookup: { from: 'doctors', localField: '_id', foreignField: '_id', as: 'doctor' } },
@@ -95,23 +106,23 @@ router.get('/overview', async (req, res) => {
       Appointment.countDocuments({ status: 'completed' })
     ]);
     const revenueThisMonth = await Payment.aggregate([
-      { $match: { status: { $in: ['completed', 'success'] }, createdAt: { $gte: thisMonth } } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
+      { $match: { ...settled, capturedAt: { $gte: thisMonth } } },
+      { $group: { _id: null, total: { $sum: netRupees } } }
     ]);
 
     const revenueLastMonth = await Payment.aggregate([
-      { $match: { status: { $in: ['completed', 'success'] }, createdAt: { $gte: lastMonth, $lt: thisMonth } } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
+      { $match: { ...settled, capturedAt: { $gte: lastMonth, $lt: thisMonth } } },
+      { $group: { _id: null, total: { $sum: netRupees } } }
     ]);
     const appointmentGrowth = lastMonthAppointments > 0 
       ? ((thisMonthAppointments - lastMonthAppointments) / lastMonthAppointments * 100).toFixed(1)
-      : 100;
+      : null;
 
     const currentRevenue = revenueThisMonth[0]?.total || 0;
     const previousRevenue = revenueLastMonth[0]?.total || 0;
     const revenueGrowth = previousRevenue > 0 
       ? ((currentRevenue - previousRevenue) / previousRevenue * 100).toFixed(1)
-      : 100;
+      : null;
 
     res.json({
       overview: {
@@ -126,8 +137,8 @@ router.get('/overview', async (req, res) => {
       thisMonth: {
         appointments: thisMonthAppointments,
         revenue: currentRevenue,
-        appointmentGrowth: parseFloat(appointmentGrowth),
-        revenueGrowth: parseFloat(revenueGrowth)
+        appointmentGrowth: appointmentGrowth === null ? null : Number(appointmentGrowth),
+        revenueGrowth: revenueGrowth === null ? null : Number(revenueGrowth)
       },
       lastMonth: {
         appointments: lastMonthAppointments,
@@ -175,11 +186,11 @@ router.get('/revenue-trends', async (req, res) => {
     startDate.setHours(0, 0, 0, 0);
 
     const trends = await Payment.aggregate([
-      { $match: { status: { $in: ['completed', 'success'] }, createdAt: { $gte: startDate } } },
+      { $match: { ...settled, capturedAt: { $gte: startDate } } },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-          total: { $sum: '$amount' },
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$capturedAt' } },
+          total: { $sum: netRupees },
           count: { $sum: 1 }
         }
       },
@@ -406,17 +417,17 @@ router.get('/export', async (req, res) => {
         break;
 
       case 'revenue':
-        data = await Payment.find({
-          createdAt: { $gte: start, $lte: end },
-          status: { $in: ['completed', 'success'] }
-        }).lean();
+        data = await Payment.aggregate([
+          { $match: { ...settled, capturedAt: { $gte: start, $lte: end } } },
+          { $project: { createdAt: '$capturedAt', status: 1, amount: netRupees, purpose: 1 } },
+        ]);
         break;
 
       case 'patients':
         data = await User.find({
           role: 'patient',
           createdAt: { $gte: start, $lte: end }
-        }).select('-password').lean();
+        }).select('name createdAt').lean();
         break;
 
       default:

@@ -272,13 +272,13 @@ router.get('/patients/:clinicId', verifyToken, verifyClinicAccess('clinicId'), a
     const { clinicId } = req.params;
     const { assignedDoctorId } = req.query; 
 
-    const query = { clinicId };
+    const query = { clinicId, status: { $in: ['confirmed', 'in_progress', 'completed'] } };
     if (assignedDoctorId) {
       query.doctorId = assignedDoctorId;
     }
 
     const appointments = await Appointment.find(query)
-     .populate('userId', 'name email phone medicalHistory')
+     .populate('userId', 'name email phone')
       .sort({ date: -1 });
 
     const patientMap = new Map();
@@ -292,7 +292,6 @@ router.get('/patients/:clinicId', verifyToken, verifyClinicAccess('clinicId'), a
             name: apt.userId.name,
             email: apt.userId.email,
             phone: apt.userId.phone,
-            medicalHistory: apt.userId.medicalHistory,
            appointmentCount: 1,
             lastVisit: apt.date
           });

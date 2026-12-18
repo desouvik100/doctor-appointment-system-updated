@@ -357,24 +357,10 @@ export const deleteCoupon = async (couponId) => {
 
 
 export const getPendingApprovalsCount = async () => {
-  try {
-    const [doctors, staff, clinics] = await Promise.all([
-      getPendingDoctors().catch(() => []),
-      getPendingStaff().catch(() => []),
-     getPendingClinics().catch(() => []),
-    ]);
-    
-    return { 
-      doctors: Array.isArray(doctors) ? doctors.length : 0,
-      staff: Array.isArray(staff) ? staff.length : 0,
-     clinics: Array.isArray(clinics) ? clinics.length : 0,
-      total: (Array.isArray(doctors) ? doctors.length : 0) + 
-             (Array.isArray(staff) ? staff.length : 0) + 
-            (Array.isArray(clinics) ? clinics.length : 0)
-    };
-  } catch (error) {
-    return {  doctors: 0, staff: 0, clinics: 0, total: 0 };
-  }
+  const groups = await Promise.all([getPendingDoctors(), getPendingStaff(), getPendingClinics()]);
+  if (!groups.every(Array.isArray)) throw new Error('Approval counts unavailable');
+  const [doctors, staff, clinics] = groups.map(group => group.length);
+  return { doctors, staff, clinics, total: doctors + staff + clinics };
 };
 
 export default {

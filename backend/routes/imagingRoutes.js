@@ -25,17 +25,17 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + '-' + file.originalname);
+    cb(null, uniqueSuffix + path.extname(file.originalname).toLowerCase());
   }
 });
 
 const fileFilter = (req, file, cb)=>{
-  const allowedTypes = ['.dcm', '.dicom', '.jpg', '.jpeg', '.png'];
+  const allowedTypes = ['.dcm', '.dicom', '.dic', '.jpg', '.jpeg', '.png'];
   const ext = path.extname(file.originalname).toLowerCase();
   if (allowedTypes.includes(ext) || !file.originalname.includes('.')) {
     cb(null, true);
   } else {
-    cb(null, true); 
+    cb(new Error('Unsupported image type'));
   }
 };
 
@@ -102,16 +102,14 @@ const normalizeImagingImage = (img, fallbackPatientId) => {
     || extractUploadSegments(obj.renderUrl || '', fallbackPatientId)
     || (fallbackPatientId && obj.fileName ? { patientSeg: String(fallbackPatientId), fileSeg: obj.fileName } : null);
 
-  const dicomFlag = isDicomFileName(obj.fileName || rawUrl, obj.fileType);
-  if (dicomFlag && segs?.fileSeg) {
-    const renderUrl = obj.renderUrl || buildRenderUrl(segs.patientSeg, segs.fileSeg);
-    const thumbIsRaster = obj.thumbnailUrl && !isDicomFileName(obj.thumbnailUrl, '');
+  if (segs?.fileSeg) {
+    const renderUrl = buildRenderUrl(segs.patientSeg, segs.fileSeg);
     return {
       ...obj,
       fileUrl: rawUrl || `/uploads/imaging/${segs.patientSeg}/${segs.fileSeg}`,
       imageUrl: renderUrl,
       renderUrl,
-      thumbnailUrl: thumbIsRaster ? obj.thumbnailUrl : renderUrl
+      thumbnailUrl: renderUrl
     };
   }
 
@@ -141,12 +139,13 @@ const buildPatientImagingQuery = (patientId) => {
   };
 };
 
-const canAccessPatientImaging = (user, patientId) => {
-  if (!user) return false;
-  if (['admin', 'doctor', 'clinic', 'receptionist', 'staff'].includes(user.role)) return true;
-  const uid = String(user.id || user.userId || user._id || '');
-  return Boolean(uid) && uid === String(patientId);
-};
+const { validId, admin, canReadPatient, sameClinic, clinicScope, patientScope } = require('../middleware/clinicalAccess');
+const canAccessPatientImaging = (user, id) =>
+  (admin(user) || ['doctor', 'patient', 'clinic'].includes(user.role)) && canReadPatient(user, String(id || ''));
+async function allowedReport(user, report) {
+  if (!admin(user) && user.role !== 'patient' && report.clinicId && !sameClinic(user, String(report.clinicId))) return false;
+  return canAccessPatientImaging(user, report.patientId || report.patientIdString);
+}
 
 const mapModalityToImagingType = (modality, explicitType) => {
   if (explicitType && explicitType !== 'other') return explicitType;
@@ -165,32 +164,40 @@ const mapModalityToImagingType = (modality, explicitType) => {
   return map[String(modality || '').toUpperCase()] || explicitType || 'DICOM Upload';
 };
 
+const clinicFilter = user => admin(user) || user.role === 'patient'
+  ? {} : { clinicId: { $in: [user.clinicId, null] } };
+
+async function scopedFile(req, res, next) {
+  try {
+    const { patientId, filename } = req.params;
+    if (!admin(req.user) && !['doctor', 'patient', 'clinic'].includes(req.user.role)) return res.sendStatus(403);
+    const { query } = buildPatientImagingQuery(patientId);
+    const scope = clinicFilter(req.user);
+    const [reports, studies] = await Promise.all([
+      ImagingReport.find({ ...query, ...scope }).select('images.fileUrl images.imageUrl images.renderUrl').lean(),
+      DicomStudy.find({ patientId, ...scope }).select('series.images.imageUrl').lean(),
+    ]);
+    const matches = img => {
+      const parts = extractUploadSegments(img.fileUrl || img.imageUrl || img.renderUrl, patientId);
+      return parts?.patientSeg === patientId && parts.fileSeg === filename;
+    };
+    const found = reports.some(report => report.images?.some(matches)) ||
+      studies.some(study => study.series?.some(series => series.images?.some(matches)));
+    if (!found) return res.sendStatus(404);
+    next();
+  } catch (error) { next(error); }
+}
+
 const resolveStoredImagingFile = (patientId, filename) => {
-  const safePatientId = path.basename(String(patientId || ''));
-  const safeFilename = path.basename(String(filename || ''));
-  const candidates = [
-    path.join(uploadDir, safePatientId, safeFilename),
-    path.join(uploadDir, 'temp', safeFilename)
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return { filePath: candidate, safeFilename };
-    }
-  }
-  if (fs.existsSync(uploadDir)) {
-    const entries = fs.readdirSync(uploadDir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const alt = path.join(uploadDir, entry.name, safeFilename);
-      if (fs.existsSync(alt)) {
-        return { filePath: alt, safeFilename };
-      }
-    }
-  }
-  return null;
+  if (!validId(String(patientId)) || !filename || /[\\/\x00-\x1f]/.test(filename) || filename.startsWith('.')) return null;
+  const directory = path.join(uploadDir, String(patientId));
+  const filePath = path.join(directory, filename);
+  if (!fs.lstatSync(directory, { throwIfNoEntry: false })?.isDirectory() ||
+      !fs.lstatSync(filePath, { throwIfNoEntry: false })?.isFile()) return null;
+  return { filePath, safeFilename: filename };
 };
 
-router.get('/render/:patientId/:filename', async (req, res) => {
+router.get('/render/:patientId/:filename', verifyToken, patientScope, scopedFile, async (req, res) => {
   try {
     const { patientId, filename } = req.params;
     const { invert, wc, ww, preset } = req.query;
@@ -222,7 +229,7 @@ router.get('/render/:patientId/:filename', async (req, res) => {
         if (result.windowWidth !== undefined) {
           res.set('X-Dicom-Window-Width', String(Math.round(result.windowWidth)));
         }
-        res.set('Cache-Control', (isInverted || wc || ww || preset) ? 'no-cache' : 'public, max-age=86400');
+        res.set('Cache-Control', 'private, no-store');
         return res.send(result.imageBuffer);
       }
       return res.status(500).json({
@@ -231,6 +238,7 @@ router.get('/render/:patientId/:filename', async (req, res) => {
         error: result.error
       });
     }
+    if (!['.jpg', '.jpeg', '.png'].includes(ext)) return res.sendStatus(415);
     return res.sendFile(filePath);
   } catch (error) {
     console.log('Error rendering image:', error);
@@ -238,10 +246,10 @@ router.get('/render/:patientId/:filename', async (req, res) => {
   }
 });
 
-router.get('/metadata/:patientId/:filename', verifyToken, async (req, res) => {
+router.get('/metadata/:patientId/:filename', verifyToken, patientScope, scopedFile, async (req, res) => {
   try {
     const { patientId, filename } = req.params;
-    if (!canAccessPatientImaging(req.user, patientId)) {
+    if (!await canAccessPatientImaging(req.user, patientId)) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
     const resolved = resolveStoredImagingFile(patientId, filename);
@@ -275,6 +283,7 @@ router.post('/order', verifyTokenWithRole(['admin', 'doctor', 'clinic']), async 
       admissionId, appointmentId, clinicId, cost
     } = req.body;
 
+    if (!await canReadPatient(req.user, patientId) || (clinicId && !sameClinic(req.user, clinicId))) return res.sendStatus(403);
     const report = new ImagingReport({
       patientId,
       patientName,
@@ -309,7 +318,7 @@ router.post('/order', verifyTokenWithRole(['admin', 'doctor', 'clinic']), async 
     res.status(500).json({ success: false, message: error.message });
   }
 });
-router.get('/clinic/:clinicId', verifyToken, async (req, res) => {
+router.get('/clinic/:clinicId', verifyTokenWithRole(['clinic', 'admin', 'doctor']), clinicScope, async (req, res) => {
   try {
     const { clinicId } = req.params;
     const { status, imagingType, patientId, page = 1, limit = 50 } = req.query;
@@ -397,18 +406,18 @@ const mapDicomStudyToReport = (study) => {
 router.get('/patient/:patientId', verifyToken, async (req, res) => {
   try {
     const { patientId } = req.params;
-    if (!canAccessPatientImaging(req.user, patientId)) {
+    if (!await canAccessPatientImaging(req.user, patientId)) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
 
     const { isValidObjectId, query } = buildPatientImagingQuery(patientId);
     const [rawReports, rawDicomStudies] = await Promise.all([
-      ImagingReport.find(query)
+      ImagingReport.find({ ...query, ...clinicFilter(req.user) })
         .sort({ createdAt: -1 })
         .populate('orderedBy', 'name')
         .populate('reportedBy', 'name'),
       isValidObjectId
-        ? DicomStudy.find({ patientId }).sort({ studyDate: -1 }).lean()
+        ? DicomStudy.find({ patientId, ...clinicFilter(req.user) }).sort({ studyDate: -1 }).lean()
         : Promise.resolve([])
     ]);
 
@@ -437,18 +446,18 @@ router.get('/patient/:patientId', verifyToken, async (req, res) => {
 router.get('/patients/:patientId/studies', verifyToken, async (req, res) => {
   try {
     const { patientId } = req.params;
-    if (!canAccessPatientImaging(req.user, patientId)) {
+    if (!await canAccessPatientImaging(req.user, patientId)) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
 
     const { isValidObjectId, query } = buildPatientImagingQuery(patientId);
     const [reports, dicomStudies] = await Promise.all([
-      ImagingReport.find(query)
+      ImagingReport.find({ ...query, ...clinicFilter(req.user) })
         .sort({ createdAt: -1 })
         .populate('orderedBy', 'name')
         .populate('reportedBy', 'name'),
       isValidObjectId
-        ? DicomStudy.find({ patientId }).sort({ studyDate: -1 }).lean()
+        ? DicomStudy.find({ patientId, ...clinicFilter(req.user) }).sort({ studyDate: -1 }).lean()
         : Promise.resolve([])
     ]);
 
@@ -510,13 +519,14 @@ router.get('/patients/:patientId/studies', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/reports', verifyToken, async (req, res) => {
+router.post('/reports', verifyTokenWithRole(['admin', 'doctor']), async (req, res) => {
   try {
     const { studyId, findings, impression, recommendations } = req.body;
 
     const report = await ImagingReport.findById(studyId);
     if (report) {
-      if (report.isLocked) {
+      if (!await allowedReport(req.user, report)) return res.sendStatus(403);
+      if (report.isLocked || ['verified', 'delivered'].includes(report.status)) {
         return res.status(403).json({ success: false, message: 'Report is locked' });
       }
       report.findings = findings;
@@ -537,6 +547,7 @@ router.post('/reports', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Report not found' });
     }
 
+    if (!await allowedReport(req.user, dicomStudy)) return res.sendStatus(403);
     dicomStudy.reports.push({
       reportId: 'RPT_' + Date.now(),
       reportType: 'final',
@@ -573,8 +584,9 @@ router.post('/upload', verifyToken, upload.array('files', 500), async (req, res)
     if (!finalPatientId || finalPatientId === 'undefined' || finalPatientId === 'null') {
       finalPatientId = authUserId ? String(authUserId) : ('temp_' + Date.now());
     }
-    if (req.user?.role === 'patient' && authUserId && String(finalPatientId) !== String(authUserId)) {
-      return res.status(403).json({ success: false, message: 'Patients can only upload scans to their own profile' });
+    if (!await canAccessPatientImaging(req.user, finalPatientId) || (clinicId && !sameClinic(req.user, clinicId))) {
+      await Promise.allSettled(files.map(file => fs.promises.unlink(file.path)));
+      return res.sendStatus(403);
     }
 
     if (files.length === 0) {
@@ -609,7 +621,7 @@ router.post('/upload', verifyToken, upload.array('files', 500), async (req, res)
           fs.copyFileSync(file.path, newPath);
           fs.unlinkSync(file.path);
         } catch (copyErr) {
-          storedFolder = 'temp';
+          throw copyErr;
         }
       }
 
@@ -632,7 +644,7 @@ router.post('/upload', verifyToken, upload.array('files', 500), async (req, res)
         }
       }
 
-      const renderUrl = isDicom ? buildRenderUrl(storedFolder, file.filename) : fileUrl;
+      const renderUrl = buildRenderUrl(storedFolder, file.filename);
       movedFiles.push({
         fileName: file.originalname,
         fileUrl,
@@ -722,7 +734,20 @@ router.post('/upload', verifyToken, upload.array('files', 500), async (req, res)
     res.status(500).json({  success: false, message: error.message });
   }
 });
-router.get('/:id', verifyToken, async (req, res) => {
+router.use('/:id', verifyToken, async (req, res, next) => {
+  try {
+    if (!validId(req.params.id)) return res.sendStatus(404);
+    const row = await ImagingReport.findById(req.params.id).select('patientId patientIdString clinicId').lean();
+    if (!row) return res.sendStatus(404);
+    if (!await allowedReport(req.user, row)) return res.sendStatus(403);
+    if (req.method !== 'GET' && !admin(req.user) && !['doctor','clinic','receptionist'].includes(req.user.role)
+        && !(req.method === 'DELETE' && req.user.role === 'patient' && !row.clinicId)) return res.sendStatus(403);
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  } catch (error) { next(error); }
+});
+
+router.get('/:id', async (req, res) => {
   try {
     const report = await ImagingReport.findById(req.params.id)
       .populate('patientId', 'name phone email age gender')
@@ -802,7 +827,7 @@ router.put('/:id/report', verifyTokenWithRole(['admin', 'doctor']), async (req, 
       return res.status(404).json({ success: false, message: 'Report not found' });
     }
 
-    if (report.isLocked) {
+    if (report.isLocked || ['verified', 'delivered'].includes(report.status)) {
       return res.status(403).json({ success: false, message: 'Report is locked' });
     }
 
@@ -904,10 +929,14 @@ router.post('/:id/images', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Report not found' });
     } 
 
-    if (report.isLocked) {
+    if (report.isLocked || ['verified', 'delivered'].includes(report.status)) {
       return res.status(403).json({ success: false, message: 'Report is locked' });
    }
 
+    if (!Array.isArray(images) || images.some(img => {
+      const parts = extractUploadSegments(img?.fileUrl || img?.imageUrl);
+      return !parts || parts.patientSeg !== String(report.patientId || report.patientIdString);
+    })) return res.sendStatus(400);
     report.images.push(...images);
     await report.save();
 
@@ -927,7 +956,7 @@ router.get('/:id/images/:imageKey', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Report not found' });
     }
     const targetPatientId = report.patientId || report.patientIdString || '';
-    if (!canAccessPatientImaging(req.user, targetPatientId)) {
+    if (!await canAccessPatientImaging(req.user, targetPatientId)) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
     const key = decodeURIComponent(req.params.imageKey || '');
@@ -938,7 +967,7 @@ router.get('/:id/images/:imageKey', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Image not found' });
     }
     const segs = extractUploadSegments(img.fileUrl || img.imageUrl, targetPatientId);
-    const resolved = segs ? resolveStoredImagingFile(segs.patientSeg, segs.fileSeg) : null;
+    const resolved = segs && segs.patientSeg === String(targetPatientId) ? resolveStoredImagingFile(segs.patientSeg, segs.fileSeg) : null;
     if (!resolved) {
       return res.status(404).json({ success: false, message: 'Stored file not found' });
     }
@@ -971,16 +1000,16 @@ router.delete('/:id', verifyToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Report not found' });
     }
     const targetPatientId = String(report.patientId || report.patientIdString || '');
-    if (!canAccessPatientImaging(req.user, targetPatientId)) {
+    if (!await canAccessPatientImaging(req.user, targetPatientId)) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
-    if (report.isLocked) {
+    if (report.isLocked || ['verified', 'delivered'].includes(report.status)) {
       return res.status(403).json({ success: false, message: 'Locked imaging reports cannot be deleted' });
     }
 
     for (const img of report.images || []) {
       const segs = extractUploadSegments(img.fileUrl || img.imageUrl, targetPatientId);
-      const resolved = segs ? resolveStoredImagingFile(segs.patientSeg, segs.fileSeg) : null;
+      const resolved = segs && segs.patientSeg === String(targetPatientId) ? resolveStoredImagingFile(segs.patientSeg, segs.fileSeg) : null;
       if (resolved?.filePath && fs.existsSync(resolved.filePath)) {
         try { fs.unlinkSync(resolved.filePath); } catch (e) {}
       }

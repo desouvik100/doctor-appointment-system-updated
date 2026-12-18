@@ -15,13 +15,14 @@ const RoleBasedNavigator = () => {
     return null;
   }
 
-  const role = String(user.role || user.userType || 'patient').toLowerCase();
+  const role = String(user.role || user.userType || '').toLowerCase();
 
   switch (role) {
     case 'doctor':
       return <DoctorTabNavigator />;
 
     case 'staff':
+    case 'clinic_staff':
     case 'receptionist':
     case 'clinic':
     case 'nurse':

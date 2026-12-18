@@ -16,6 +16,7 @@ class WalkInPatientService {
       dateOfBirth,
       address,
       bloodGroup,
+      allergies,
       emergencyContact,
       clinicPatientId
     } = patientData;
@@ -34,31 +35,26 @@ class WalkInPatientService {
      );
       
       if (!clinicLink) {
-       existingPatient.registeredClinics.push({
-         clinicId,
-         clinicPatientId: clinicPatientId || this.generateClinicPatientId(clinicId),
-          registeredAt: new Date(),
-          registeredBy: staffId
-        });
-        await existingPatient.save();
+        throw Object.assign(new Error('Existing registration requires verified clinic linking'), { status: 409 });
       }
-      
+
       return {
         patient: existingPatient,
         isNew: false,
-        message: 'Existing patient linked to clinic'
+        message: 'Patient already registered'
       };
    }
     const newPatient = new User({
       name,
       phone,
       email: email || `walkin_${phone}@healthsync.local`,
-      password: 'WALK_IN_NO_PASSWORD', 
+      password: await require('bcryptjs').hash(require('crypto').randomBytes(32).toString('hex'), 12),
       age,
       gender,
       dateOfBirth,
       address,
       bloodGroup,
+      allergies,
       emergencyContact,
       role: 'patient',
       registrationType: 'walk_in',
@@ -83,6 +79,7 @@ class WalkInPatientService {
   async searchPatients(query, clinicId, options = {}) {
    const { includeAllPatients = false } = options;
     
+    query = String(query || '').trim().slice(0, 80).replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
     const searchConditions = { 
       role: 'patient',
       $or: [
@@ -107,6 +104,7 @@ class WalkInPatientService {
       
       return {
         ...patient,
+        registeredClinics: clinicInfo ? [clinicInfo] : [],
         clinicPatientId: clinicInfo?.clinicPatientId,
         isRegisteredAtClinic: !!clinicInfo,
         lastVisitAtClinic: clinicInfo?.lastVisit
@@ -117,17 +115,17 @@ class WalkInPatientService {
   async searchExisting(searchParams, clinicId) {
     const { query, phone, name, clinicPatientId } = searchParams;
     
-    const searchConditions = { role: 'patient' };
-    
+    if (!clinicId) return [];
+    const searchConditions = { role: 'patient', 'registeredClinics.clinicId': clinicId };
     if (query) {
       return this.searchPatients(query, clinicId);
     }
     
     if (phone) {
-      searchConditions.phone = { $regex: phone, $options: 'i' };
+      searchConditions.phone = String(phone);
    }
     if (name) {
-      searchConditions.name = { $regex: name, $options: 'i' };
+      searchConditions.name = String(name);
     }
     if (clinicPatientId) {
       searchConditions['registeredClinics.clinicPatientId'] = clinicPatientId;
@@ -145,6 +143,7 @@ class WalkInPatientService {
       
       return {
         ...patient,
+        registeredClinics: clinicInfo ? [clinicInfo] : [],
        clinicPatientId: clinicInfo?.clinicPatientId,
        isRegisteredAtClinic: !!clinicInfo
      };
@@ -153,7 +152,7 @@ class WalkInPatientService {
 
   async getPatient(patientId, clinicId = null) {
     const patient = await User.findById(patientId)
-      .select('-password')
+      .select('name age phone email gender dateOfBirth bloodGroup address emergencyContact registeredClinics createdAt')
       .lean();
 
    if (!patient) return null;
@@ -161,6 +160,7 @@ class WalkInPatientService {
       const clinicInfo = patient.registeredClinics?.find(
         c => c.clinicId?.toString() === clinicId.toString()
       );
+     patient.registeredClinics = clinicInfo ? [clinicInfo] : [];
      patient.clinicPatientId = clinicInfo?.clinicPatientId;
       patient.isRegisteredAtClinic = !!clinicInfo;
     }
@@ -207,7 +207,7 @@ class WalkInPatientService {
 
   async getPatientDetails(patientId, clinicId) {
     const patient = await User.findById(patientId)
-      .select('-password')
+      .select('name age phone email gender dateOfBirth bloodGroup address emergencyContact registeredClinics createdAt')
       .lean();
 
     if (!patient) {
@@ -254,7 +254,7 @@ class WalkInPatientService {
       patientId,
       { $set: updates },
       { new: true }
-   ).select('-password');
+   ).select('name phone email age gender address emergencyContact bloodGroup');
 
     return patient;
   }
@@ -282,10 +282,11 @@ class WalkInPatientService {
     };
 
     if (search) {
+      const literal = String(search).slice(0, 80).replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { phone: { $regex: search, $options: 'i' } },
-        { 'registeredClinics.clinicPatientId': { $regex: search, $options: 'i' } }
+        { name: { $regex: literal, $options: 'i' } },
+        { phone: { $regex: literal, $options: 'i' } },
+        { 'registeredClinics.clinicPatientId': { $regex: literal, $options: 'i' } }
       ];
     }
 
@@ -308,6 +309,7 @@ class WalkInPatientService {
       );
       return {
         ...patient,
+        registeredClinics: clinicInfo ? [clinicInfo] : [],
         clinicPatientId: clinicInfo?.clinicPatientId,
         registeredAt: clinicInfo?.registeredAt
       };
@@ -327,7 +329,7 @@ class WalkInPatientService {
   async verifyWalkInPatient(patientId, verificationData) {
     const { email, password } = verificationData;
      
-    const patient = await User.findById(patientId);
+    const patient = await User.findOne({ _id: patientId, role: 'patient', registrationType: 'walk_in' });
     
     if (!patient) {
       throw new Error('Patient not found');
@@ -359,7 +361,7 @@ class WalkInPatientService {
     
     await patient.save();
     
-    return patient;
+    return { _id: patient._id, name: patient.name, isVerified: patient.isVerified };
   }
 }
 

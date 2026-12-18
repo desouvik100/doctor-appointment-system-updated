@@ -181,7 +181,7 @@ const DoctorAppointmentDetailScreen = ({ navigation, route })=>{
             <TouchableOpacity
               style={[styles.infoCard, { backgroundColor: colors.surface }]}
               onPress={() =>
-                targetPatientId && navigation.navigate('DoctorPatientDetail', { patientId: targetPatientId })
+                targetPatientId && navigation.navigate('DoctorPatientDetail', { patientId: targetPatientId, initialTab: 'imaging' })
               }
             >
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>👤 Patient Profile & DICOM</Text>

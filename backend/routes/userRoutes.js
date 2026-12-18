@@ -1,3 +1,4 @@
+const { canReadPatient, admin: isPortalAdmin } = require('../middleware/clinicalAccess');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 // Working on this module - WIP
@@ -89,18 +90,15 @@ router.get('/search', verifyTokenWithRole(['doctor', 'receptionist', 'clinic_sta
       return res.status(400).json({ message: 'Phone or email required for search' });
     }
 
-    const query = {}
-    if (phone) query.phone = { $regex: phone, $options: 'i' };
-    if (email) query.email = { $regex: email, $options: 'i' };
+    const query = { role: 'patient' };
+    if (phone) query.phone = String(phone).trim();
+    if (email) query.email = String(email).trim().toLowerCase();
 
     const user = await User.findOne(query)
      .select('name email phone profilePhoto');
 
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' })
-    }
-
-   res.json(user);
+    if (!user || !await canReadPatient(req.user, String(user._id))) return res.sendStatus(404);
+    res.json(user);
   } catch (error) {
     console.error('Error searching user:', error);
     res.status(500).json({ message: 'Server error' });
@@ -165,7 +163,10 @@ router.get('/', verifyTokenWithRole(['admin']), async (req, res) => {
 
 router.get('/:id', verifyToken, async (req, res) => {
   try {
+    const full = isPortalAdmin(req.user) || (!req.user.doctorId && req.params.id === req.user.id);
+    if (!full && !await canReadPatient(req.user, req.params.id)) return res.sendStatus(403);
     const user = await User.findById(req.params.id)
+      .select(full ? '-password -resetPasswordToken -otp' : 'name age gender phone email bloodGroup address emergencyContact')
       .populate('clinicId', 'name address city phone');
 
     if (!user) {

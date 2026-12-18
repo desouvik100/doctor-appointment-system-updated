@@ -1,3 +1,4 @@
+import ClinicalImage from '../../components/imaging/ClinicalImage';
 import { palette } from '../../theme/palette';
 
 
@@ -13,12 +14,11 @@ import {
   Alert,
   StatusBar,
   Modal,
-  Image,
   TextInput,
 } from 'react-native';
 import { typography, spacing, borderRadius } from '../../theme/typography';
 import { useTheme } from '../../context/ThemeContext';
-import doctorApi from '../../services/api/doctorDashboardApi';
+import { useRef } from 'react';
 import apiClient from '../../services/api/apiClient';
 import { getPatientImagingReports } from '../../services/api/imagingService';
 import { DicomViewer, resolveImagingImageUrl } from '../../components/imaging';
@@ -45,31 +45,41 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
   const [recommendationsInput, setRecommendationsInput] = useState('');
   const [savingFindings, setSavingFindings] = useState(false);
 
+  const [imagingError, setImagingError] = useState(false);
+  const sequence = useRef(0);
   const fetchPatient = useCallback(async () => {
-    if (!patientId) {
-      setLoading(false);
-      return;
-    }
+    const request = ++sequence.current;
     try {
-      const [patientData, records, vitalsData, imagingData] = await Promise.all([
-        doctorApi.getPatientDetails(patientId),
-        doctorApi.getPatientHealthRecords(patientId).catch(() => []),
-        doctorApi.getPatientVitals(patientId).catch(() => null),
-        getPatientImagingReports(patientId).catch(() => ({ reports: [] })),
+      if (!patientId) throw new Error();
+      const [{ data }, imaging] = await Promise.all([
+        apiClient.get('/emr/mobile/chart/' + encodeURIComponent(patientId)),
+        getPatientImagingReports(patientId).catch(() => null),
       ]);
-      setPatient(patientData.user || patientData);
-      setHealthRecords(Array.isArray(records) ? records : records.records || []);
-      setVitals(vitalsData?.vitals || vitalsData);
-      setImagingReports(imagingData?.reports || imagingData?.data || []);
-    } catch (error) {
-      console.log('Error fetching patient:', error.message);
-      Alert.alert('Error', 'Failed to load patient details');
+      if (sequence.current !== request) return;
+      setPatient(data.user);
+      setHealthRecords(data.records || []);
+      setVitals(data.vitals);
+      setImagingError(!Array.isArray(imaging?.reports));
+      setImagingReports(imaging?.reports || []);
+    } catch {
+      if (sequence.current !== request) return;
+      setPatient(null);
+      setViewerReport(null);
+      setFindingModalReport(null);
+      Alert.alert('Chart unavailable', 'Check your connection and patient access.');
     } finally {
-      setLoading(false);
+      if (sequence.current === request) setLoading(false);
     }
   }, [patientId]);
 
-  useEffect(() => { fetchPatient(); }, [fetchPatient]);
+  useEffect(() => {
+    setLoading(true);
+    setViewerReport(null);
+    setFindingModalReport(null);
+    setActiveTab(route?.params?.initialTab || 'info');
+    fetchPatient();
+    return () => { sequence.current += 1; };
+  }, [fetchPatient, route?.params?.initialTab]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -95,7 +105,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
   };
 
   const handleSaveFindings = async () => {
-    if (!findingModalReport?._id) return;
+    if (savingFindings || !findingModalReport?._id) return;
     if (!findingsInput.trim() && !impressionInput.trim()) {
       Alert.alert('Required', 'Please enter findings or impression notes.');
       return;
@@ -207,7 +217,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
             </View>
             <View style={styles.infoRow}>
               <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Address</Text>
-              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{patient.address || 'N/A'}</Text>
+              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{[patient.address?.street, patient.address?.city, patient.address?.state, patient.address?.pincode].filter(Boolean).join(', ') || 'N/A'}</Text>
             </View>
             {patient.allergies && patient.allergies.length > 0 && (
               <View style={styles.infoRow}>
@@ -225,36 +235,17 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
         )}
         {activeTab === 'vitals' && (
           <View style={styles.vitalsGrid}>
-            <View style={[styles.vitalCard, { backgroundColor: colors.surface }]}>
-             <Text style={styles.vitalIcon}>❤️</Text>
-             <Text style={[styles.vitalValue, { color: colors.textPrimary }]}>{vitals?.heartRate || '--'}</Text>
-              <Text style={[styles.vitalLabel, { color: colors.textMuted }]}>Heart Rate</Text>
-            </View>
-            <View style={[styles.vitalCard, { backgroundColor: colors.surface }]}>
-              <Text style={styles.vitalIcon}>🩸</Text>
-              <Text style={[styles.vitalValue, { color: colors.textPrimary }]}>{vitals?.bloodPressure || '--'}</Text>
-              <Text style={[styles.vitalLabel, { color: colors.textMuted }]}>Blood Pressure</Text>
-            </View>
-            <View style={[styles.vitalCard, { backgroundColor: colors.surface }]}>
-              <Text style={styles.vitalIcon}>🌡️</Text>
-              <Text style={[styles.vitalValue, { color: colors.textPrimary }]}>{vitals?.temperature || '--'}°F</Text>
-              <Text style={[styles.vitalLabel, { color: colors.textMuted }]}>Temperature</Text>
-            </View>
-            <View style={[styles.vitalCard, { backgroundColor: colors.surface }]}>
-             <Text style={styles.vitalIcon}>⚖️</Text>
-              <Text style={[styles.vitalValue, { color: colors.textPrimary }]}>{vitals?.weight || patient.weight || '--'} kg</Text>
-              <Text style={[styles.vitalLabel, { color: colors.textMuted }]}>Weight</Text>
-            </View>
-            <View style={[styles.vitalCard, { backgroundColor: colors.surface }]}>
-              <Text style={styles.vitalIcon}>📏</Text>
-              <Text style={[styles.vitalValue, { color: colors.textPrimary }]}>{vitals?.height || patient.height || '--'} cm</Text>
-              <Text style={[styles.vitalLabel, { color: colors.textMuted }]}>Height</Text>
-            </View>
-            <View style={[styles.vitalCard, { backgroundColor: colors.surface }]}>
-              <Text style={styles.vitalIcon}>💨</Text>
-              <Text style={[styles.vitalValue, { color: colors.textPrimary }]}>{vitals?.oxygenLevel || '--'}%</Text>
-              <Text style={[styles.vitalLabel, { color: colors.textMuted }]}>SpO2</Text>
-            </View>
+            {!Object.keys(vitals || {}).length && <Text style={{ color: colors.textSecondary }}>No recorded measurements</Text>}
+            {Object.entries(vitals || {}).map(([key, reading]) => (
+              <View key={key} style={[styles.vitalCard, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.vitalLabel, { color: colors.textSecondary }]}>
+                  {({ hr: 'Heart rate', bp: 'Blood pressure', temp: 'Temperature', spo2: 'SpO₂', sugar: 'Blood glucose',
+                    respiratoryRate: 'Respiratory rate', height: 'Height', weight: 'Weight', bmi: 'BMI' })[key] || key}
+                </Text>
+                <Text style={[styles.vitalValue, { color: colors.textPrimary }]}>{reading.value} {reading.unit}</Text>
+                <Text style={{ color: colors.textSecondary }}>{reading.source} · {reading.recordedAt ? new Date(reading.recordedAt).toLocaleString() : 'Date unavailable'}</Text>
+              </View>
+            ))}
           </View>
         )}
         {activeTab === 'history' && (
@@ -288,7 +279,11 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
         )}
         {activeTab === 'imaging' && (
           <View>
-            {imagingReports.length === 0 ? (
+            {imagingError ? (
+              <TouchableOpacity accessibilityRole="button" onPress={onRefresh} style={styles.emptyCard}>
+                <Text style={{ color: colors.textPrimary }}>Scans unavailable. Tap to retry.</Text>
+              </TouchableOpacity>
+            ) : imagingReports.length === 0 ? (
               <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
                 <Text style={styles.emptyIcon}>🩻</Text>
                 <Text style={[styles.emptyText, { color: colors.textSecondary, textAlign: 'center' }]}>
@@ -318,7 +313,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
                             setViewerSliceIndex(0);
                           }}
                         >
-                          <Image source={{ uri: previewUrl }} style={styles.dicomThumb} resizeMode="cover" />
+                          <ClinicalImage source={{ uri: previewUrl }} style={styles.dicomThumb} resizeMode="cover" />
                         </TouchableOpacity>
                       ) : (
                         <View style={[styles.dicomThumb, styles.dicomThumbEmpty]}>
@@ -362,7 +357,7 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
                               }}
                             >
                               {sUrl ? (
-                                <Image source={{ uri: sUrl }} style={styles.sliceMiniThumb} resizeMode="cover" />
+                                <ClinicalImage source={{ uri: sUrl }} style={styles.sliceMiniThumb} resizeMode="cover" />
                               ) : (
                                 <View style={[styles.sliceMiniThumb, styles.dicomThumbEmpty]}>
                                   <Text style={{ fontSize: 12 }}>🩻</Text>
@@ -407,10 +402,11 @@ const DoctorPatientDetailScreen = ({ navigation, route }) => {
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.dicomActionSecondary, { borderColor: palette.iris }]}
+                        disabled={scan.isLocked || scan.status === 'verified'}
                         onPress={() => openFindingEditor(scan)}
                       >
                         <Text style={[styles.dicomActionSecondaryText, { color: palette.iris }]}>
-                          📝 Add Findings
+                          {scan.isLocked || scan.status === 'verified' ? 'Read only' : 'Edit findings'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -549,8 +545,8 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 32, fontWeight: '700', color: palette.iris },
   patientName: { ...typography.headlineMedium, marginBottom: spacing.xs },
   patientInfo: { ...typography.bodyMedium },
-  tabContainer: { flexDirection: 'row', marginBottom: spacing.lg, gap: spacing.sm },
-  tabBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center' },
+  tabContainer: { flexWrap: 'wrap', flexDirection: 'row', marginBottom: spacing.lg, gap: spacing.sm },
+  tabBtn: { flexGrow: 1, minWidth: 72, minHeight: 48, justifyContent: 'center', paddingVertical: spacing.sm, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center' },
   tabBtnActive: { backgroundColor: palette.iris },
   tabBtnText: { ...typography.labelMedium, fontWeight: '600' },
   infoCard: { padding: spacing.lg, borderRadius: borderRadius.lg, marginBottom: spacing.lg },

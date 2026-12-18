@@ -297,15 +297,27 @@ function convertDicomToImage(fileBuffer, options = {}) {
     const bitsAllocated = dataSet.uint16(DICOM_TAGS.BitsAllocated) || 16;
    const pixelRepresentation = dataSet.uint16('x00280103') || 0;
     const photometricInterpretation = dataSet.string('x00280004') || 'MONOCHROME2';
-    let windowCenter = dataSet.intString(DICOM_TAGS.WindowCenter);
-    let windowWidth = dataSet.intString(DICOM_TAGS.WindowWidth);
-    
-    if (typeof windowCenter === 'string' && windowCenter.includes('\\')) {
-      windowCenter = parseFloat(windowCenter.split('\\')[0]);
+    const numberTag = (tag, fallback) => {
+      const raw = dataSet.string(tag)?.split('\\')[0]?.trim();
+      return raw ? Number(raw) : fallback;
+    };
+    const slope = numberTag('x00281053', 1);
+    const intercept = numberTag('x00281052', 0);
+    const stored = dataSet.uint16('x00280101') ?? bitsAllocated;
+    const high = dataSet.uint16('x00280102') ?? (stored - 1);
+    const little = dataSet.string('x00020010') !== '1.2.840.10008.1.2.2';
+    if (!['MONOCHROME1', 'MONOCHROME2'].includes(photometricInterpretation) ||
+        ![8, 16].includes(bitsAllocated) || stored < 1 || stored > bitsAllocated || high !== stored - 1 ||
+        ![0, 1].includes(pixelRepresentation) || numberTag('x00280008', 1) !== 1 ||
+        (dataSet.uint16('x00280002') ?? 1) !== 1 || rows * columns > 16777216 ||
+        !Number.isFinite(slope) || slope === 0 || !Number.isFinite(intercept) ||
+        dataSet.elements.x00283000 || dataSet.elements.x00283010 ||
+        (dataSet.string('x00281056') || 'LINEAR') !== 'LINEAR') {
+      return { success: false, error: 'Unsupported pixel format, transform or frame count' };
     }
-    if (typeof windowWidth === 'string' && windowWidth.includes('\\')) {
-      windowWidth = parseFloat(windowWidth.split('\\')[0]);
-    }
+    let windowCenter = numberTag(DICOM_TAGS.WindowCenter);
+    let windowWidth = numberTag(DICOM_TAGS.WindowWidth);
+
     const pixelDataElement = dataSet.elements.x7fe00010;
     if (!pixelDataElement) {
      return { success: false, error: 'No pixel data found' };
@@ -314,32 +326,19 @@ function convertDicomToImage(fileBuffer, options = {}) {
     if (pixelDataElement.encapsulatedPixelData) {
       return { success: false, error: 'Compressed/encapsulated DICOM transfer syntax is not supported for direct PNG rendering' };
     }
-    const pixelData = new Uint8Array(dataSet.byteArray.buffer, pixelDataElement.dataOffset, pixelDataElement.length);
+    const count = rows * columns;
+    if (pixelDataElement.length < count * bitsAllocated / 8) return { success: false, error: 'Truncated pixel data' };
+    const pixels = new DataView(dataSet.byteArray.buffer, dataSet.byteArray.byteOffset + pixelDataElement.dataOffset,
+      pixelDataElement.length);
+    const range = 2 ** stored;
+    const readValue = i => {
+      const raw = bitsAllocated === 8 ? pixels.getUint8(i) : pixels.getUint16(i * 2, little);
+      const masked = raw & (range - 1);
+      return (pixelRepresentation && masked >= range / 2 ? masked - range : masked) * slope + intercept;
+    };
     const canvas = createCanvas(columns, rows);
     const ctx = canvas.getContext('2d');
-  // FIXME: edge case not handled
-    const imageData = ctx.createImageData(columns, rows);
-    let minPixel = Infinity;
-    let maxPixel = -Infinity;
-    const pixelValues = [];
-    
-    if (bitsAllocated === 16) {
-     const pixelData16 = new Int16Array(pixelData.buffer, pixelData.byteOffset, pixelData.length / 2);
-      for (let i = 0; i < pixelData16.length && i < rows * columns; i++) {
-        let value = pixelRepresentation === 1 ? pixelData16[i] : (pixelData16[i] & 0xFFFF);
-        pixelValues.push(value);
-        if (value < minPixel) minPixel = value;
-        if (value > maxPixel) maxPixel = value;
-      }
-    } else if (bitsAllocated === 8) {
-      for (let i = 0; i < pixelData.length && i < rows * columns; i++) {
-        const raw = pixelData[i];
-        const value = pixelRepresentation === 1 && raw > 127 ? raw - 256 : raw;
-        pixelValues.push(value);
-        if (value < minPixel) minPixel = value;
-        if (value > maxPixel) maxPixel = value;
-      }
-    }
+    const imageData = ctx.createImageData(columns, rows);
     if (preset && WINDOW_PRESETS[String(preset).toLowerCase()]) {
       const p = WINDOW_PRESETS[String(preset).toLowerCase()];
       windowCenter = p.wc;
@@ -353,24 +352,23 @@ function convertDicomToImage(fileBuffer, options = {}) {
     if (overrideWW !== undefined && overrideWW !== null && overrideWW !== '' && Number.isFinite(parsedWW) && parsedWW > 0) {
       windowWidth = parsedWW;
     }
-    if (windowCenter === undefined || windowCenter === null || windowWidth === undefined || windowWidth === null || isNaN(windowCenter) || isNaN(windowWidth) || windowWidth <= 0) {
-      windowCenter = (minPixel + maxPixel) / 2;
-      windowWidth = maxPixel - minPixel || 1;
-    }
-    
-    const windowMin = windowCenter - windowWidth / 2;
-    const windowMax = windowCenter + windowWidth / 2;
-    for (let i = 0; i < pixelValues.length; i++) {
-      let value = pixelValues[i];
-      
-      if (value <= windowMin) {
-       value = 0;
-      } else if (value >= windowMax) {
-        value = 255;
-      } else {
-        value = Math.round(((value - windowMin) / windowWidth) * 255);
+    if (!Number.isFinite(windowCenter) || !Number.isFinite(windowWidth) || windowWidth < 1) {
+      let min = Infinity;
+      let max = -Infinity;
+      for (let i = 0; i < count; i++) {
+        const sample = readValue(i);
+        min = Math.min(min, sample);
+        max = Math.max(max, sample);
       }
-      
+      windowCenter = (min + max + 1) / 2;
+      windowWidth = max - min + 1;
+    }
+    const low = windowCenter - windowWidth / 2;
+    const highLimit = low + windowWidth - 1;
+    for (let i = 0; i < count; i++) {
+      const sample = readValue(i);
+      let value = sample <= low ? 0 : sample > highLimit ? 255 :
+        Math.round(255 * (sample - low) / (windowWidth - 1));
       if (photometricInterpretation === 'MONOCHROME1') { 
         value = 255 - value;
       }

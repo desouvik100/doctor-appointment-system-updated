@@ -6,6 +6,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 // import { debounce } from '../utils/helpers';
 import {
   View,
+  Alert,
   Text,
   StyleSheet,
   FlatList,
@@ -29,13 +30,14 @@ const StaffPatientsScreen = ({ navigation }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const fetchPatients = useCallback(async () => {
-    if (!user?.clinicId) return;
+    if (!user?.clinicId) { setLoading(false); setPatients([]); return; }
     try {
       const data = await staffApi.getClinicPatients(user.clinicId);
       const list = data?.patients || data || [];
       setPatients(Array.isArray(list) ? list : []);
     } catch (error) {
-      console.log('Error fetching patients:', error.message);
+      setPatients([]);
+      Alert.alert('Unable to load clinic patients', 'Pull down to retry.');
     } finally {
       setLoading(false);
    }
@@ -49,19 +51,7 @@ const StaffPatientsScreen = ({ navigation }) => {
     setRefreshing(false);
   }, [fetchPatients]);
 
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) return fetchPatients();
-    setLoading(true);
-    try {
-      const data = await staffApi.searchPatients(searchQuery);
-      const list = data?.users || data || [];
-      setPatients(Array.isArray(list) ? list : []);
-    } catch (error) {
-      console.log('Search error:', error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const handleSearch = () => fetchPatients();
 
   const filteredPatients = patients.filter(p =>
     p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||

@@ -15,10 +15,8 @@ const {
   getScreensForPlan,
   getScreensForRole 
 } = require('../config/emrConfig');
-const hasPatientAccess = (userRole, userId, patientId)=>{
-  const allowedRoles = ['admin', 'doctor', 'staff', 'receptionist'];
-  return allowedRoles.includes(userRole) || userId === patientId;
-};
+const { clinicScope, patientScope, canReadPatient, admin } = require('../middleware/clinicalAccess');
+const billingRole = require('../middleware/auth').verifyTokenWithRole(['admin', 'superadmin', 'clinic']);
 
 router.get('/plans', (req, res) => {
   try {
@@ -62,7 +60,7 @@ router.get('/plans/:planId', (req, res) => {
   }
 });
 
-router.post('/subscribe', verifyToken, async (req, res) => {
+router.post('/subscribe', billingRole, clinicScope, async (req, res) => {
   try {
    const { clinicId, planId, duration } = req.body;
     const userId = req.user.id;
@@ -94,9 +92,9 @@ router.post('/subscribe', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/verify-payment', verifyToken, async (req, res) => {
+router.post('/verify-payment', billingRole, async (req, res) => {
   try {
-    const result = await EMRSubscriptionService.verifyAndActivate(req.body);
+    const result = await EMRSubscriptionService.verifyAndActivate(req.body, req.user);
     
     res.json({
       success: true,
@@ -104,14 +102,11 @@ router.post('/verify-payment', verifyToken, async (req, res) => {
       ...result
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message || 'Payment verification failed'
-    });
+    return res.status(409).json({ success: false, message: 'Unable to confirm subscription. Check payment status before retrying.' });
   }
 });
 
-router.get('/subscription/:clinicId', verifyToken, async (req, res) => {
+router.get('/subscription/:clinicId', verifyToken, clinicScope, async (req, res) => {
   try {
     const subscription = await EMRSubscriptionService.getActiveSubscription(
       req.params.clinicId
@@ -131,7 +126,7 @@ router.get('/subscription/:clinicId', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/subscription/:clinicId/history', verifyToken, async (req, res) => {
+router.get('/subscription/:clinicId/history', billingRole, clinicScope, async (req, res) => {
   try {
     const history = await EMRSubscriptionService.getSubscriptionHistory(
       req.params.clinicId
@@ -150,7 +145,7 @@ router.get('/subscription/:clinicId/history', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/upgrade', verifyToken, async (req, res) => {
+router.post('/upgrade', billingRole, clinicScope, async (req, res) => {
   try {
     const { clinicId, newPlanId } = req.body; 
     const userId = req.user.id;
@@ -174,7 +169,7 @@ router.post('/upgrade', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/renew', verifyToken, async (req, res) => {
+router.post('/renew', billingRole, clinicScope, async (req, res) => {
   try {
     const { clinicId, duration } = req.body;
     const userId = req.user.id;
@@ -198,7 +193,7 @@ router.post('/renew', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/auto-renew', verifyToken, async (req, res) => {
+router.post('/auto-renew', billingRole, clinicScope, async (req, res) => {
   try {
     const { clinicId, enabled } = req.body;
     
@@ -217,7 +212,7 @@ router.post('/auto-renew', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/screens/:clinicId', verifyToken, async (req, res) => {
+router.get('/screens/:clinicId', verifyToken, clinicScope, async (req, res) => {
   try {
     const userId = req.user.id;
     const { clinicId } = req.params;
@@ -237,7 +232,7 @@ router.get('/screens/:clinicId', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/access/:clinicId/:screenId', verifyToken, async (req, res) => {
+router.get('/access/:clinicId/:screenId', verifyToken, clinicScope, async (req, res) => {
   try {
    const userId = req.user.id;
     const { clinicId, screenId } = req.params;
@@ -317,13 +312,27 @@ router.get('/all-screens', (req, res) => {
 });
 
 const EMRVisit = require('../models/EMRVisit');
+async function visitScope(req, res, next) {
+  try {
+    if (!require('../middleware/clinicalAccess').validId(req.params.visitId)) return res.sendStatus(400);
+    const visit = await EMRVisit.findById(req.params.visitId).select('clinicId doctorId patientId').lean();
+    if (!visit) return res.sendStatus(404);
+    const user = req.user;
+    const owner = user.role === 'patient' && user.id === String(visit.patientId) && req.method === 'GET';
+    const clinician = user.role === 'doctor' && user.id === String(visit.doctorId);
+    const intake = ['staff', 'clinic_staff', 'clinic', 'receptionist'].includes(user.role) && req.path.endsWith('/vitals');
+    if (!admin(user) && !owner && !((clinician || intake) && user.clinicId === String(visit.clinicId))) return res.sendStatus(403);
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  } catch (error) { next(error); }
+}
 const User = require('../models/User');
 const EMRAuditLog = require('../models/EMRAuditLog');
 const Appointment = require('../models/Appointment');
 const FollowUp = require('../models/FollowUp');
 
 router.get('/dashboard/:clinicId/stats', 
-  verifyToken, 
+  verifyToken, clinicScope,
   checkEMRAccess('emr_dashboard'),
   async (req, res) => {
     try {
@@ -398,7 +407,7 @@ router.get('/dashboard/:clinicId/stats',
 );
 
 router.get('/dashboard/:clinicId/today-appointments', 
-  verifyToken, 
+  verifyToken, clinicScope,
   checkEMRAccess('emr_dashboard'),
   async (req, res) => {
     try {
@@ -457,7 +466,7 @@ router.get('/dashboard/:clinicId/today-appointments',
 );
 
 router.get('/dashboard/:clinicId/recent-activity', 
-  verifyToken, 
+  verifyToken, clinicScope,
   checkEMRAccess('emr_dashboard'),
   async (req, res) => {
     try {
@@ -483,7 +492,7 @@ router.get('/dashboard/:clinicId/recent-activity',
 );
 
 router.get('/dashboard/:clinicId', 
-  verifyToken, 
+  verifyToken, clinicScope,
   checkEMRAccess('emr_dashboard'),
   async (req, res) => {
     try {
@@ -518,7 +527,7 @@ router.get('/dashboard/:clinicId',
 );
 
 router.get('/audit/:clinicId', 
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('audit_logs'),
   async (req, res) => {
     try {
@@ -568,7 +577,7 @@ router.get('/audit/:clinicId',
 );
  
 router.get('/audit/:clinicId/patient/:patientId',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('audit_logs'),
   async (req, res) => {
    try {
@@ -591,7 +600,7 @@ router.get('/audit/:clinicId/patient/:patientId',
 );
 
 router.get('/analytics/:clinicId/overview',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('analytics_reports'),
   async (req, res) => {
     try {
@@ -648,7 +657,7 @@ router.get('/analytics/:clinicId/overview',
 );
 
 router.get('/analytics/:clinicId/visit-trends',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('analytics_reports'),
   async (req, res) => {
     try {
@@ -695,7 +704,7 @@ router.get('/analytics/:clinicId/visit-trends',
 );
 
 router.get('/analytics/:clinicId/patient-stats',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('analytics_reports'),
   async (req, res) => {
     try {
@@ -771,7 +780,7 @@ router.get('/analytics/:clinicId/patient-stats',
 );
 
 router.get('/analytics/:clinicId/revenue',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('analytics_reports'),
   async (req, res) => {
     try {
@@ -849,7 +858,7 @@ router.get('/analytics/:clinicId/revenue',
 const ClinicStaffService = require('../services/clinicStaffService');
 
 router.get('/staff/:clinicId',
-  verifyToken,
+  verifyToken, clinicScope,
   async (req, res) => {
     try {
       const { clinicId } = req.params;
@@ -878,7 +887,7 @@ router.get('/staff/:clinicId',
 );
 
 router.post('/staff/:clinicId/invite',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('staff_management'),
   async (req, res) => {
     try {
@@ -902,7 +911,7 @@ router.post('/staff/:clinicId/invite',
 );
 
 router.put('/staff/:clinicId/:staffId/role',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('staff_management'),
   async (req, res) => {
     try {
@@ -926,7 +935,7 @@ router.put('/staff/:clinicId/:staffId/role',
 );
 
 router.put('/staff/:clinicId/:staffId/deactivate',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('staff_management'),
   async (req, res) => {
     try {
@@ -950,7 +959,7 @@ router.put('/staff/:clinicId/:staffId/deactivate',
 );
 
 router.put('/staff/:clinicId/:staffId/reactivate',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('staff_management'),
   async (req, res) => {
     try {
@@ -973,7 +982,7 @@ router.put('/staff/:clinicId/:staffId/reactivate',
 );
 
 router.post('/staff/:clinicId/:staffId/resend-invite',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('staff_management'),
   async (req, res) => {
     try {
@@ -1000,7 +1009,7 @@ const Prescription = require('../models/Prescription');
 const SystematicHistory = require('../models/SystematicHistory');
 
 router.get('/export/:clinicId/history',
-  verifyToken,
+  verifyToken, clinicScope,
   checkEMRAccess('data_export'),
   async (req, res) => {
     try {
@@ -1524,7 +1533,7 @@ router.get('/patients/:patientId/lab-orders', verifyToken, async (req, res) => {
    const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -1566,7 +1575,7 @@ router.get('/patients/:patientId/lab-orders', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/clinics/:clinicId/lab-orders', verifyToken, async (req, res) => {
+router.get('/clinics/:clinicId/lab-orders', verifyToken, clinicScope, async (req, res) => {
   try {
     const { clinicId } = req.params;
     const { 
@@ -1643,7 +1652,7 @@ router.delete('/lab-orders/:orderId', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/clinics/:clinicId/lab-orders/stats', verifyToken, async (req, res) => {
+router.get('/clinics/:clinicId/lab-orders/stats', verifyToken, clinicScope, async (req, res) => {
   try {
     const { clinicId } = req.params;
     const { startDate, endDate } = req.query;
@@ -1691,7 +1700,7 @@ router.post('/patients/:patientId/history', verifyToken, async (req, res) => {
     const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -1725,7 +1734,7 @@ router.post('/patients/:patientId/history', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/patients/:patientId/history', verifyToken, async (req, res) => {
+router.get('/patients/:patientId/history', verifyToken, patientScope, async (req, res) => {
   try {
     const { patientId } = req.params;
     const { clinicId } = req.query;
@@ -1784,7 +1793,7 @@ router.put('/patients/:patientId/history/allergies', verifyToken, async (req, re
    const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
      const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -1826,7 +1835,7 @@ router.put('/patients/:patientId/history/conditions', verifyToken, async (req, r
     const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -1868,7 +1877,7 @@ router.put('/patients/:patientId/history/family-history', verifyToken, async (re
     const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -1910,7 +1919,7 @@ router.put('/patients/:patientId/history/surgical-history', verifyToken, async (
    const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -1952,7 +1961,7 @@ router.put('/patients/:patientId/history/medications', verifyToken, async (req, 
     const userId = req.user.id;
    const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -1994,7 +2003,7 @@ router.put('/patients/:patientId/history/social-history', verifyToken, async (re
     const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
      const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -2034,7 +2043,7 @@ router.get('/patients/:patientId/history/critical-summary', verifyToken, async (
     const userId = req.user.id;
    const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -2073,7 +2082,7 @@ router.get('/patients/:patientId/history/summary', verifyToken, async (req, res)
     const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
         patientId,
         $or: [
@@ -2160,7 +2169,7 @@ router.post('/visits', verifyToken, async (req, res) => {
 
 const { validateVitals } = require('../services/vitalsService');
 
-router.post('/visits/:visitId/vitals', verifyToken, async (req, res) => {
+router.post('/visits/:visitId/vitals', verifyToken, visitScope, async (req, res) => {
   try {
     const { visitId } = req.params;
     const vitalsData = req.body;
@@ -2208,7 +2217,7 @@ router.post('/visits/:visitId/vitals', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/visits/:visitId/vitals', verifyToken, async (req, res) => {
+router.get('/visits/:visitId/vitals', verifyToken, visitScope, async (req, res) => {
   try {
     const { visitId } = req.params;
     
@@ -2248,7 +2257,7 @@ router.get('/patients/:patientId/vitals/trends', verifyToken, async (req, res) =
    const userId = req.user.id;
     const userRole = req.user.role;
     
-    if (!hasPatientAccess(userRole, userId, patientId)) {
+    if (!await canReadPatient(req.user, patientId)) {
       const hasAccess = await EMRVisit.findOne({
        patientId,
         doctorId: userId
@@ -2430,75 +2439,26 @@ function calculateVitalsSummary(data, vitalType) {
   return summary;
 }
 
-router.post('/patients/walk-in', 
-  verifyToken,
-  async (req, res) => {
-    try {
-      const { clinicId, ...patientData } = req.body;
-      const staffId = req.user.id;
-      
-      if (!clinicId) {
-        return res.status(400).json({
-          success: false,
-          message: 'Clinic ID is required'
-        });
-      }
-      
-      const result = await WalkInPatientService.registerWalkIn(
-        patientData,
-        clinicId,
-        staffId
-      );
-      
-      res.status(result.isNew ? 201 : 200).json({
-        success: true,
-        ...result
-      });
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        message: error.message || 'Error registering walk-in patient'
-     });
-   }
+const registerWalkIn = async (req, res) => {
+  try {
+    const { clinicId, ...data } = req.body;
+    if (typeof data.name !== 'string' || !data.name.trim() || typeof data.phone !== 'string' ||
+        !/^\d{10}$/.test(data.phone.trim())) return res.status(400).json({ message: 'Enter a name and 10-digit phone number' });
+    data.phone = data.phone.trim();
+    const { patient, isNew, message } = await WalkInPatientService.registerWalkIn(data, clinicId, req.user.id);
+    return res.status(isNew ? 201 : 200).json({ success: true, isNew, message,
+      patient: { _id: patient._id, name: patient.name, phone: patient.phone } });
+  } catch (error) {
+    const conflict = error.status === 409 || error.code === 11000;
+    return res.status(conflict ? 409 : error.name === 'ValidationError' ? 400 : 500).json({
+      message: conflict ? 'Registration conflict. Verify the existing patient before linking.' : 'Unable to register patient',
+    });
   }
-);
- 
-router.post('/patients/register', 
-  verifyToken,
-  async (req, res) => {
-    try {
-      const { clinicId, registeredBy, ...patientData } = req.body;
-      const staffId = registeredBy || req.user.id;
-      
-      if (!clinicId) {
-        return res.status(400).json({
-          success: false,
-          message: 'Clinic ID is required'
-       });
-      }
-      
-      const result = await WalkInPatientService.registerWalkIn(
-        patientData,
-        clinicId,
-        staffId
-      );
-      
-      res.status(result.isNew ? 201 : 200).json({
-        success: true,
-        patient: result.patient,
-        isNew: result.isNew,
-        message: result.isNew ? 'Patient registered successfully' : 'Patient already exists'
-      });
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        message: error.message || 'Error registering patient'
-      });
-    }
-  }
-);
+};
 
-router.get('/patients/search', verifyToken, async (req, res) => {
+router.post(['/patients/walk-in', '/patients/register'], verifyToken, clinicScope, checkEMRSubscription, registerWalkIn);
+
+router.get('/patients/search', verifyToken, clinicScope, async (req, res) => {
   try {
     const { q, clinicId, includeAll } = req.query;
     
@@ -2512,7 +2472,7 @@ router.get('/patients/search', verifyToken, async (req, res) => {
     const patients = await WalkInPatientService.searchPatients(
       q,
       clinicId,
-      { includeAllPatients: includeAll === 'true' }
+      { includeAllPatients: admin(req.user) && includeAll === 'true' }
     );
     
     res.json({
@@ -2529,7 +2489,7 @@ router.get('/patients/search', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/patients/clinic/:clinicId', verifyToken, async (req, res) => {
+router.get('/patients/clinic/:clinicId', verifyToken, clinicScope, async (req, res) => {
   try {
     const { clinicId } = req.params;
     const { page = 1, limit = 100, search = '' } = req.query;
@@ -2554,7 +2514,7 @@ router.get('/patients/clinic/:clinicId', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/patients/:patientId', verifyToken, async (req, res) => {
+router.get('/patients/:patientId', verifyToken, patientScope, async (req, res) => {
   try {
     const { patientId } = req.params;
     const { clinicId } = req.query;
@@ -2586,10 +2546,12 @@ router.get('/patients/:patientId', verifyToken, async (req, res) => {
   }
 });
 
-router.put('/patients/:patientId', verifyToken, async (req, res) => {
+router.put('/patients/:patientId', verifyToken, clinicScope, patientScope, async (req, res) => {
   try {
     const { patientId } = req.params;
     const { clinicId, ...updates } = req.body;
+    delete updates.email;
+    delete updates.phone;
     
     const patient = await WalkInPatientService.updatePatient(
       patientId,
@@ -2611,7 +2573,7 @@ router.put('/patients/:patientId', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/patients/:patientId/link', verifyToken, async (req, res) => {
+router.post('/patients/:patientId/link', verifyToken, clinicScope, patientScope, async (req, res) => {
   try {
     const { patientId } = req.params;
     const { clinicId, clinicPatientId } = req.body;
@@ -2636,7 +2598,7 @@ router.post('/patients/:patientId/link', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/clinic/:clinicId/patients', verifyToken, async (req, res) => {
+router.get('/clinic/:clinicId/patients', verifyToken, clinicScope, async (req, res) => {
   try {
     const { clinicId } = req.params;
     const { page, limit, search, sortBy, sortOrder } = req.query;
@@ -2662,7 +2624,7 @@ router.get('/clinic/:clinicId/patients', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/patients/:patientId/verify', verifyToken, async (req, res) => {
+router.post('/patients/:patientId/verify', require('../middleware/auth').verifyTokenWithRole(['admin']), async (req, res) => {
   try {
    const { patientId } = req.params;
     const verificationData = req.body;
@@ -2774,7 +2736,7 @@ router.get('/icd10/popular', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/visits/:visitId/diagnoses', verifyToken, async (req, res) => {
+router.post('/visits/:visitId/diagnoses', verifyToken, visitScope, async (req, res) => {
   try {
     const { visitId } = req.params;
     const diagnosisData = req.body;
@@ -2804,7 +2766,7 @@ router.post('/visits/:visitId/diagnoses', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/visits/:visitId/diagnoses', verifyToken, async (req, res) => {
+router.get('/visits/:visitId/diagnoses', verifyToken, visitScope, async (req, res) => {
   try {
     const { visitId } = req.params;
     
@@ -2824,7 +2786,7 @@ router.get('/visits/:visitId/diagnoses', verifyToken, async (req, res) => {
   }
 });
 
-router.put('/visits/:visitId/diagnoses/:code', verifyToken, async (req, res) => {
+router.put('/visits/:visitId/diagnoses/:code', verifyToken, visitScope, async (req, res) => {
   try {
    const { visitId, code } = req.params;
     const updateData = req.body;
@@ -2846,7 +2808,7 @@ router.put('/visits/:visitId/diagnoses/:code', verifyToken, async (req, res) => 
   }
 });
 
-router.delete('/visits/:visitId/diagnoses/:code', verifyToken, async (req, res) => {
+router.delete('/visits/:visitId/diagnoses/:code', verifyToken, visitScope, async (req, res) => {
   try {
     const { visitId, code } = req.params;
     const userId = req.user.id;
@@ -2867,7 +2829,7 @@ router.delete('/visits/:visitId/diagnoses/:code', verifyToken, async (req, res) 
   }
 });
 
-router.get('/patients/:patientId/diagnoses', verifyToken, async (req, res) => {
+router.get('/patients/:patientId/diagnoses', verifyToken, patientScope, async (req, res) => {
   try {
     const { patientId } = req.params;
     const { clinicId, startDate, endDate, type, limit, page } = req.query;
@@ -3043,7 +3005,7 @@ router.post('/interactions/override', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/interactions/log/:visitId', verifyToken, async (req, res) => { 
+router.get('/interactions/log/:visitId', verifyToken, visitScope, async (req, res) => {
   try {
     const { visitId } = req.params;
     
@@ -3062,7 +3024,7 @@ router.get('/interactions/log/:visitId', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/interactions/patient/:patientId', verifyToken, async (req, res) => {
+router.get('/interactions/patient/:patientId', verifyToken, patientScope, async (req, res) => {
   try {
    const { patientId } = req.params; 
     const { limit, page } = req.query;
@@ -3085,7 +3047,7 @@ router.get('/interactions/patient/:patientId', verifyToken, async (req, res) => 
   }
 });
 
-router.get('/interactions/audit/:clinicId', verifyToken, async (req, res) => {
+router.get('/interactions/audit/:clinicId', verifyToken, clinicScope, async (req, res) => {
   try {
     const { clinicId } = req.params;
     const { startDate, endDate, doctorId, limit, page } = req.query;
